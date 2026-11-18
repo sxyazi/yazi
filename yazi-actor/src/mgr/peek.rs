@@ -21,6 +21,17 @@ impl Actor for Peek {
 			succ!(cx.preview_mut().reset_image());
 		} else if cx.scope.is_cancelled() {
 			succ!();
+		} else if matches!(form.only_if, Some(u) if u != hovered.url) {
+			succ!();
+		}
+
+		let pref = &cx.tab().pref;
+		let (show_hidden, sorter, mut changed) = (pref.show_hidden, pref.into(), false);
+		if let Some(f) = cx.hovered_folder_mut()
+			&& f.sync(show_hidden, sorter)
+		{
+			f.repos(None);
+			changed = true;
 		}
 
 		let mime = cx.mgr.mimetype.owned(&hovered.url).unwrap_or_default();
@@ -33,10 +44,6 @@ impl Actor for Peek {
 		if !cx.preview().same_folder(&hovered.url) {
 			cx.preview_mut().folder_lock = None;
 		}
-		if matches!(form.only_if, Some(u) if u != hovered.url) {
-			succ!();
-		}
-
 		if let Some(skip) = form.skip {
 			let preview = &mut cx.preview_mut();
 			if form.upper_bound {
@@ -58,7 +65,7 @@ impl Actor for Peek {
 			cx.core.mgr.watcher.refresher.load(&hovered);
 		}
 
-		cx.preview_mut().go(hovered, mime, form.force);
+		cx.preview_mut().go(hovered, mime, form.force || changed);
 
 		succ!();
 	}

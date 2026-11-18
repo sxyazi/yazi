@@ -2,7 +2,7 @@ use std::{mem, ops::Deref};
 
 use yazi_config::{LAYOUT, YAZI};
 use yazi_dds::Pubsub;
-use yazi_fs::{Entries, FolderStage, file::File, op::FilesOp, stat::{StatKind, StatType}};
+use yazi_fs::{Entries, FilesSorter, FolderStage, file::File, op::FilesOp, stat::{StatKind, StatType}};
 use yazi_macro::log_if_err;
 use yazi_shared::{id::Id, path::{DynPath, PathBufDyn, PathDyn}, url::{AsUrl, Url, UrlBuf, UrlLike}};
 use yazi_watcher::Op;
@@ -161,6 +161,16 @@ impl Folder {
 		} else {
 			self.arrow(0)
 		}
+	}
+
+	pub fn sync(&mut self, show_hidden: bool, sorter: FilesSorter) -> bool {
+		if self.stage.is_loading() {
+			return false;
+		}
+
+		self.entries.set_show_hidden(show_hidden);
+		self.entries.set_sorter(sorter);
+		self.entries.catchup_revision()
 	}
 
 	pub fn retrace(&mut self) {
