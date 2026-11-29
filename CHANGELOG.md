@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Custom sorting ([#4363])
 - Windows drives view ([#4412])
 - Experimental `ya.iter()` iterator ([#4483])
+- New `fs.move()` API ([#4521])
 - Dynamic virtual filesystem Lua API ([#4338])
 - `update` methods to dynamic Lua APIs ([#4389])
 - Respect user locale date format ([#4395])
@@ -1937,3 +1938,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4484]: https://github.com/sxyazi/yazi/pull/4484
 [#4494]: https://github.com/sxyazi/yazi/pull/4494
 [#4514]: https://github.com/sxyazi/yazi/pull/4514
+[#4521]: https://github.com/sxyazi/yazi/pull/4521

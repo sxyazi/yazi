@@ -1,12 +1,14 @@
-use std::{borrow::Cow, path::PathBuf};
+use std::{borrow::Cow, io, path::PathBuf};
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 use mlua::{FromLua, Lua, Table, Value};
 use tokio::sync::mpsc;
-use yazi_fs::{file::File, stat::Stat};
+use yazi_fs::{file::File, path::path_relative_to, stat::Stat};
+use yazi_macro::ok_or_not_found;
 use yazi_shared::{id::Id, path::{PathCow, PathLike}, scope::Scope, url::{UrlBuf, UrlLike}};
+use yazi_vfs::{VfsStat, engine};
 
-use crate::{TaskIn, custom::CustomIn, file::{FileProgCopy, FileProgDelete, FileProgDownload, FileProgHardlink, FileProgLink, FileProgMove, FileProgTrash, FileProgUpload}};
+use crate::{TaskIn, custom::CustomIn, file::{FileProgCopy, FileProgDelete, FileProgDownload, FileProgHardlink, FileProgLink, FileProgMove, FileProgTrash, FileProgUpload, Traverse}};
 
 #[derive(Debug)]
 pub(crate) enum FileIn {
@@ -162,6 +164,12 @@ impl FileInCopy {
 		}
 	}
 
+	pub(super) async fn prepare(&mut self, force: bool) -> io::Result<()> {
+		let stat = self.init().await?;
+		self.to = engine::prepare(&self.to, &self.from, stat, force).await?;
+		Ok(())
+	}
+
 	pub(super) fn into_link(self) -> FileInLink {
 		FileInLink {
 			id:       self.id,
@@ -170,7 +178,6 @@ impl FileInCopy {
 			relative: false,
 			follow:   true,
 			force:    true,
-			delete:   false,
 			stat:     self.stat,
 		}
 	}
@@ -222,17 +229,18 @@ impl FileInMove {
 		}
 	}
 
-	pub(super) fn into_link(self) -> FileInLink {
-		FileInLink {
-			id:       self.id,
-			from:     self.from,
-			to:       self.to,
-			relative: false,
-			follow:   true,
-			force:    true,
-			delete:   true,
-			stat:     self.stat,
+	pub(super) async fn prepare(&mut self) -> io::Result<bool> {
+		if self.force && ok_or_not_found!(engine::same_entry(&self.from, &self.to).await).is_same() {
+			return Ok(false);
 		}
+
+		let stat = ok_or_not_found!(self.init().await, return Ok(false));
+		self.to = ok_or_not_found!(
+			engine::prepare(&self.to, &self.from, stat, self.force).await,
+			return Ok(false)
+		);
+
+		Ok(true)
 	}
 
 	pub(super) fn with_drop(mut self, drop: &mpsc::Sender<()>) -> Self {
@@ -257,28 +265,33 @@ pub struct FileInLink {
 	pub(crate) relative: bool,
 	pub(crate) follow:   bool,
 	pub(crate) force:    bool,
-	pub(crate) delete:   bool,
 	pub(crate) stat:     Option<Stat>,
 }
 
 impl FileInLink {
 	pub fn new(from: UrlBuf, to: UrlBuf, relative: bool, follow: bool, force: bool) -> Self {
-		Self { id: Id::ZERO, from, to, relative, follow, force, delete: false, stat: None }
+		Self { id: Id::ZERO, from, to, relative, follow, force, stat: None }
 	}
 
-	pub(super) fn target<'a>(&'a self, file: &'a File) -> anyhow::Result<PathCow<'a>> {
+	pub(super) async fn target<'a>(&'a self, file: &'a File) -> anyhow::Result<PathCow<'a>> {
 		let path = file.extra.backing().map_or(self.from.loc(), Into::into);
-		if !file.is_link() || !self.follow {
-			return Ok(path.into());
+		let target = match file.extra.link_to() {
+			_ if !file.is_link() || !self.follow => path.into(),
+			Some(link) if link.is_absolute() => link.into(),
+			Some(link) => {
+				let parent = path.parent().context("Symbolic link source has no parent")?;
+				parent.try_join(link)?.into()
+			}
+			None => bail!("Cannot determine symbolic link target"),
+		};
+
+		if !self.relative {
+			return Ok(target);
 		}
 
-		let target = file.extra.link_to().context("Cannot determine symbolic link target")?;
-		if target.is_absolute() {
-			return Ok(target.into());
-		}
-
-		let parent = path.parent().context("Symbolic link path has no parent")?;
-		Ok(parent.try_join(target)?.into())
+		let parent = self.to.parent().context("Symbolic link destination has no parent")?;
+		let canon = engine::canonicalize(parent).await?;
+		path_relative_to(canon.loc(), target)
 	}
 }
 
@@ -307,6 +320,17 @@ pub(crate) struct FileInHardlink {
 	pub(crate) force:  bool,
 	pub(crate) top:    bool,
 	pub(crate) stat:   Option<Stat>,
+}
+
+impl FileInHardlink {
+	pub(super) async fn prepare_dir(&mut self) -> io::Result<()> {
+		let stat = self.init().await?;
+		if self.traversable(stat) {
+			// Only prepare for directories, as hardlinking requires a non-existent target file.
+			self.to = engine::prepare(&self.to, &self.from, stat, self.force).await?;
+		}
+		Ok(())
+	}
 }
 
 impl TaskIn for FileInHardlink {
@@ -393,6 +417,16 @@ pub(crate) struct FileInUpload {
 	pub(crate) stat:   Option<Stat>,
 	pub(crate) cache:  Option<PathBuf>,
 	pub(crate) top:    bool,
+}
+
+impl FileInUpload {
+	pub(super) async fn changed_cache(&mut self) -> anyhow::Result<Option<Stat>> {
+		let mtime = self.init().await?.mtime;
+		let cache = self.cache.as_ref().context("Cannot determine cache path")?;
+
+		let stat = ok_or_not_found!(Stat::from_url(cache).await, return Ok(None));
+		Ok((stat.mtime != mtime).then_some(stat))
+	}
 }
 
 impl TaskIn for FileInUpload {

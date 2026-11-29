@@ -18,6 +18,8 @@ pub struct Capabilities {
 	pub file:             bool,
 	pub hardlink:         bool,
 	pub lstat:            bool,
+	pub move_from:        bool,
+	pub move_to:          bool,
 	pub open:             bool,
 	pub prepare:          bool,
 	pub read_dir:         bool,
@@ -53,6 +55,8 @@ impl Capabilities {
 			file:             true,
 			hardlink:         true,
 			lstat:            true,
+			move_from:        false,
+			move_to:          false,
 			open:             true,
 			prepare:          false,
 			read_dir:         true,
@@ -96,6 +100,8 @@ impl Capabilities {
 			b"file" => self.file = get(0..=1)? != 0,
 			b"hardlink" => self.hardlink = get(0..=1)? != 0,
 			b"lstat" => self.lstat = get(0..=1)? != 0,
+			b"move_from" => self.move_from = get(0..=1)? != 0,
+			b"move_to" => self.move_to = get(0..=1)? != 0,
 			b"open" => self.open = get(0..=1)? != 0,
 			b"prepare" => self.prepare = get(0..=1)? != 0,
 			b"read_dir" => self.read_dir = get(0..=1)? != 0,
@@ -124,10 +130,14 @@ impl Capabilities {
 
 		match kind {
 			AuthKind::Regular => {
+				caps.move_from = true;
+				caps.move_to = true;
+				caps.prepare = true;
 				caps.reroute = 0;
 				caps
 			}
 			AuthKind::Sftp => {
+				caps.prepare = true;
 				caps.reroute = 0b01;
 				caps.trash = false;
 				caps

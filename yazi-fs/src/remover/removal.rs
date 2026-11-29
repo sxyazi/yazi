@@ -29,10 +29,17 @@ impl Removal {
 		result.err().map(|e| Err(e.into()))
 	}
 
-	pub async fn total(mut self) -> io::Result<Delta> {
+	pub async fn total(self) -> io::Result<Delta> { self.total_with(|_| {}).await }
+
+	pub async fn total_with<F>(mut self, mut f: F) -> io::Result<Delta>
+	where
+		F: FnMut(Delta),
+	{
 		let mut total = Delta::default();
 		while let Some(delta) = self.recv().await {
-			total = total.try_add(delta?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+			let delta = delta?;
+			total = total.try_add(delta).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+			f(delta);
 		}
 		Ok(total)
 	}

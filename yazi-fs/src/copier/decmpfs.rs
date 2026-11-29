@@ -1,8 +1,9 @@
-use std::{fs::{File, Metadata}, io, mem, os::{fd::AsRawFd, macos::fs::MetadataExt as _}};
+use std::{fs::{File, Metadata}, io, mem, os::{fd::AsRawFd, macos::fs::MetadataExt as _, unix::fs::MetadataExt}};
 
 use scopeguard::guard;
 use strum::EnumIs;
 use yazi_ffi::{BsdFlags, Xattr};
+use yazi_shim::tokio::SenderExt;
 
 use super::Copier;
 
@@ -19,13 +20,14 @@ impl<'a> Decmpfs<'a> {
 		Self { src, dist, meta }
 	}
 
-	pub(super) fn copy(&self, copy: &mut Copier) -> io::Result<()> {
+	pub(super) fn copy(&self, copy: &mut Copier, same_volume: bool) -> io::Result<()> {
 		if !copy.copy_xattrs(self.src, self.dist)? {
 			return self.copy_fallback(copy, Ok(false));
 		}
 
-		copy.check()?;
-		if !Self::is_supported(self.src) || !Self::is_supported(self.dist) {
+		copy.tx.ensure_open()?;
+		let supported = Self::is_supported(self.src) && (same_volume || Self::is_supported(self.dist));
+		if !supported {
 			return self.copy_fallback(copy, Ok(true));
 		}
 
@@ -58,7 +60,7 @@ impl<'a> Decmpfs<'a> {
 			// Compression was activated; report logical completion before final SECURITY.
 			Ok(true) => {
 				copy.progress.update(self.meta.len());
-				copy.copy_security(self.src, self.dist, self.meta.permissions())
+				copy.copy_security(self.src, self.dist, self.meta.mode())
 			}
 			// The filesystem did not activate compression; continue to cleanup and ordinary DATA copying.
 			Ok(false) => {
@@ -91,14 +93,14 @@ impl<'a> Decmpfs<'a> {
 		copy.copy_data(self.src, self.dist)?;
 
 		if security {
-			copy.copy_security(self.src, self.dist, self.meta.permissions())
+			copy.copy_security(self.src, self.dist, self.meta.mode())
 		} else {
-			copy.set_permissions(self.dist, self.meta.permissions())
+			copy.apply_perms(self.meta.mode(), None, |p| self.dist.set_permissions(p))
 		}
 	}
 
 	fn activate(&self, copy: &Copier, header: &[u8]) -> io::Result<bool> {
-		copy.check()?;
+		copy.tx.ensure_open()?;
 
 		Xattr::new(self.dist, libc::XATTR_SHOWCOMPRESSION).set(c"com.apple.decmpfs", header)?;
 
@@ -208,14 +210,14 @@ impl<'a> ResourceFork<'a> {
 	}
 
 	fn write(&self, logical_size: u64, copy: &mut Copier) -> io::Result<ForkOut> {
-		copy.check()?;
+		copy.tx.ensure_open()?;
 
 		copy.progress.scale(logical_size, self.size);
 		let copy = &mut **guard(copy, |copy| copy.progress.unscale());
 
 		let (mut buf, mut written) = ([0; 128 * 1024], 0);
 		loop {
-			copy.check()?;
+			copy.tx.ensure_open()?;
 
 			// A fork can grow after sizing; fall back instead of wrapping its next read position.
 			let Ok(pos) = u32::try_from(written) else { return Ok(ForkOut::Fallback(Ok(true))) };

@@ -1,6 +1,6 @@
 use std::io;
 
-use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, remover::Removal, stat::Stat};
+use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
 use yazi_shared::{path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow}};
 
 pub(super) enum Engines<'a> {
@@ -40,12 +40,12 @@ impl<'a> Engine for Engines<'a> {
 
 	async fn casefold(&self) -> io::Result<UrlBuf> { dispatch!(self, casefold) }
 
-	async fn copy_to(&self, to: Url<'_>, attrs: Attrs) -> io::Result<Transit> {
-		dispatch!(self, copy_to, to, attrs)
+	async fn copy_from(&self, from: Url<'_>, attrs: Attrs, replace: bool) -> io::Result<Transit> {
+		dispatch!(self, copy_from, from, attrs, replace)
 	}
 
-	async fn copy_from(&self, from: Url<'_>, attrs: Attrs) -> io::Result<Transit> {
-		dispatch!(self, copy_from, from, attrs)
+	async fn copy_to(&self, to: Url<'_>, attrs: Attrs, replace: bool) -> io::Result<Transit> {
+		dispatch!(self, copy_to, to, attrs, replace)
 	}
 
 	async fn create_dir(&self) -> io::Result<()> { dispatch!(self, create_dir) }
@@ -67,6 +67,14 @@ impl<'a> Engine for Engines<'a> {
 
 	async fn lstat(&self) -> io::Result<Stat> { dispatch!(self, lstat) }
 
+	async fn move_from(&self, from: Url<'_>, attrs: Attrs, follow: bool) -> io::Result<Transit> {
+		dispatch!(self, move_from, from, attrs, follow)
+	}
+
+	async fn move_to(&self, to: Url<'_>, attrs: Attrs, follow: bool) -> io::Result<Transit> {
+		dispatch!(self, move_to, to, attrs, follow)
+	}
+
 	async fn new<'b>(url: Url<'b>) -> io::Result<Self::Me<'b>> {
 		use yazi_shared::auth::AuthKind as K;
 
@@ -77,7 +85,7 @@ impl<'a> Engine for Engines<'a> {
 		})
 	}
 
-	async fn prepare(&self, from: Url<'_>, stat: Stat, force: bool) -> io::Result<Option<UrlBuf>> {
+	async fn prepare(&self, from: Url<'_>, stat: Stat, force: bool) -> io::Result<UrlBuf> {
 		dispatch!(self, prepare, from, stat, force)
 	}
 
@@ -111,11 +119,11 @@ impl<'a> Engine for Engines<'a> {
 		dispatch!(self, rename, to)
 	}
 
-	async fn same_entry(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_entry(&self, other: Url<'_>) -> io::Result<Sameness> {
 		dispatch!(self, same_entry, other)
 	}
 
-	async fn same_file(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_file(&self, other: Url<'_>) -> io::Result<Sameness> {
 		dispatch!(self, same_file, other)
 	}
 

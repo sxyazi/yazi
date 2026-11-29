@@ -3,7 +3,7 @@ use std::{io, pin::pin};
 use tokio::io::{AsyncRead, AsyncSeek, AsyncWrite, AsyncWriteExt};
 use yazi_shared::{path::{DynPath, PathBufDyn}, strand::{AsStrand, StrandCow}, url::{AsUrl, Url, UrlBuf}};
 
-use crate::{engine::{Attrs, Capabilities, Transit}, file::{File, FileExtra}, remover::Removal, stat::{Stat, StatType}};
+use crate::{engine::{Attrs, Capabilities, Transit}, file::{File, FileExtra}, identity::Sameness, remover::Removal, stat::{Stat, StatType}};
 
 pub trait Engine: Sized + AsUrl {
 	type File: AsyncRead + AsyncSeek + AsyncWrite;
@@ -20,9 +20,26 @@ pub trait Engine: Sized + AsUrl {
 
 	fn casefold(&self) -> impl Future<Output = io::Result<UrlBuf>>;
 
-	fn copy_to(&self, to: Url<'_>, attrs: Attrs) -> impl Future<Output = io::Result<Transit>>;
+	/// Copies regular files, following source links.
+	/// With `replace`, replaces destination links after copying successfully;
+	/// otherwise follows them, including dangling links whose parent exists.
+	/// Implementations must reject known same-file writes and must not truncate
+	/// unverified aliases of the source. Replacing a link to the source is allowed,
+	/// but replacing the source entry itself is not.
+	fn copy_to(
+		&self,
+		to: Url<'_>,
+		attrs: Attrs,
+		replace: bool,
+	) -> impl Future<Output = io::Result<Transit>>;
 
-	fn copy_from(&self, _from: Url<'_>, _attrs: Attrs) -> impl Future<Output = io::Result<Transit>> {
+	/// Uses the same safety and destination-link semantics as [`Self::copy_to`].
+	fn copy_from(
+		&self,
+		_from: Url<'_>,
+		_attrs: Attrs,
+		_replace: bool,
+	) -> impl Future<Output = io::Result<Transit>> {
 		async { Ok(Transit::unsupported()) }
 	}
 
@@ -96,20 +113,47 @@ pub trait Engine: Sized + AsUrl {
 
 	fn lstat(&self) -> impl Future<Output = io::Result<Stat>>;
 
+	/// Moves from `from`, reporting byte increments through the returned transit.
+	/// Renaming an entry reports its size, excluding directory contents and preserved link targets.
+	/// Directory moves must report errors before emitting any progress.
+	fn move_from(
+		&self,
+		_from: Url<'_>,
+		_attrs: Attrs,
+		_follow: bool,
+	) -> impl Future<Output = io::Result<Transit>> {
+		async { Ok(Transit::unsupported()) }
+	}
+
+	/// Moves to `to`, with the same progress contract as [`Self::move_from`].
+	fn move_to(
+		&self,
+		_to: Url<'_>,
+		_attrs: Attrs,
+		_follow: bool,
+	) -> impl Future<Output = io::Result<Transit>> {
+		async { Ok(Transit::unsupported()) }
+	}
+
 	fn new<'a>(url: Url<'a>) -> impl Future<Output = io::Result<Self::Me<'a>>>;
 
 	fn open(&self) -> impl Future<Output = io::Result<Self::File>> {
 		async move { self.demand().read(true).open(self.as_url()).await }
 	}
 
+	/// Selects a destination for copying or moving.
+	///
+	/// Without `force`, reserves a unique file or directory. With `force`, returns
+	/// the destination without modifying existing entries. Providers may allocate
+	/// backing storage.
+	///
+	/// Does not validate the source. Overwrite policy belongs to the operation.
 	fn prepare(
 		&self,
-		_from: Url<'_>,
-		_stat: Stat,
-		_force: bool,
-	) -> impl Future<Output = io::Result<Option<UrlBuf>>> {
-		async { Ok(None) }
-	}
+		from: Url<'_>,
+		stat: Stat,
+		force: bool,
+	) -> impl Future<Output = io::Result<UrlBuf>>;
 
 	fn read_dir(self) -> impl Future<Output = io::Result<Self::ReadDir>>;
 
@@ -168,9 +212,9 @@ pub trait Engine: Sized + AsUrl {
 	where
 		U: AsUrl;
 
-	fn same_entry(&self, other: Url<'_>) -> impl Future<Output = io::Result<bool>>;
+	fn same_entry(&self, other: Url<'_>) -> impl Future<Output = io::Result<Sameness>>;
 
-	fn same_file(&self, other: Url<'_>) -> impl Future<Output = io::Result<bool>>;
+	fn same_file(&self, other: Url<'_>) -> impl Future<Output = io::Result<Sameness>>;
 
 	fn set_attrs(&self, attrs: Attrs) -> impl Future<Output = io::Result<()>>;
 
@@ -235,7 +279,9 @@ pub trait FileBuilder: Sized + Default {
 
 	fn append(&mut self, append: bool) -> &mut Self;
 
-	fn attrs(&mut self, attrs: Attrs) -> &mut Self;
+	fn attrs<A>(&mut self, attrs: A) -> &mut Self
+	where
+		A: Into<Attrs>;
 
 	fn create(&mut self, create: bool) -> &mut Self;
 

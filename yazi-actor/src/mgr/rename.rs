@@ -104,7 +104,7 @@ impl Rename {
 		};
 
 		Ok(
-			engine::same_entry(old, new).await.unwrap_or(false)
+			engine::same_entry(old, new).await.unwrap_or_default().is_same()
 				|| ConfirmProxy::show(ConfirmCfg::overwrite(&file)).await,
 		)
 	}

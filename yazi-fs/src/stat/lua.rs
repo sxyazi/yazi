@@ -21,6 +21,7 @@ impl Stat {
 					ctime: t.raw_get("ctime")?,
 					mtime: t.raw_get("mtime")?,
 					dev: t.raw_get("dev").unwrap_or_default(),
+					ino: t.raw_get("ino").unwrap_or_default(),
 					uid: t.raw_get("uid").unwrap_or_default(),
 					gid: t.raw_get("gid").unwrap_or_default(),
 					nlink: t.raw_get("nlink").unwrap_or_default(),
@@ -53,6 +54,7 @@ impl UserData for Stat {
 		fields.add_field_method_get("ctime", |_, me| Ok(me.ctime));
 		fields.add_field_method_get("mtime", |_, me| Ok(me.mtime));
 		fields.add_field_method_get("dev", |_, me| Ok(me.dev));
+		fields.add_field_method_get("ino", |_, me| Ok(me.ino));
 		fields.add_field_method_get("uid", |_, me| Ok(me.uid));
 		fields.add_field_method_get("gid", |_, me| Ok(me.gid));
 		fields.add_field_method_get("nlink", |_, me| Ok(me.nlink));

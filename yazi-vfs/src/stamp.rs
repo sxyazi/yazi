@@ -77,13 +77,18 @@ impl Stamp {
 			return Err(io::Error::new(io::ErrorKind::InvalidData, "Cache stamp does not match target"));
 		}
 
-		if self.sig() != stat.hash_u128_str(&mut [0; Self::SIG_LEN]) {
+		if !self.matches(stat) {
 			return Err(io::Error::new(
 				io::ErrorKind::InvalidData,
 				"Remote file has changed since last download",
 			));
 		}
 		Ok(())
+	}
+
+	#[inline]
+	pub fn matches(&self, stat: Stat) -> bool {
+		self.sig() == stat.hash_u128_str(&mut [0; Self::SIG_LEN])
 	}
 
 	#[inline]

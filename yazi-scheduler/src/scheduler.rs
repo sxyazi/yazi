@@ -1,5 +1,6 @@
 use std::{mem, ops::Deref, sync::Arc, time::Duration};
 
+use anyhow::anyhow;
 use tokio::task::JoinHandle;
 use yazi_config::YAZI;
 use yazi_fs::{FsHash64, files::Files};
@@ -60,7 +61,7 @@ impl Scheduler {
 		let handle = self.add(&mut r#in, |t| t.handle.clone());
 
 		if r#in.to.try_starts_with(&r#in.from).unwrap_or(false) && !r#in.to.covariant(&r#in.from) {
-			self.ops.out(r#in.id, FileOutMove::Fail("Cannot move directory into itself".to_owned()));
+			self.ops.out(r#in.id, FileOutMove::from(anyhow!("Cannot move directory into itself")));
 		} else {
 			self.file.submit(r#in, LOW);
 		}
@@ -72,7 +73,7 @@ impl Scheduler {
 		let handle = self.add(&mut r#in, |t| t.handle.clone());
 
 		if r#in.to.try_starts_with(&r#in.from).unwrap_or(false) && !r#in.to.covariant(&r#in.from) {
-			self.ops.out(r#in.id, FileOutCopy::Fail("Cannot copy directory into itself".to_owned()));
+			self.ops.out(r#in.id, FileOutCopy::from(anyhow!("Cannot copy directory into itself")));
 		} else {
 			self.file.submit(r#in, LOW);
 		}
@@ -92,13 +93,13 @@ impl Scheduler {
 		if !r#in.from.auth().same_service(r#in.to.auth()) {
 			return self
 				.ops
-				.out(r#in.id, FileOutHardlink::Fail("Cannot hardlink cross filesystem".to_owned()));
+				.out(r#in.id, FileOutHardlink::from(anyhow!("Cannot hardlink cross filesystem")));
 		}
 
 		if r#in.to.try_starts_with(&r#in.from).unwrap_or(false) && !r#in.to.covariant(&r#in.from) {
 			return self
 				.ops
-				.out(r#in.id, FileOutHardlink::Fail("Cannot hardlink directory into itself".to_owned()));
+				.out(r#in.id, FileOutHardlink::from(anyhow!("Cannot hardlink directory into itself")));
 		}
 
 		self.file.submit(r#in, LOW);
@@ -126,7 +127,7 @@ impl Scheduler {
 		let handle = self.add_hooked(&mut r#in, hook, |t| t.handle.clone());
 
 		if r#in.target.auth().is_local() {
-			self.ops.out(r#in.id, FileOutDownload::Fail("Cannot download non-remote file".to_owned()));
+			self.ops.out(r#in.id, FileOutDownload::from(anyhow!("Cannot download non-remote file")));
 		} else {
 			self.file.submit(r#in, LOW);
 		}
@@ -139,7 +140,7 @@ impl Scheduler {
 		self.add_hooked(&mut r#in, hook, |_| ());
 
 		if r#in.target.auth().is_local() {
-			self.ops.out(r#in.id, FileOutUpload::Fail("Cannot upload non-remote file".to_owned()));
+			self.ops.out(r#in.id, FileOutUpload::from(anyhow!("Cannot upload non-remote file")));
 		} else {
 			self.file.submit(r#in, LOW);
 		}

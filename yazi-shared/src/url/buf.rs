@@ -117,6 +117,14 @@ impl UrlBuf {
 		}
 	}
 
+	#[inline]
+	pub fn into_local(self) -> Option<PathBuf> {
+		match self {
+			Self::Os { loc, auth } if auth.is_local() => Some(loc.into_inner()),
+			_ => None,
+		}
+	}
+
 	pub fn into_view(self, auth: AuthArc, data: Wire) -> Result<Self> {
 		ensure!(auth.kind.is_view(), "View authority required");
 

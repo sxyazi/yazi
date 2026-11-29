@@ -124,7 +124,9 @@ impl BulkRename {
 				continue;
 			};
 
-			if maybe_exists(&new).await && !engine::same_entry(&old, &new).await.unwrap_or(false) {
+			if maybe_exists(&new).await
+				&& !engine::same_entry(&old, &new).await.unwrap_or_default().is_same()
+			{
 				failed.push((o, n, anyhow!("Destination already exists")));
 				continue;
 			}

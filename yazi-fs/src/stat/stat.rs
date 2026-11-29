@@ -20,6 +20,7 @@ pub struct Stat {
 	pub ctime: Option<Time>,
 	pub mtime: Option<Time>,
 	pub dev:   u64,
+	pub ino:   u64,
 	pub uid:   u32,
 	pub gid:   u32,
 	pub nlink: u64,
@@ -42,6 +43,7 @@ impl Default for Stat {
 			ctime: None,
 			mtime: None,
 			dev:   0,
+			ino:   0,
 			uid:   0,
 			gid:   0,
 			nlink: 0,
@@ -58,7 +60,7 @@ impl Stat {
 		Self::from_bare(&meta).attach(StatKind::hidden(name, &meta) | StatKind::reparse(&meta))
 	}
 
-	pub(crate) fn from_dummy<U>(_url: U, r#type: Option<StatType>) -> Self
+	pub fn from_dummy<U>(_url: U, r#type: Option<StatType>) -> Self
 	where
 		U: AsUrl,
 	{
@@ -111,6 +113,7 @@ impl Stat {
 			),
 			mtime: m.modified().ok().map(Time::from),
 			dev: unix_either!(m.dev(), 0) as _,
+			ino: unix_either!(m.ino(), 0) as _,
 			uid: unix_either!(m.uid(), 0) as _,
 			gid: unix_either!(m.gid(), 0) as _,
 			nlink: unix_either!(m.nlink(), 0) as _,
@@ -139,7 +142,8 @@ impl Stat {
 			return self;
 		}
 
-		let retain = self.kind & (StatKind::HIDDEN | StatKind::SYSTEM | StatKind::REPARSE);
+		let retain =
+			self.kind & (StatKind::HIDDEN | StatKind::SYSTEM | StatKind::REPARSE | StatKind::DIR_LINK);
 		followed.unwrap_or(self).attach(retain | StatKind::FOLLOW)
 	}
 }
@@ -149,6 +153,16 @@ impl Stat {
 	pub fn is_link(self) -> bool {
 		self.kind.contains(StatKind::FOLLOW) || *self.mode == StatType::Link
 	}
+
+	#[inline]
+	pub const fn is_dir_link(self) -> bool { self.kind.contains(StatKind::DIR_LINK) }
+
+	/// Whether this is a directory or a directory link.
+	#[inline]
+	pub fn is_dir_like(self) -> bool { self.is_dir() || self.is_dir_link() }
+
+	#[inline]
+	pub fn is_file_link(self) -> bool { self.is_link() && self.is_reparse() && !self.is_dir_link() }
 
 	#[inline]
 	pub fn is_orphan(self) -> bool {

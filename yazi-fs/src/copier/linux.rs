@@ -1,6 +1,7 @@
 use std::{fs::{File, Metadata, OpenOptions}, io::{self, Read, Write}, os::unix::fs::{MetadataExt, OpenOptionsExt}, ptr, sync::atomic::{AtomicBool, AtomicU8, Ordering}, thread, time::Duration};
 
 use rustix::io::Errno;
+use yazi_shim::tokio::SenderExt;
 
 use super::Copier;
 
@@ -16,7 +17,6 @@ impl Copier {
 		let meta = Self::file_meta(&src)?;
 
 		let dist = self.open_dist(&meta)?;
-		dist.set_permissions(meta.permissions()).or_else(Self::skip_attrs)?;
 
 		// Virtual files may report zero length while still containing data: use buffered reads for them.
 		if meta.len() == 0 {
@@ -40,7 +40,7 @@ impl Copier {
 
 		let start = self.progress.written();
 		loop {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			let result = rustix::fs::copy_file_range(src, None, dist, None, COPY_CHUNK);
 			if avail == 0 && result.is_ok() {
@@ -111,7 +111,7 @@ impl Copier {
 
 		let start = self.progress.written();
 		loop {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			match rustix::fs::sendfile(dist, src, None, COPY_CHUNK) {
 				Ok(0) => return Ok(true),
@@ -134,7 +134,7 @@ impl Copier {
 		let mut buf = [0; 128 * 1024];
 
 		loop {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			let n = match src.read(&mut buf) {
 				Ok(0) => return Ok(()),
@@ -145,7 +145,7 @@ impl Copier {
 
 			let mut remaining = &buf[..n];
 			while !remaining.is_empty() {
-				self.check()?;
+				self.tx.ensure_open()?;
 
 				let n = match dist.write(remaining) {
 					Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
@@ -165,7 +165,7 @@ impl Copier {
 		options.read(true).custom_flags(libc::O_NONBLOCK);
 
 		loop {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			match options.open(&self.from) {
 				// O_NONBLOCK avoids hanging on FIFOs but makes leases return WouldBlock: retry while checking cancellation.
@@ -179,10 +179,10 @@ impl Copier {
 
 	fn open_dist(&self, src: &Metadata) -> io::Result<File> {
 		let mut options = OpenOptions::new();
-		options.write(true).create(true).mode(src.mode()).custom_flags(libc::O_NONBLOCK);
+		options.write(true).create(true).mode(self.perm(src.mode())).custom_flags(libc::O_NONBLOCK);
 
-		let dist = loop {
-			self.check()?;
+		let dst = loop {
+			self.tx.ensure_open()?;
 
 			match options.open(&self.to) {
 				// O_NONBLOCK avoids hanging on FIFOs but makes leases return WouldBlock: retry while checking cancellation.
@@ -193,12 +193,11 @@ impl Copier {
 			}
 		};
 
-		Self::ensure_distinct(src, &dist)?;
+		let dst_meta = Self::ensure_distinct(src, &dst)?;
+		dst.set_len(0)?;
 
-		// Linux ftruncate rejects non-regular files: truncate here without a separate metadata check.
-		dist.set_len(0)?;
-
-		Ok(dist)
+		self.apply_perms(src.mode(), Some(dst_meta.mode()), |p| dst.set_permissions(p))?;
+		Ok(dst)
 	}
 
 	pub(super) fn reset(&mut self) -> io::Result<()> { Ok(()) }

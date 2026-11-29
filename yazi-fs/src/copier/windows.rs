@@ -1,7 +1,7 @@
 use std::{ffi::c_void, fs::{File, FileTimes}, io, io::ErrorKind, os::windows::io::BorrowedHandle, ptr};
 
 use windows_sys::Win32::{Foundation::HANDLE, Storage::FileSystem::{CALLBACK_STREAM_SWITCH, CopyFileExW, PROGRESS_CONTINUE, PROGRESS_STOP}};
-use yazi_shim::{ToWide, bool_ok};
+use yazi_shim::{ToWide, bool_ok, tokio::SenderExt};
 
 use super::Copier;
 use crate::{identity::Identity, ok_or_not_found};
@@ -11,8 +11,8 @@ impl Copier {
 		let from = self.from.to_wide_path()?;
 		let to = self.to.to_wide_path()?;
 
-		self.check()?;
-		if ok_or_not_found(Identity::same_file_impl(&self.to, &self.from))? {
+		self.tx.ensure_open()?;
+		if ok_or_not_found(Identity::same_file_impl(&self.to, &self.from).and_then(bool::try_from))? {
 			return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot copy a file onto itself"));
 		}
 
@@ -68,7 +68,7 @@ unsafe extern "system" fn callback(
 ) -> u32 {
 	let context = unsafe { &mut *data.cast_mut().cast::<Callback<'_>>() };
 
-	if let Err(e) = context.copier.check() {
+	if let Err(e) = context.copier.tx.ensure_open() {
 		context.error = Some(e);
 		return PROGRESS_STOP;
 	}

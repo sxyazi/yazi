@@ -1,27 +1,40 @@
 use std::{fs::{File, OpenOptions}, io, os::windows::{fs::OpenOptionsExt, io::AsRawHandle}, path::Path};
 
 use windows_sys::Win32::{Foundation::HANDLE, Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_STANDARD_INFO, FileIdInfo, FileStandardInfo, GetFileInformationByHandleEx}};
+use yazi_macro::ok_or_not_found;
 use yazi_shim::bool_ok;
 
-use super::Identity;
+use super::{Identity, Sameness};
 
 impl Identity {
-	pub(super) fn same_entry_impl(a: &Path, b: &Path) -> io::Result<bool> {
+	pub(crate) fn same_entry_any<'a, I>(a: &Path, paths: I) -> io::Result<Sameness>
+	where
+		I: IntoIterator<Item = &'a Path>,
+	{
+		let mut result = None;
 		let left = Self::open(a, FILE_FLAG_OPEN_REPARSE_POINT)?;
-		let right = Self::open(b, FILE_FLAG_OPEN_REPARSE_POINT)?;
+		let id = Self::file_id(&left)?;
 
-		if Self::file_id(&left)? == Self::file_id(&right)? {
-			Self::same_entry_path(a, b)
-		} else {
-			Ok(false)
+		for b in paths {
+			let right = ok_or_not_found!(Self::open(b, FILE_FLAG_OPEN_REPARSE_POINT), e => {
+				result.get_or_insert(Err(e));
+				continue;
+			});
+
+			result = Some(Ok(Sameness::Different));
+			if Self::file_id(&right)? == id && Self::same_entry_path(a, b)? {
+				return Ok(Sameness::Same);
+			}
 		}
+
+		result.unwrap_or(Ok(Sameness::Different))
 	}
 
-	pub(crate) fn same_file_impl(a: &Path, b: &Path) -> io::Result<bool> {
+	pub(crate) fn same_file_impl(a: &Path, b: &Path) -> io::Result<Sameness> {
 		let left = Self::open(a, 0)?;
 		let right = Self::open(b, 0)?;
 
-		Ok(Self::file_id(&left)? == Self::file_id(&right)?)
+		Ok((Self::file_id(&left)? == Self::file_id(&right)?).into())
 	}
 
 	pub(crate) fn same_symlink_target(a: &Path, b: &Path, right: &File) -> io::Result<bool> {

@@ -15,11 +15,17 @@ impl FileBuilder for Demand {
 		self
 	}
 
-	fn attrs(&mut self, _attrs: Attrs) -> &mut Self {
+	fn attrs<A>(&mut self, attrs: A) -> &mut Self
+	where
+		A: Into<Attrs>,
+	{
+		let _attrs = attrs.into();
+
 		#[cfg(unix)]
 		if let Some(mode) = _attrs.mode {
 			self.0.mode(mode.bits() as _);
 		}
+
 		self
 	}
 

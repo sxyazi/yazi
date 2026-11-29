@@ -35,7 +35,7 @@ impl Sftp<'_> {
 
 		let from = if let Some(p) = resolved { p } else { Self::resolve_entry(&op, self.path).await? };
 		if from == to {
-			return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot hardlink a file onto itself"));
+			return Ok(()); // Hardlink a file onto itself
 		}
 
 		let tmp = Self::temporary_hardlink(&op, &from, &to).await?;

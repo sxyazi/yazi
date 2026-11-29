@@ -44,12 +44,8 @@ local function backing(url)
 	return Url(ent.backing):join(name)
 end
 
-local function copy(from, to, attrs)
-	if from.path == to.path then
-		return nil, Err("Cannot copy an item onto itself")
-	end
-
-	local stream <close>, err = fs.copy_stream(from, to, attrs)
+local function forward(stream, err)
+	local stream <close> = stream
 	if not stream then
 		return nil, err
 	end
@@ -330,6 +326,7 @@ function M:provide(job)
 		return {
 			copy_from = 1,
 			copy_to = 1,
+			move_from = 1,
 			create_dir = 1,
 			create_file_new = 1,
 			prepare = 1,
@@ -344,8 +341,17 @@ function M:provide(job)
 	elseif op == "Casefold" then
 		return job.url
 	elseif op == "Prepare" then
-		if not job.to.parent or job.to.parent.name then
-			return -- Only prepare new entries directly under the trash root
+		local parent = job.to.parent
+		if not parent then -- Trash root itself
+			return nil, Err("Cannot overwrite trash root")
+		elseif parent.name then -- Entries that are not directly under the trash root
+			local url, err = backing(job.to)
+			if not url then
+				return nil, err
+			end
+
+			local prepared, err = fs.prepare(url, job)
+			return prepared and parent:join(prepared.name), err
 		end
 
 		local original
@@ -381,7 +387,7 @@ function M:provide(job)
 			if not ent then
 				return nil, err or Err("Cannot copy trash root")
 			end
-			return copy(Url(ent.backing), url, job.attrs)
+			return forward(fs.copy_stream(Url(ent.backing), url, job.attrs, job.replace))
 		end)
 	elseif op == "CopyFrom" then
 		return ya.co(function()
@@ -393,7 +399,19 @@ function M:provide(job)
 			if not url then
 				return nil, err
 			end
-			return copy(job.from, url, job.attrs)
+			return forward(fs.copy_stream(job.from, url, job.attrs, job.replace))
+		end)
+	elseif op == "MoveFrom" then
+		return ya.co(function()
+			if not job.from.spec.is_local then
+				return nil, Error.fs { kind = "CrossesDevices" }
+			end
+
+			local url, err = backing(job.to)
+			if not url then
+				return nil, err
+			end
+			return forward(fs.move_stream(job.from, url, job.attrs, job.follow))
 		end)
 	elseif op == "CreateDir" then
 		local url, err = backing(job.url)

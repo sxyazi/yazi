@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use yazi_config::plugin::{FetcherArc, PreloaderArc};
 use yazi_shared::{id::Id, url::{UrlBuf, UrlLike}};
 
-use crate::{Task, TaskIn, TaskProg};
+use crate::{Task, TaskIn, TaskProg, file::{FileInCopy, FileInMove}};
 
 #[derive(Debug)]
 pub(crate) enum HookIn {
@@ -90,6 +90,12 @@ pub(crate) struct HookInOutCopy {
 	pub(crate) to:   UrlBuf,
 }
 
+impl From<&FileInCopy> for HookInOutCopy {
+	fn from(value: &FileInCopy) -> Self {
+		Self { id: Id::ZERO, from: value.from.clone(), to: value.to.clone() }
+	}
+}
+
 impl TaskIn for HookInOutCopy {
 	type Prog = ();
 
@@ -106,10 +112,6 @@ impl TaskIn for HookInOutCopy {
 }
 
 impl HookInOutCopy {
-	pub(crate) fn new(from: impl Into<UrlBuf>, to: impl Into<UrlBuf>) -> Self {
-		Self { id: Id::ZERO, from: from.into(), to: to.into() }
-	}
-
 	pub(crate) fn reduce(self, task: &mut Task) {
 		if let TaskProg::FileCopy(_) = &task.prog {
 			task.with_hook(self);
@@ -141,14 +143,14 @@ impl TaskIn for HookInOutMove {
 	}
 }
 
-impl HookInOutMove {
-	pub(crate) fn new(from: impl Into<UrlBuf>, to: impl Into<UrlBuf>) -> Self {
-		Self { id: Id::ZERO, from: from.into(), to: to.into(), clean: false }
+impl From<&FileInMove> for HookInOutMove {
+	fn from(value: &FileInMove) -> Self {
+		Self { id: Id::ZERO, from: value.from.clone(), to: value.to.clone(), clean: false }
 	}
+}
 
-	pub(crate) fn with_cleanup(from: impl Into<UrlBuf>, to: impl Into<UrlBuf>) -> Self {
-		Self { clean: true, ..Self::new(from, to) }
-	}
+impl HookInOutMove {
+	pub(crate) fn with_clean(self) -> Self { Self { clean: true, ..self } }
 
 	pub(crate) fn reduce(self, task: &mut Task) {
 		if let TaskProg::FileMove(_) = &task.prog {

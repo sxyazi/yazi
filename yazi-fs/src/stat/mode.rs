@@ -87,6 +87,10 @@ impl From<StatMode> for std::fs::Permissions {
 }
 
 impl StatMode {
+	/// Clears setuid and setgid while preserving all other bits.
+	#[inline]
+	pub const fn without_setid(self) -> Self { self.difference(Self::S_SUID.union(Self::S_SGID)) }
+
 	// Convert a file mode to a string representation
 	#[cfg(unix)]
 	#[allow(clippy::collapsible_else_if)]

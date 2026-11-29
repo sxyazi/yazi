@@ -5,7 +5,7 @@ use hashbrown::Equivalent;
 use yazi_shim::{OptionExt, bytes::{BytesExt, Utf8BytePredictor}};
 
 use super::{RsplitOnceError, StartsWithError};
-use crate::{path::{Components, Display, DynPath, EndsWithError, JoinError, PathBufDyn, PathDynError, PathKind, StripPrefixError, StripSuffixError}, strand::{AsStrand, Strand, StrandError}};
+use crate::{path::{Components, Display, DynPath, EndsWithError, JoinError, PathBufDyn, PathCow, PathDynError, PathKind, StripPrefixError, StripSuffixError}, strand::{AsStrand, Strand, StrandError}};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum PathDyn<'p> {
@@ -61,6 +61,9 @@ impl<'p> OptionExt<PathBufDyn> for Option<PathDyn<'p>> {
 }
 
 impl<'p> PathDyn<'p> {
+	#[inline]
+	pub fn as_cow(self) -> PathCow<'p> { self.into() }
+
 	#[inline]
 	pub fn as_os(self) -> Result<&'p std::path::Path, PathDynError> {
 		match self {

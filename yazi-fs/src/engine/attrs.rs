@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{fs::Metadata, time::{Duration, SystemTime}};
 
 use mlua::{FromLua, IntoLua, Lua, Table, Value};
 use yazi_binding::time::Time;
@@ -17,6 +17,10 @@ impl From<Stat> for Attrs {
 	fn from(value: Stat) -> Self {
 		Self { mode: Some(value.mode), atime: value.atime, btime: value.btime, mtime: value.mtime }
 	}
+}
+
+impl From<StatMode> for Attrs {
+	fn from(mode: StatMode) -> Self { Self { mode: Some(mode), ..Default::default() } }
 }
 
 impl TryFrom<Attrs> for std::fs::FileTimes {
@@ -79,12 +83,21 @@ impl TryFrom<Table> for Attrs {
 }
 
 impl Attrs {
-	pub fn mode(mode: StatMode) -> Self { Self { mode: Some(mode), ..Default::default() } }
-
 	fn has_times(self) -> bool {
 		self.atime.is_some()
 			|| self.mtime.is_some()
 			|| (self.btime.is_some() && cfg!(any(target_os = "macos", target_os = "windows")))
+	}
+
+	pub fn times_differ(self, meta: &Metadata) -> bool {
+		[
+			(self.atime, meta.accessed()),
+			(self.mtime, meta.modified()),
+			#[cfg(any(target_os = "macos", target_os = "windows"))]
+			(self.btime, meta.created()),
+		]
+		.into_iter()
+		.any(|(a, b)| a.is_some_and(|t| b.ok() != Some(SystemTime::from(t))))
 	}
 
 	pub fn atime_dur(self) -> Option<Duration> { self.atime?.try_into().ok() }

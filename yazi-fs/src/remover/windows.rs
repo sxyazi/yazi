@@ -1,7 +1,7 @@
 use std::{fs::{File, OpenOptions}, io, os::windows::fs::OpenOptionsExt, thread};
 
 use windows_sys::{Wdk::Storage::FileSystem::FILE_SYNCHRONOUS_IO_NONALERT, Win32::{Foundation::{ERROR_BAD_NET_NAME, ERROR_BAD_NETPATH, ERROR_DELETE_PENDING, ERROR_DIR_NOT_EMPTY, ERROR_DIRECTORY, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION}, Storage::FileSystem::{DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_LIST_DIRECTORY, SYNCHRONIZE}}};
-use yazi_shim::fs::{FileExt, ReadDir};
+use yazi_shim::{fs::{FileExt, ReadDir}, tokio::SenderExt};
 
 use super::Remover;
 
@@ -16,10 +16,10 @@ impl Remover {
 			return Err(io::Error::from_raw_os_error(ERROR_DIRECTORY as _));
 		}
 
-		self.check()?;
+		self.tx.ensure_open()?;
 		let mut stack = vec![ReadDir::new(root)?];
 		while let Some(entries) = stack.last_mut() {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			let Some(entry) = entries.next()? else {
 				self.delete_at(entries.file(), &[], ERROR_DIR_NOT_EMPTY)?;
@@ -33,7 +33,7 @@ impl Remover {
 			if !entry.is_dir() {
 				self.delete_at(entry.dir, entry.name, ERROR_SHARING_VIOLATION)?;
 			} else if let Some(child) = self.open_dir(entry.dir, entry.name)? {
-				self.check()?;
+				self.tx.ensure_open()?;
 				stack.push(ReadDir::new(child)?);
 			}
 		}
@@ -71,7 +71,7 @@ impl Remover {
 		access: u32,
 		options: u32,
 	) -> io::Result<Option<File>> {
-		self.check()?;
+		self.tx.ensure_open()?;
 
 		match parent.open_at(name, access, options) {
 			Ok(file) => Ok(Some(file)),

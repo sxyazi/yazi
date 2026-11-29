@@ -27,7 +27,7 @@ impl Sftp<'_> {
 		if StatMode::try_from(&attrs)?.0.is_dir() {
 			return Err(io::Error::new(ErrorKind::IsADirectory, "Cannot overwrite a directory"));
 		} else if ok_or_not_found!(op.realpath(&*target).await.map(|p| p == link)) {
-			return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot symlink a file onto itself"));
+			return Ok(()); // Symlink a file onto itself
 		}
 
 		let tmp = link.with_file_name(Symlinker::temporary_name());

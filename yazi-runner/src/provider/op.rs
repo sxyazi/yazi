@@ -18,7 +18,7 @@ pub enum ProvideOp {
 	Lstat { url: UrlBuf },
 	Stat { url: UrlBuf, handle: Option<Handle> },
 	ReadDir { url: UrlBuf },
-	Prepare { from: UrlBuf, to: UrlBuf, stat: Stat, force: bool },
+	Prepare { to: UrlBuf, from: UrlBuf, stat: Stat, force: bool },
 	Revalidate { file: File },
 	File { url: UrlBuf, handle: Option<Handle> },
 	Open { url: UrlBuf, attrs: Attrs, demand: Demand },
@@ -41,8 +41,10 @@ pub enum ProvideOp {
 	// Write chunks carry requested positions, its ACKs carry actual end positions.
 	Write { url: UrlBuf, handle: Handle, stream: mpsc::Receiver<ProvideChunk> },
 	Close { url: UrlBuf, handle: Handle },
-	CopyTo { from: UrlBuf, to: UrlBuf, peer: ProvidePeer, attrs: Attrs },
-	CopyFrom { from: UrlBuf, to: UrlBuf, peer: ProvidePeer, attrs: Attrs },
+	CopyTo { from: UrlBuf, to: UrlBuf, peer: ProvidePeer, attrs: Attrs, replace: bool },
+	CopyFrom { from: UrlBuf, to: UrlBuf, peer: ProvidePeer, attrs: Attrs, replace: bool },
+	MoveTo { from: UrlBuf, to: UrlBuf, peer: ProvidePeer, attrs: Attrs, follow: bool },
+	MoveFrom { from: UrlBuf, to: UrlBuf, peer: ProvidePeer, attrs: Attrs, follow: bool },
 	SetLen { url: UrlBuf, size: u64, handle: Handle },
 	SetAttrs { url: UrlBuf, attrs: Attrs, handle: Option<Handle> },
 }
@@ -86,9 +88,9 @@ impl ProvideOp {
 				t.raw_set("to", to)?;
 				t.raw_set("follow", follow)?;
 			}
-			Self::Prepare { from, to, stat, force } => {
-				t.raw_set("from", from)?;
+			Self::Prepare { to, from, stat, force } => {
 				t.raw_set("to", to)?;
+				t.raw_set("from", from)?;
 				t.raw_set("stat", stat)?;
 				t.raw_set("force", force)?;
 			}
@@ -119,11 +121,21 @@ impl ProvideOp {
 				t.raw_set("url", url)?;
 				handle.into_table(&t)?;
 			}
-			Self::CopyTo { from, to, peer, attrs } | Self::CopyFrom { from, to, peer, attrs } => {
+			Self::CopyTo { from, to, peer, attrs, replace }
+			| Self::CopyFrom { from, to, peer, attrs, replace } => {
 				t.raw_set("from", from)?;
 				t.raw_set("to", to)?;
 				t.raw_set("peer", peer)?;
 				t.raw_set("attrs", attrs)?;
+				t.raw_set("replace", replace)?;
+			}
+			Self::MoveTo { from, to, peer, attrs, follow }
+			| Self::MoveFrom { from, to, peer, attrs, follow } => {
+				t.raw_set("from", from)?;
+				t.raw_set("to", to)?;
+				t.raw_set("peer", peer)?;
+				t.raw_set("attrs", attrs)?;
+				t.raw_set("follow", follow)?;
 			}
 			Self::SetLen { url, size, handle } => {
 				t.raw_set("url", url)?;

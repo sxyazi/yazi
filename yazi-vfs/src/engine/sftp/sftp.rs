@@ -3,7 +3,7 @@ use std::{io::{self, ErrorKind}, sync::Arc};
 use deadpool::managed::PoolError;
 use typed_path::{UnixPath, UnixPathBuf};
 use yazi_config::{VFS, vfs::ServiceSftp};
-use yazi_fs::{engine::{Capabilities, DirReader, Engine, FileBuilder, FileHolder, Transit}, file::File, remover::Removal};
+use yazi_fs::{engine::{Capabilities, DirReader, Engine, FileBuilder, FileHolder, Transit}, file::File, identity::Sameness, remover::Removal};
 use yazi_sftp::{Operator, fs::Attrs};
 use yazi_shared::{auth::AuthKind, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 use yazi_shim::path::UnixPathExt;
@@ -51,6 +51,15 @@ impl<'a> Engine for Sftp<'a> {
 		Ok(Capabilities::for_kind(AuthKind::Sftp))
 	}
 
+	async fn prepare(
+		&self,
+		_from: Url<'_>,
+		stat: yazi_fs::stat::Stat,
+		force: bool,
+	) -> io::Result<UrlBuf> {
+		crate::engine::Prepare::prepare(self.url, stat, force).await
+	}
+
 	async fn casefold(&self) -> io::Result<UrlBuf> {
 		let Some((parent, name)) = self.parent().zip(self.name()) else {
 			return Ok(self.to_url());
@@ -81,22 +90,32 @@ impl<'a> Engine for Sftp<'a> {
 		similar.map(|n| parent.try_join(n)).transpose()?.ok_or(io::ErrorKind::NotFound.into())
 	}
 
-	async fn copy_to(&self, to: Url<'_>, attrs: yazi_fs::engine::Attrs) -> io::Result<Transit> {
-		let to = to.physical();
-		if self.auth() != to.auth() {
-			return Ok(Transit::unsupported());
-		}
-
-		Ok(Copier::spawn(self.to_url(), to.into(), attrs))
-	}
-
-	async fn copy_from(&self, from: Url<'_>, attrs: yazi_fs::engine::Attrs) -> io::Result<Transit> {
+	async fn copy_from(
+		&self,
+		from: Url<'_>,
+		attrs: yazi_fs::engine::Attrs,
+		replace: bool,
+	) -> io::Result<Transit> {
 		let from = from.physical();
 		if self.auth() != from.auth() {
 			return Ok(Transit::unsupported());
 		}
 
-		Ok(Copier::spawn(from.into(), self.to_url(), attrs))
+		Ok(Copier::spawn(from.into(), self.to_url(), attrs, replace))
+	}
+
+	async fn copy_to(
+		&self,
+		to: Url<'_>,
+		attrs: yazi_fs::engine::Attrs,
+		replace: bool,
+	) -> io::Result<Transit> {
+		let to = to.physical();
+		if self.auth() != to.auth() {
+			return Ok(Transit::unsupported());
+		}
+
+		Ok(Copier::spawn(self.to_url(), to.into(), attrs, replace))
 	}
 
 	async fn create_dir(&self) -> io::Result<()> {
@@ -185,11 +204,11 @@ impl<'a> Engine for Sftp<'a> {
 		Ok(to.to_owned())
 	}
 
-	async fn same_entry(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_entry(&self, other: Url<'_>) -> io::Result<Sameness> {
 		crate::Identity::same_entry(self, other).await
 	}
 
-	async fn same_file(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_file(&self, other: Url<'_>) -> io::Result<Sameness> {
 		crate::Identity::same_file(self, other).await
 	}
 

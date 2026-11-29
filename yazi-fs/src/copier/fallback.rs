@@ -1,5 +1,7 @@
 use std::{fs::{File, Metadata, OpenOptions}, io::{self, Read, Write}, os::unix::fs::{MetadataExt, OpenOptionsExt}};
 
+use yazi_shim::tokio::SenderExt;
+
 use super::Copier;
 
 impl Copier {
@@ -8,7 +10,6 @@ impl Copier {
 		let meta = Self::file_meta(&src)?;
 
 		let dist = self.open_dist(&meta)?;
-		dist.set_permissions(meta.permissions()).or_else(Self::skip_attrs)?;
 
 		self.copy_buffered(&src, &dist)?;
 		self.apply_times(&dist)
@@ -18,7 +19,7 @@ impl Copier {
 		let mut buf = [0; 128 * 1024];
 
 		loop {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			let n = match src.read(&mut buf) {
 				Ok(0) => return Ok(()),
@@ -29,7 +30,7 @@ impl Copier {
 
 			let mut remaining = &buf[..n];
 			while !remaining.is_empty() {
-				self.check()?;
+				self.tx.ensure_open()?;
 
 				let n = match dist.write(remaining) {
 					Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
@@ -45,24 +46,26 @@ impl Copier {
 	}
 
 	fn open_src(&self) -> io::Result<File> {
-		self.check()?;
+		self.tx.ensure_open()?;
 		OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&self.from)
 	}
 
 	fn open_dist(&self, src: &Metadata) -> io::Result<File> {
-		self.check()?;
+		self.tx.ensure_open()?;
 
-		let dist = OpenOptions::new()
+		let dst = OpenOptions::new()
 			.write(true)
 			.create(true)
-			.mode(src.mode())
+			.mode(self.perm(src.mode()))
 			.custom_flags(libc::O_NONBLOCK)
 			.open(&self.to)?;
 
-		Self::ensure_distinct(src, &dist)?;
-		dist.set_len(0)?;
+		let dst_meta = Self::ensure_distinct(src, &dst)?;
 
-		Ok(dist)
+		dst.set_len(0)?;
+		self.apply_perms(src.mode(), Some(dst_meta.mode()), |p| dst.set_permissions(p))?;
+
+		Ok(dst)
 	}
 
 	pub(super) fn reset(&mut self) -> io::Result<()> { Ok(()) }

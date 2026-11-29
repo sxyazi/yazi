@@ -34,7 +34,7 @@ impl Trash {
 		let tmp = guard(tmp, |p| _ = fs::remove_dir_all(p));
 
 		let path = tmp.join(name);
-		if stat.is_dir() {
+		if stat.is_dir_like() {
 			fs::create_dir(&path)?;
 		} else {
 			fs::File::create_new(&path)?;
