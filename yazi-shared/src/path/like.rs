@@ -6,6 +6,8 @@ use yazi_shim::bytes::Utf8BytePredictor;
 use crate::{path::{Component, Components, Display, DynPath, EndsWithError, JoinError, PathBufDyn, PathCow, PathDyn, PathDynError, PathKind, RsplitOnceError, StartsWithError, StripPrefixError, StripSuffixError}, strand::{AsStrand, Strand}};
 
 pub trait PathLike: DynPath {
+	fn as_cow(&self) -> PathCow<'_> { self.dyn_path().as_cow() }
+
 	fn as_os(&self) -> Result<&std::path::Path, PathDynError> { self.dyn_path().as_os() }
 
 	fn as_unix(&self) -> Result<&typed_path::UnixPath, PathDynError> { self.dyn_path().as_unix() }

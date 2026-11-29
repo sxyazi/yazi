@@ -55,7 +55,7 @@ impl Remover {
 			}
 		}
 
-		let result = if stat.is_dir() {
+		let result = if stat.is_dir_like() {
 			engine::remove_dir(&target).await
 		} else {
 			engine::remove_file(&target).await

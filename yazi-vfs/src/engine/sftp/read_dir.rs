@@ -28,7 +28,7 @@ pub struct DirEntry {
 impl FileHolder for DirEntry {
 	async fn file(&self) -> io::Result<File> {
 		let stat = self.lstat().await?;
-		Ok(File::from_follow(self.url(), stat).await)
+		File::from_follow(self.url(), stat).await
 	}
 
 	async fn file_type(&self) -> io::Result<yazi_fs::stat::StatType> {

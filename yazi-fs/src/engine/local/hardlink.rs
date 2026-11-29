@@ -27,7 +27,7 @@ impl Local<'_> {
 
 		let src = if follow { fs::metadata(from)? } else { fs::symlink_metadata(from)? };
 		if Identity::same_hardlink_target(from, to, &src, &dest)? {
-			return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot link a file onto itself"));
+			return Ok(()); // Hardlink a file onto itself
 		}
 
 		Self::replace_hardlink(to, create)
@@ -51,7 +51,7 @@ impl Local<'_> {
 
 		let src = Identity::open(from, if follow { 0 } else { FILE_FLAG_OPEN_REPARSE_POINT })?;
 		if Identity::same_hardlink_target(from, to, &src, &dest)? {
-			return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot link a file onto itself"));
+			return Ok(()); // Hardlink a file onto itself
 		}
 
 		drop((src, dest));

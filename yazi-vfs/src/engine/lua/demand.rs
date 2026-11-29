@@ -17,8 +17,11 @@ impl FileBuilder for Demand {
 		self
 	}
 
-	fn attrs(&mut self, attrs: Attrs) -> &mut Self {
-		self.0.attrs = attrs;
+	fn attrs<A>(&mut self, attrs: A) -> &mut Self
+	where
+		A: Into<Attrs>,
+	{
+		self.0.attrs = attrs.into();
 		self
 	}
 

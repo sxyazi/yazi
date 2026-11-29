@@ -1,9 +1,9 @@
 use std::io;
 
-use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, remover::Removal, stat::Stat};
+use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
 use yazi_shared::{path::PathBufDyn, strand::AsStrand, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
 
-use super::{Copier, Engines, ReadDir, RwFile};
+use super::{Copier, Engines, ReadDir, RwFile, mover::Mover};
 
 pub async fn absolute<'a, U>(url: &'a U) -> io::Result<UrlCow<'a>>
 where
@@ -52,7 +52,7 @@ where
 	Engines::new(url.as_url()).await?.casefold().await
 }
 
-pub async fn copy<U, V, A>(from: U, to: V, attrs: A) -> io::Result<Transit>
+pub async fn copy<U, V, A>(from: U, to: V, attrs: A, replace: bool) -> io::Result<Transit>
 where
 	U: AsUrl,
 	V: AsUrl,
@@ -61,17 +61,17 @@ where
 	let (from, to) = (from.as_url(), to.as_url());
 	let attrs = attrs.into();
 
-	let mut rx = Engines::new(from).await?.copy_to(to, attrs).await?;
+	let mut rx = Engines::new(from).await?.copy_to(to, attrs, replace).await?;
 	if rx.is_supported().await {
 		return Ok(rx);
 	}
 
-	let mut rx = Engines::new(to).await?.copy_from(from, attrs).await?;
+	let mut rx = Engines::new(to).await?.copy_from(from, attrs, replace).await?;
 	if rx.is_supported().await {
 		return Ok(rx);
 	}
 
-	Ok(Copier::spawn(from.into(), to.into(), attrs))
+	Ok(Copier::spawn(from.into(), to.into(), attrs, replace))
 }
 
 pub async fn create_dir<U>(url: U) -> io::Result<()>
@@ -122,7 +122,7 @@ where
 	}
 }
 
-pub async fn same_entry<U, V>(a: U, b: V) -> io::Result<bool>
+pub async fn same_entry<U, V>(a: U, b: V) -> io::Result<Sameness>
 where
 	U: AsUrl,
 	V: AsUrl,
@@ -130,7 +130,7 @@ where
 	Engines::new(a.as_url()).await?.same_entry(b.as_url()).await
 }
 
-pub async fn same_file<U, V>(a: U, b: V) -> io::Result<bool>
+pub async fn same_file<U, V>(a: U, b: V) -> io::Result<Sameness>
 where
 	U: AsUrl,
 	V: AsUrl,
@@ -145,6 +145,28 @@ where
 	Engines::new(url.as_url()).await?.lstat().await
 }
 
+pub async fn r#move(
+	from: impl AsUrl,
+	to: impl AsUrl,
+	attrs: impl Into<Attrs>,
+	follow: bool,
+) -> io::Result<Transit> {
+	let (from, to) = (from.as_url(), to.as_url());
+	let attrs = attrs.into();
+
+	let mut rx = Engines::new(from).await?.move_to(to, attrs, follow).await?;
+	if rx.is_supported().await {
+		return Ok(rx);
+	}
+
+	let mut rx = Engines::new(to).await?.move_from(from, attrs, follow).await?;
+	if rx.is_supported().await {
+		return Ok(rx);
+	}
+
+	Ok(Mover::new(from.into(), to.into(), attrs, follow).spawn())
+}
+
 pub(crate) async fn open<U>(url: U) -> io::Result<RwFile>
 where
 	U: AsUrl,
@@ -152,7 +174,7 @@ where
 	Engines::new(url.as_url()).await?.open().await
 }
 
-pub async fn prepare<U, V>(from: U, to: V, stat: Stat, force: bool) -> io::Result<Option<UrlBuf>>
+pub async fn prepare<U, V>(to: U, from: V, stat: Stat, force: bool) -> io::Result<UrlBuf>
 where
 	U: AsUrl,
 	V: AsUrl,
@@ -219,11 +241,12 @@ where
 	}
 }
 
-pub async fn set_attrs<U>(url: U, attrs: Attrs) -> io::Result<()>
+pub async fn set_attrs<U, A>(url: U, attrs: A) -> io::Result<()>
 where
 	U: AsUrl,
+	A: Into<Attrs>,
 {
-	Engines::new(url.as_url()).await?.set_attrs(attrs).await
+	Engines::new(url.as_url()).await?.set_attrs(attrs.into()).await
 }
 
 pub async fn stat<U>(url: U) -> io::Result<Stat>

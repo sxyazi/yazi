@@ -1,24 +1,50 @@
 use std::{fs::{Metadata, canonicalize, metadata, symlink_metadata}, io, os::unix::fs::MetadataExt, path::Path};
 
-use super::Identity;
+use yazi_macro::ok_or_not_found;
+
+use super::{Identity, Sameness};
 
 impl Identity {
-	pub(super) fn same_entry_impl(a: &Path, b: &Path) -> io::Result<bool> {
-		let (left, right) = (symlink_metadata(a)?, symlink_metadata(b)?);
+	pub(crate) fn same_entry_any<'a, I>(a: &Path, paths: I) -> io::Result<Sameness>
+	where
+		I: IntoIterator<Item = &'a Path>,
+	{
+		let mut result = None;
+		let mut resolved = None;
+		let left = symlink_metadata(a)?;
 
-		if left.ino() != right.ino() || left.dev() != right.dev() {
-			Ok(false)
-		} else if left.is_symlink() {
-			Self::same_entry_path(a, b)
-		} else {
-			Ok(canonicalize(a)? == canonicalize(b)?)
+		for b in paths {
+			let right = ok_or_not_found!(symlink_metadata(b), e => {
+				result.get_or_insert(Err(e));
+				continue;
+			});
+
+			result = Some(Ok(Sameness::Different));
+			if left.ino() != right.ino() || left.dev() != right.dev() {
+				continue;
+			}
+
+			let same = if right.is_symlink() {
+				Self::same_entry_path(a, b)?
+			} else {
+				if resolved.is_none() {
+					resolved = Some(canonicalize(a)?);
+				}
+				canonicalize(b)? == resolved.as_deref().unwrap()
+			};
+
+			if same {
+				return Ok(Sameness::Same);
+			}
 		}
+
+		result.unwrap_or(Ok(Sameness::Different))
 	}
 
-	pub(super) fn same_file_impl(a: &Path, b: &Path) -> io::Result<bool> {
+	pub(crate) fn same_file_impl(a: &Path, b: &Path) -> io::Result<Sameness> {
 		let (left, right) = (metadata(a)?, metadata(b)?);
 
-		Ok(left.ino() == right.ino() && left.dev() == right.dev())
+		Ok((left.ino() == right.ino() && left.dev() == right.dev()).into())
 	}
 
 	pub(crate) fn same_symlink_target(a: &Path, b: &Path, right: &Metadata) -> io::Result<bool> {

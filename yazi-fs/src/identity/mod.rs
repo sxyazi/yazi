@@ -1,4 +1,4 @@
-yazi_macro::mod_flat!(identity);
+yazi_macro::mod_flat!(identity sameness);
 
 #[cfg(unix)]
 yazi_macro::mod_flat!(unix);

@@ -8,6 +8,8 @@ pub trait UrlLike
 where
 	Self: AsUrl,
 {
+	fn as_cow(&self) -> UrlCow<'_> { self.as_url().as_cow() }
+
 	fn as_local(&self) -> Option<&Path> { self.as_url().as_local() }
 
 	fn to_url(&self) -> UrlBuf { self.as_url().into() }

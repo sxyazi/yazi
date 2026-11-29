@@ -1,6 +1,7 @@
 use std::{ffi::{CStr, CString}, io, os::unix::ffi::OsStrExt};
 
 use rustix::{fd::BorrowedFd, fs::{self, AtFlags, Dir, FileType, Mode, OFlags}, io::Errno};
+use yazi_shim::tokio::SenderExt;
 
 use super::Remover;
 use crate::ok_or_not_found;
@@ -16,7 +17,7 @@ impl Remover {
 
 		let mut stack = vec![(dir, None)];
 		while let Some((dir, _)) = stack.last_mut() {
-			self.check()?;
+			self.tx.ensure_open()?;
 
 			if let Some(entry) = dir.next() {
 				let entry = match entry {
@@ -54,7 +55,7 @@ impl Remover {
 	fn open_dir(&self, parent: BorrowedFd<'_>, name: &CStr) -> io::Result<Dir> {
 		let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
 		loop {
-			self.check()?;
+			self.tx.ensure_open()?;
 			match fs::openat(parent, name, flags, Mode::empty()) {
 				Err(Errno::INTR) => continue,
 				result => return Ok(Dir::new(result?)?),
@@ -75,7 +76,7 @@ impl Remover {
 	}
 
 	fn unlink(&mut self, parent: BorrowedFd<'_>, name: &CStr, flags: AtFlags) -> io::Result<()> {
-		self.check()?;
+		self.tx.ensure_open()?;
 
 		fs::unlinkat(parent, name, flags)?;
 		self.progress.advance(&self.tx);
@@ -83,7 +84,7 @@ impl Remover {
 	}
 
 	fn unlink_symlink(&mut self, name: &CStr, error: io::Error) -> io::Result<()> {
-		self.check()?;
+		self.tx.ensure_open()?;
 
 		if let Ok(stat) = fs::statat(fs::CWD, name, AtFlags::SYMLINK_NOFOLLOW)
 			&& FileType::from_raw_mode(stat.st_mode) == FileType::Symlink

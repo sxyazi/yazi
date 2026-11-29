@@ -32,6 +32,9 @@ impl Serialize for Url<'_> {
 
 impl<'a> Url<'a> {
 	#[inline]
+	pub fn as_cow(self) -> UrlCow<'a> { self.into() }
+
+	#[inline]
 	pub fn as_local(self) -> Option<&'a Path> {
 		self.loc().as_os().ok().filter(|_| self.auth().is_local())
 	}

@@ -1,12 +1,15 @@
-use anyhow::{Context, Result, anyhow};
-use tokio::{io::{self, ErrorKind::{self, NotFound}}, sync::mpsc};
-use yazi_fs::{Cwd, FsHash128, FsUrl, engine::{Attrs, Engine, FileHolder, local::Local}, path::path_relative_to, stat::Stat};
+use std::mem;
+
+use anyhow::{Result, anyhow};
+use tokio::{io::{self, ErrorKind::NotFound}, sync::mpsc};
+use yazi_fs::{Cwd, FsUrl, engine::{Engine, local::Local}, ok_or_not_found, stat::Stat};
 use yazi_macro::{ok_or_not_found, warn};
-use yazi_shared::url::{AsUrl, UrlBuf, UrlLike};
-use yazi_vfs::{Stamp, VfsStat, engine::{self, DirEntry, RwFile}, unique_dir, unique_file, unique_file_with};
+use yazi_shared::url::{AsUrl, UrlBuf};
+use yazi_shim::io::ErrorExt;
+use yazi_vfs::{Stamp, VfsStat, engine::{self, Successor}, unique_file_with};
 
 use super::{FileInCopy, FileInDelete, FileInHardlink, FileInLink, FileInTrash};
-use crate::{LOW, NORMAL, TaskOp, TaskOps, TasksProxy, ctx, ctx_or_not_found, file::{FileIn, FileInDownload, FileInMove, FileInUpload, FileOutCopy, FileOutCopyDo, FileOutDelete, FileOutDownload, FileOutDownloadDo, FileOutHardlink, FileOutHardlinkDo, FileOutLink, FileOutMove, FileOutMoveDo, FileOutTrash, FileOutUpload, FileOutUploadDo, Transaction, Traverse}, hook::{HookInOutCopy, HookInOutHardlink, HookInOutLink, HookInOutMove}};
+use crate::{LOW, NORMAL, TaskOp, TaskOps, TasksProxy, ctx, ctx_or_not_found, file::{FileIn, FileInDownload, FileInMove, FileInUpload, FileOutCopy, FileOutCopyDo, FileOutDelete, FileOutDownload, FileOutDownloadDo, FileOutHardlink, FileOutHardlinkDo, FileOutLink, FileOutMove, FileOutMoveDo, FileOutTrash, FileOutUpload, FileOutUploadDo, Traverse}, hook::{HookInOutCopy, HookInOutHardlink, HookInOutLink, HookInOutMove}};
 
 pub(crate) struct File {
 	ops: TaskOps,
@@ -23,106 +26,88 @@ impl File {
 
 	pub(crate) async fn copy(&self, mut task: FileInCopy) -> Result<(), FileOutCopy> {
 		let id = task.id;
+		let ops = self.ops.clone();
 
-		if engine::capabilities(&task.to).await?.prepare
-			&& let stat = task.init().await?
-			&& let Some(u) = engine::prepare(&task.from, &task.to, stat, task.force).await?
+		if task.force
+			&& ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await).is_same()
 		{
-			task.to = u;
-		} else if !task.force {
-			task.to = if task.init().await?.is_dir() {
-				unique_dir(task.to).await
-			} else {
-				unique_file(task.to).await.map(RwFile::into_url)
-			}
-			.context("Cannot determine unique destination name")?;
+			ops.out(id, HookInOutCopy::from(&task));
+			return Ok(ops.out(id, FileOutCopy::Collected(Ok(()))));
 		}
 
-		if task.force && ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await) {
-			return Ok(self.ops.out(id, FileOutCopy::Succ));
-		}
+		ctx_or_not_found!(task, task.prepare(task.force).await, {
+			ops.out(id, HookInOutCopy::from(&task));
+			return Ok(ops.out(id, FileOutCopy::Collected(Ok(()))));
+		});
 
-		self.ops.out(id, HookInOutCopy::new(&task.from, &task.to));
+		ops.out(id, HookInOutCopy::from(&task));
 		TasksProxy::update_succeed(id, [&task.to], true);
 
-		super::traverse::<FileOutCopy, _, _, _, _, _>(
+		super::traverse::<FileOutCopy, _, _>(
 			task,
-			async |_, dir| match engine::create_dir(dir).await {
-				Err(e) if e.kind() != ErrorKind::AlreadyExists => Err(e)?,
-				_ => Ok(()),
+			async move |task, dir, stat| {
+				ops.out(id, FileOutCopy::New(true, stat.len));
+				task.create_dir(dir).await?;
+				ops.out(id, FileOutCopy::Done(true, Ok(stat.len)));
+				Ok(())
 			},
 			async |task, stat| {
-				Ok(if stat.is_orphan() || (stat.is_indirect() && !task.follow) {
-					self.ops.out(id, FileOutCopy::New(0));
+				self.ops.out(id, FileOutCopy::New(false, stat.len));
+				if task.preserves_link(stat) {
 					self.requeue(task.into_link(), NORMAL);
 				} else {
-					self.ops.out(id, FileOutCopy::New(stat.len));
 					self.requeue(task, LOW);
-				})
+				}
+				Ok(())
 			},
-			|err| {
-				self.ops.out(id, FileOutCopy::Deform(err));
-			},
+			|stat, err| self.ops.out(id, FileOutCopy::Deform(stat, err)),
+			|is_dir, _, err| self.ops.out(id, FileOutCopy::Done(is_dir, Err(err))),
 		)
 		.await?;
 
-		Ok(self.ops.out(id, FileOutCopy::Succ))
+		Ok(self.ops.out(id, FileOutCopy::Collected(Ok(()))))
 	}
 
-	pub(crate) async fn copy_do(&self, mut task: FileInCopy) -> Result<(), FileOutCopyDo> {
-		ctx_or_not_found!(task, Transaction::prepare(&task.from, &mut task.to).await);
-		let mut rx = ctx!(task, engine::copy(&task.from, &task.to, task.stat.unwrap()).await)?;
+	pub(crate) async fn copy_do(&self, task: FileInCopy) -> Result<(), FileOutCopyDo> {
+		let stat = task.stat.unwrap();
 
-		while let Some(result) = rx.recv().await {
-			match result {
-				Ok(n) => self.ops.out(task.id, FileOutCopyDo::Adv(n)),
-				Err(e) if e.kind() == NotFound => {
-					warn!("Copy task partially done: {task:?}");
-					break;
-				}
-				Err(e) => ctx!(task, Err(e))?,
-			}
+		let rx = ctx!(task, engine::copy(&task.from, &task.to, stat, true).await)?;
+		match rx.total_with(|n| self.ops.out(task.id, FileOutCopyDo::Adv(n))).await {
+			Err(e) if e.kind() == NotFound => warn!("Copy task partially done: {task:?}"),
+			r => _ = ctx!(task, r)?,
 		}
+
 		Ok(self.ops.out(task.id, FileOutCopyDo::Succ))
 	}
 
 	pub(crate) async fn r#move(&self, mut task: FileInMove) -> Result<(), FileOutMove> {
 		let id = task.id;
+		let ops = self.ops.clone();
 
-		if engine::capabilities(&task.to).await?.prepare
-			&& let stat = task.init().await?
-			&& let Some(u) = engine::prepare(&task.from, &task.to, stat, task.force).await?
-		{
-			task.to = u;
-		} else if !task.force {
-			task.to = if task.init().await?.is_dir() {
-				unique_dir(task.to).await
-			} else {
-				unique_file(task.to).await.map(RwFile::into_url)
-			}
-			.context("Cannot determine unique destination name")?;
-		}
-
-		if self.move_fast(&task).await? {
-			return Ok(self.ops.out(id, FileOutMove::Succ));
+		if !ctx!(task, task.prepare().await)? {
+			ops.out(id, HookInOutMove::from(&task));
+			return Ok(ops.out(id, FileOutMove::Collected(Ok(()))));
+		} else if ctx!(task, self.move_fast(&task).await)? {
+			return Ok(ops.out(id, FileOutMove::Collected(Ok(()))));
 		}
 
 		let (mut links, mut files) = (vec![], vec![]);
 		let reorder = task.follow && ctx!(task, engine::capabilities(&task.from).await)?.has_symlink();
 
-		super::traverse::<FileOutMove, _, _, _, _, _>(
+		super::traverse::<FileOutMove, _, _>(
 			task,
-			async |_, dir| match engine::create_dir(dir).await {
-				Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
-				result => result.map_err(Into::into),
+			async move |task, dir, stat| {
+				ops.out(id, FileOutMove::New(true, stat.len));
+				task.create_dir(dir).await?;
+				ops.out(id, FileOutMove::Done(true, Ok(stat.len)));
+				Ok(())
 			},
 			|task, stat| {
-				let nofollow = stat.is_orphan() || (stat.is_indirect() && !task.follow);
-				self.ops.out(id, FileOutMove::New(if nofollow { 0 } else { stat.len }));
-
-				if nofollow {
-					self.requeue(task.into_link(), NORMAL);
+				if task.preserves_link(stat) {
+					self.ops.out(id, FileOutMove::New(false, stat.len));
+					self.requeue(task, NORMAL);
 				} else if !reorder {
+					self.ops.out(id, FileOutMove::New(false, stat.len));
 					self.requeue(task, LOW);
 				} else if stat.is_link() {
 					links.push(task);
@@ -132,15 +117,15 @@ impl File {
 
 				async { Ok(()) }
 			},
-			|err| {
-				self.ops.out(id, FileOutMove::Deform(err));
-			},
+			|stat, err| self.ops.out(id, FileOutMove::Deform(stat, err)),
+			|is_dir, _, err| self.ops.out(id, FileOutMove::Done(is_dir, Err(err))),
 		)
 		.await?;
 
 		if !links.is_empty() {
 			let (tx, mut rx) = mpsc::channel(1);
 			for task in links {
+				self.ops.out(id, FileOutMove::New(false, task.stat.unwrap().len));
 				self.requeue(task.with_drop(&tx), LOW);
 			}
 			drop(tx);
@@ -148,74 +133,79 @@ impl File {
 		}
 
 		for task in files {
+			self.ops.out(id, FileOutMove::New(false, task.stat.unwrap().len));
 			self.requeue(task, LOW);
 		}
 
-		Ok(self.ops.out(id, FileOutMove::Succ))
+		Ok(self.ops.out(id, FileOutMove::Collected(Ok(()))))
+	}
+
+	pub(crate) async fn move_do(&self, task: FileInMove) -> Result<(), FileOutMoveDo> {
+		let stat = task.stat.unwrap();
+
+		let rx = ctx!(task, engine::r#move(&task.from, &task.to, stat, task.follow).await)?;
+		ctx_or_not_found!(task, rx.total_with(|n| self.ops.out(task.id, FileOutMoveDo::Adv(n))).await);
+
+		Ok(self.ops.out(task.id, FileOutMoveDo::Succ(false)))
 	}
 
 	async fn move_fast(&self, task: &FileInMove) -> Result<bool> {
-		let renamed = if task.follow {
-			None
-		} else {
-			match engine::rename(&task.from, &task.to).await {
-				Err(e) if e.kind() == ErrorKind::CrossesDevices => None,
-				result => Some(ctx!(task, result)?),
+		let id = task.id;
+		let stat = task.stat.unwrap();
+		let traverse = task.traversable(stat);
+
+		TasksProxy::update_succeed(id, [&task.to], true);
+		if task.follow && traverse {
+			self.ops.out(id, HookInOutMove::from(task).with_clean());
+			return Ok(false); // Traverse to follow links inside the directory anyway.
+		}
+
+		let mut first = true;
+		let mut advance = |n| {
+			if mem::take(&mut first) {
+				self.ops.out(id, FileOutMove::New(traverse, stat.len));
+			}
+			if n > 0 {
+				self.ops.out(id, FileOutMoveDo::Adv(n));
 			}
 		};
 
-		if task.force
-			&& renamed.is_none()
-			&& ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await)
-		{
-			return Ok(true); // Mark as succeeded if the source and destination are the same entry
-		}
-
-		let (to, hook) = match &renamed {
-			Some(to) => (to, HookInOutMove::new(&task.from, to)),
-			None => (&task.to, HookInOutMove::with_cleanup(&task.from, &task.to)),
+		let result = match engine::r#move(&task.from, &task.to, stat, task.follow).await {
+			Ok(rx) => ok_or_not_found(rx.total_with(&mut advance).await),
+			Err(e) => Err(e),
 		};
 
-		self.ops.out(task.id, hook);
-		TasksProxy::update_succeed(task.id, [to], true);
-		Ok(renamed.is_some())
-	}
-
-	pub(crate) async fn move_do(&self, mut task: FileInMove) -> Result<(), FileOutMoveDo> {
-		ctx_or_not_found!(task, Transaction::prepare(&task.from, &mut task.to).await);
-		let mut rx = ctx!(task, engine::copy(&task.from, &task.to, task.stat.unwrap()).await)?;
-
-		while let Some(result) = rx.recv().await {
-			match result {
-				Ok(n) => self.ops.out(task.id, FileOutMoveDo::Adv(n)),
-				Err(e) if e.kind() == NotFound => {
-					warn!("Move task partially done: {task:?}");
-					return Ok(self.ops.out(task.id, FileOutMoveDo::Succ));
-				}
-				Err(e) => ctx!(task, Err(e))?,
+		match result {
+			Ok(_) => {
+				advance(0);
+				self.ops.out(id, FileOutMove::Done(traverse, Ok(0)));
+				self.ops.out(id, HookInOutMove::from(task));
+				Ok(true)
+			}
+			Err(e) if traverse && e.is_dir_conflict() => {
+				self.ops.out(id, HookInOutMove::from(task).with_clean());
+				Ok(false) // Fall back to traversal for directory conflicts.
+			}
+			Err(e) => {
+				advance(0);
+				self.ops.out(id, FileOutMove::Done(traverse, Err(anyhow!("{e}"))));
+				Err(e.into())
 			}
 		}
-
-		engine::remove_file(&task.from).await.ok();
-		Ok(self.ops.out(task.id, FileOutMoveDo::Succ))
 	}
 
 	pub(crate) async fn link(&self, task: FileInLink) -> Result<(), FileOutLink> {
-		if task.force && ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await) {
-			return Ok(self.ops.out(task.id, FileOutLink::Succ));
+		if task.force
+			&& ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await).is_same()
+		{
+			self.ops.out(task.id, HookInOutLink::new(&task.to));
+			return Ok(self.ops.out(task.id, FileOutLink::Succ(0)));
 		}
 
 		let file = ctx!(task, engine::file(&task.from).await)?;
-		let mut target = ctx!(task, task.target(&file))?;
-
-		if task.relative {
-			let canon = ctx!(task, engine::canonicalize(task.to.parent().unwrap()).await)?;
-			target = ctx!(task, path_relative_to(canon.loc(), target))?;
-		}
-
-		let target = target.into_owned();
+		let target = ctx!(task, task.target(&file).await)?.into_owned();
 		let create = async move |u: &UrlBuf| {
-			if file.is_dir() {
+			if file.is_dir_like() {
 				engine::symlink_dir(u, &target, task.force).await
 			} else {
 				engine::symlink_file(u, &target, task.force).await
@@ -234,36 +224,28 @@ impl File {
 		};
 
 		self.ops.out(task.id, HookInOutLink::new(to));
-		Ok(self.ops.out(task.id, FileOutLink::Succ))
+		Ok(self.ops.out(task.id, FileOutLink::Succ(0)))
 	}
 
 	pub(crate) async fn link_do(&self, task: FileInLink) -> Result<(), FileOutLink> {
-		if ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await) {
-			return Err(anyhow!("Cannot replace the source link with itself").into());
+		let stat = task.stat.unwrap();
+		if ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await).is_same() {
+			return Ok(self.ops.out(task.id, FileOutLink::Succ(stat.len)));
 		}
 
 		let file = ctx!(task, engine::file(&task.from).await)?;
-		let target = ctx!(task, task.target(&file))?;
+		let target = ctx!(task, task.target(&file).await)?;
 
 		ctx!(
 			task,
-			if file.is_dir() {
+			if file.is_dir_like() {
 				engine::symlink_dir(&task.to, target, true).await
 			} else {
 				engine::symlink_file(&task.to, target, true).await
 			}
 		)?;
 
-		if task.delete {
-			let stat = task.stat.unwrap_or(file.lstat());
-			if stat.is_dir() && stat.is_indirect() {
-				ctx_or_not_found!(task, engine::remove_dir(&task.from).await);
-			} else {
-				ctx_or_not_found!(task, engine::remove_file(&task.from).await);
-			}
-		}
-
-		Ok(self.ops.out(task.id, FileOutLink::Succ))
+		Ok(self.ops.out(task.id, FileOutLink::Succ(stat.len)))
 	}
 
 	pub(crate) async fn hardlink(&self, mut task: FileInHardlink) -> Result<(), FileOutHardlink> {
@@ -271,39 +253,38 @@ impl File {
 		let stat = ctx!(task, task.init().await)?;
 		let traverse = task.traversable(stat);
 
-		if traverse && !task.force {
-			task.to = ctx!(task, unique_dir(task.to.clone()).await)?;
-		} else if traverse && ctx_or_not_found!(task, engine::same_file(&task.from, &task.to).await) {
-			return Err(anyhow!("Cannot hardlink a directory onto itself").into());
-		}
-
+		ctx!(task, task.prepare_dir().await)?;
 		if traverse || task.force {
 			self.ops.out(id, HookInOutHardlink::new(&task.to));
 		}
 
-		super::traverse::<FileOutHardlink, _, _, _, _, _>(
+		if traverse
+			&& task.force
+			&& ctx_or_not_found!(task, engine::same_file(&task.from, &task.to).await).is_same()
+		{
+			return Ok(self.ops.out(id, FileOutHardlink::Collected(Ok(()))));
+		}
+
+		super::traverse::<FileOutHardlink, _, _>(
 			task,
-			async |task, dir| {
+			async |task, dir, _| {
 				if !task.force && dir == task.to {
-					return Ok(()); // Non-forced directory is already created with `unique_dir()` above.
+					return Ok(()); // Non-forced directory is already created by `prepare()`.
 				}
 
-				match engine::create_dir(dir).await {
-					Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
-					result => result.map_err(Into::into),
-				}
+				task.create_dir(dir).await?;
+				Ok(())
 			},
-			async |task, _stat| {
-				self.ops.out(id, FileOutHardlink::New);
+			async |task, stat| {
+				self.ops.out(id, FileOutHardlink::New(false, stat.len));
 				Ok(self.requeue(task, NORMAL))
 			},
-			|err| {
-				self.ops.out(id, FileOutHardlink::Deform(err));
-			},
+			|stat, err| self.ops.out(id, FileOutHardlink::Deform(stat, err)),
+			|_, stat, err| self.ops.out(id, FileOutHardlink::Deform(stat, err)),
 		)
 		.await?;
 
-		Ok(self.ops.out(id, FileOutHardlink::Succ))
+		Ok(self.ops.out(id, FileOutHardlink::Collected(Ok(()))))
 	}
 
 	pub(crate) async fn hardlink_do(&self, task: FileInHardlink) -> Result<(), FileOutHardlinkDo> {
@@ -328,11 +309,11 @@ impl File {
 		let result: io::Result<()> = async {
 			let stat = ok_or_not_found!(engine::lstat(&task.target).await, return Ok(()));
 			if stat.is_dir() && !stat.is_indirect() {
-				let mut rx = engine::remove_dir_all(&task.target).await?;
-				while let Some(delta) = rx.recv().await {
-					self.ops.out(task.id, FileOutDelete::Adv(delta?));
-				}
-			} else if stat.is_dir() {
+				engine::remove_dir_all(&task.target)
+					.await?
+					.total_with(|n| self.ops.out(task.id, FileOutDelete::Adv(n)))
+					.await?;
+			} else if stat.is_dir_like() {
 				ok_or_not_found!(engine::remove_dir(&task.target).await, return Ok(()));
 				self.ops.out(task.id, FileOutDelete::Adv(1.into()));
 			} else {
@@ -359,83 +340,73 @@ impl File {
 	pub(crate) async fn download(&self, task: FileInDownload) -> Result<(), FileOutDownload> {
 		let id = task.id;
 
-		super::traverse::<FileOutDownload, _, _, _, _, _>(
+		super::traverse::<FileOutDownload, _, _>(
 			task,
-			async |_, dir| {
+			async |_, dir, _| {
 				let dir = dir.to_owned();
 				tokio::task::spawn_blocking(move || _ = Cwd::ensure(dir.as_url())).await.ok();
 				Ok(())
 			},
 			async |task, stat| {
-				Ok(if stat.is_orphan() {
-					Err(anyhow!("Failed to work on {task:?}: source of symlink doesn't exist"))?
-				} else {
-					self.ops.out(id, FileOutDownload::New(stat.len));
-					self.requeue(task, LOW);
-				})
+				if stat.is_orphan() {
+					Err(anyhow!("Failed to work on {task:?}: source of symlink doesn't exist"))?;
+				}
+
+				self.ops.out(id, FileOutDownload::New(false, stat.len));
+				Ok(self.requeue(task, LOW))
 			},
-			|err| {
-				self.ops.out(id, FileOutDownload::Deform(err));
-			},
+			|stat, err| self.ops.out(id, FileOutDownload::Deform(stat, err)),
+			|_, stat, err| self.ops.out(id, FileOutDownload::Deform(stat, err)),
 		)
 		.await?;
 
-		Ok(self.ops.out(id, FileOutDownload::Succ))
+		Ok(self.ops.out(id, FileOutDownload::Collected(Ok(()))))
 	}
 
 	pub(crate) async fn download_do(&self, task: FileInDownload) -> Result<(), FileOutDownloadDo> {
 		let stat = task.stat.unwrap();
 
 		let cache = ctx!(task, task.target.cache_entry(), "Cannot determine cache path")?;
-		let cache_tmp = ctx!(task, Transaction::tmp(&cache).await, "Cannot determine download cache")?;
+		let successor = ctx!(task, Successor::new(&cache).await, "Cannot determine download cache")?;
 
-		let mut rx = ctx!(task, engine::copy(&task.target, &cache_tmp, stat).await)?;
-		while let Some(result) = rx.recv().await {
-			match result {
-				Ok(n) => self.ops.out(task.id, FileOutDownloadDo::Adv(n)),
-				Err(e) if e.kind() == NotFound => {
-					warn!("Download task partially done: {task:?}");
-					return Ok(self.ops.out(task.id, FileOutDownloadDo::Succ));
-				}
-				Err(e) => ctx!(task, Err(e))?,
+		let rx = ctx!(task, engine::copy(&task.target, &successor, stat, false).await)?;
+		match rx.total_with(|n| self.ops.out(task.id, FileOutDownloadDo::Adv(n))).await {
+			Err(e) if e.kind() == NotFound => {
+				warn!("Download task partially done: {task:?}");
+				return Ok(self.ops.out(task.id, FileOutDownloadDo::Succ));
 			}
+			r => _ = ctx!(task, r)?,
 		}
 
 		if let Ok(rx) = Local::regular(&cache).remove_dir_all().await {
 			rx.finish().await.ok();
 		}
 
+		ctx!(task, successor.replace(cache).await, "Cannot persist downloaded file")?;
 		ctx!(task, Stamp::write(stat, task.target.as_url()).await)?;
-		ctx!(task, engine::rename(cache_tmp, cache).await, "Cannot persist downloaded file")?;
+
 		Ok(self.ops.out(task.id, FileOutDownloadDo::Succ))
 	}
 
 	pub(crate) async fn upload(&self, task: FileInUpload) -> Result<(), FileOutUpload> {
 		let id = task.id;
 
-		super::traverse::<FileOutUpload, _, _, _, _, _>(
+		super::traverse::<FileOutUpload, _, _>(
 			task,
-			async |_, _| Ok(()),
-			async |task, stat| {
-				let cache = ctx!(task, task.cache.as_ref(), "Cannot determine cache path")?;
-
-				Ok(match Self::dstat(cache, true, None).await {
-					Ok(c) if c.mtime == stat.mtime => {}
-					Ok(c) => {
-						self.ops.out(id, FileOutUpload::New(c.len));
-						self.requeue(task, LOW);
-					}
-					Err(e) if e.kind() == NotFound => {}
-					Err(e) => ctx!(task, Err(e))?,
-				})
+			async |_, _, _| Ok(()),
+			async |mut task, _| {
+				if let Some(stat) = ctx!(task, task.changed_cache().await)? {
+					self.ops.out(id, FileOutUpload::New(false, stat.len));
+					self.requeue(task, LOW);
+				}
+				Ok(())
 			},
-			|err| {
-				self.ops.out(id, FileOutUpload::Deform(err));
-			},
+			|stat, err| self.ops.out(id, FileOutUpload::Deform(stat, err)),
+			|_, stat, err| self.ops.out(id, FileOutUpload::Deform(stat, err)),
 		)
 		.await?;
 
-		Ok(self.ops.out(id, FileOutUpload::Succ))
+		Ok(self.ops.out(id, FileOutUpload::Collected(Ok(()))))
 	}
 
 	pub(crate) async fn upload_do(&self, mut task: FileInUpload) -> Result<(), FileOutUploadDo> {
@@ -445,41 +416,23 @@ impl File {
 		let stamp = ctx!(task, Stamp::read(&task.target).await)?;
 		ctx!(task, stamp.validate(stat, task.target.as_url()))?;
 
-		let tmp =
-			ctx!(task, Transaction::tmp(&task.target).await, "Cannot determine temporary upload path")?;
-		let mut rx = ctx!(task, engine::copy(cache, &tmp, Attrs::mode(stat.mode)).await)?;
+		let successor =
+			ctx!(task, Successor::new(&task.target).await, "Cannot determine temporary upload path")?;
+		let rx = ctx!(task, engine::copy(cache, &successor, stat.mode, false).await)?;
+		ctx!(task, rx.total_with(|n| self.ops.out(task.id, FileOutUploadDo::Adv(n))).await)?;
 
-		while let Some(result) = rx.recv().await {
-			match result {
-				Ok(n) => self.ops.out(task.id, FileOutUploadDo::Adv(n)),
-				Err(e) => ctx!(task, Err(e))?,
-			}
-		}
-
-		let stat =
-			ctx!(task, Self::dstat(&task.target, true, None).await, "Cannot stat original file")?;
-		if stamp.sig() != stat.hash_u128_str(&mut [0; 26]) {
+		let stat = ctx!(task, Stat::from_url(&task.target).await, "Cannot stat original file")?;
+		if !stamp.matches(stat) {
 			Err(anyhow!("Failed to work on: {task:?}: remote file has changed during upload"))?;
 		}
 
 		task.target =
-			ctx!(task, engine::rename(&tmp, &task.target).await, "Cannot persist uploaded file")?;
+			ctx!(task, successor.replace(&task.target).await, "Cannot persist uploaded file")?;
 
-		let stat =
-			ctx!(task, Self::dstat(&task.target, true, None).await, "Cannot stat uploaded file")?;
+		let stat = ctx!(task, Stat::from_url(&task.target).await, "Cannot stat uploaded file")?;
 		ctx!(task, Stamp::write(stat, task.target.as_url()).await)?;
 
 		Ok(self.ops.out(task.id, FileOutUploadDo::Succ(task.top.then_some(task.target))))
-	}
-
-	pub(super) async fn dstat<U>(url: U, follow: bool, dent: Option<DirEntry>) -> io::Result<Stat>
-	where
-		U: AsUrl,
-	{
-		let lstat =
-			if let Some(dent) = dent { dent.lstat().await? } else { engine::lstat(&url).await? };
-
-		Ok(if follow { Stat::from_follow(url, lstat).await } else { lstat })
 	}
 }
 

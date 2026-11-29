@@ -7,11 +7,12 @@ use yazi_shared::strand::AsStrand;
 bitflags! {
 	#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 	pub struct StatKind: u8 {
-		const FOLLOW  = 0b0000_0001;
-		const HIDDEN  = 0b0000_0010;
-		const SYSTEM  = 0b0000_0100;
-		const DUMMY   = 0b0000_1000;
-		const REPARSE = 0b0001_0000;
+		const FOLLOW   = 0b0000_0001;
+		const HIDDEN   = 0b0000_0010;
+		const SYSTEM   = 0b0000_0100;
+		const DUMMY    = 0b0000_1000;
+		const REPARSE  = 0b0001_0000;
+		const DIR_LINK = 0b0010_0000;
 	}
 }
 
@@ -49,12 +50,16 @@ impl StatKind {
 	pub(super) fn reparse(_meta: &Metadata) -> Self {
 		#[cfg(windows)]
 		{
-			use std::os::windows::fs::MetadataExt;
+			use std::os::windows::fs::{FileTypeExt, MetadataExt};
 
 			use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 
 			if _meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-				return Self::REPARSE;
+				return if _meta.file_type().is_symlink_dir() {
+					Self::REPARSE | Self::DIR_LINK
+				} else {
+					Self::REPARSE
+				};
 			}
 		}
 

@@ -6,8 +6,6 @@ use crate::path::{clean_url, expand_url};
 
 pub fn sanitize_path(path: PathBuf) -> Option<PathBuf> {
 	clean_url(yazi_fs::engine::local::try_absolute(expand_url(UrlBuf::from(path)))?)
-		.into_loc()
-		.into_os()
-		.ok()
+		.into_local()
 		.filter(|p| p.as_os_str().is_empty() || p.is_absolute())
 }

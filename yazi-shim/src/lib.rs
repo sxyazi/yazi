@@ -1,4 +1,4 @@
-yazi_macro::mod_pub!(anyhow arc_swap bytes cell clap_complete fs indexmap log mlua path ratatui rustls serde strum tokio toml vec utf8 wtf8);
+yazi_macro::mod_pub!(anyhow arc_swap bytes cell clap_complete fs indexmap io log mlua path ratatui rustls serde strum tokio toml vec utf8 wtf8);
 
 yazi_macro::mod_flat!(compact_string option os_str percent_encoding result sstr tests twox uzers);
 

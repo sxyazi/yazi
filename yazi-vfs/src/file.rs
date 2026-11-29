@@ -8,7 +8,7 @@ use crate::{VfsStat, engine};
 pub trait VfsFile: Sized {
 	fn maybe_new<'a>(url: impl Into<UrlCow<'a>>) -> impl Future<Output = io::Result<Option<Self>>>;
 
-	fn from_follow(url: UrlBuf, stat: Stat) -> impl Future<Output = Self>;
+	fn from_follow(url: UrlBuf, stat: Stat) -> impl Future<Output = io::Result<Self>>;
 }
 
 impl VfsFile for File {
@@ -17,10 +17,10 @@ impl VfsFile for File {
 		ok_or_not_found(engine::file(&url).await.map(Some))
 	}
 
-	async fn from_follow(url: UrlBuf, lstat: Stat) -> Self {
+	async fn from_follow(url: UrlBuf, lstat: Stat) -> io::Result<Self> {
 		let link_to = if lstat.is_link() { engine::read_link(&url).await.ok() } else { None };
-		let stat = Stat::from_follow(&url, lstat).await;
+		let stat = Stat::from_follow(&url, lstat).await?;
 
-		Self { url, stat, extra: FileExtra::new(lstat, link_to, None) }
+		Ok(Self { url, stat, extra: FileExtra::new(lstat, link_to, None) })
 	}
 }

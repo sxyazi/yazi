@@ -35,7 +35,9 @@ inventory   = { workspace = true }
 mlua        = { workspace = true }
 parking_lot = { workspace = true }
 pin-project = { workspace = true }
+rand        = { workspace = true }
 russh       = { workspace = true }
+scopeguard  = { workspace = true }
 tokio       = { workspace = true }
 tokio-util  = { workspace = true }
 typed-path  = { workspace = true }

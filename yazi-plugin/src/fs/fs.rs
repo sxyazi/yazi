@@ -3,10 +3,10 @@ use std::{borrow::Cow, str::FromStr};
 use mlua::{BorrowedBytes, ExternalError, Function, IntoLua, IntoLuaMulti, Lua, LuaString, Table, Value};
 use yazi_binding::{Composer, ComposerGet};
 use yazi_config::Pattern;
-use yazi_fs::{engine::{Attrs, DirReader, FileHolder}, file::File, files::Files, mounts::PARTITIONS};
+use yazi_fs::{engine::{Attrs, DirReader, FileHolder}, file::File, files::Files, mounts::PARTITIONS, stat::Stat};
 use yazi_shared::url::{UrlBuf, UrlCow, UrlLike, UrlRef};
 use yazi_shim::fs::Error;
-use yazi_vfs::engine::{self, RwFile};
+use yazi_vfs::{VfsStat, engine::{self, RwFile}};
 
 use crate::fs::SizeCalculator;
 
@@ -28,8 +28,11 @@ pub(crate) fn compose() -> Composer<ComposerGet> {
 			b"expand_url" => expand_url(lua)?,
 			b"file" => file(lua)?,
 			b"lstat" => lstat(lua)?,
+			b"move" => r#move(lua)?,
+			b"move_stream" => move_stream(lua)?,
 			b"op" => op(lua)?,
 			b"partitions" => partitions(lua)?,
+			b"prepare" => prepare(lua)?,
 			b"prune_dir" => prune_dir(lua)?,
 			b"read_dir" => read_dir(lua)?,
 			b"read_link" => read_link(lua)?,
@@ -91,15 +94,26 @@ fn clean_url(lua: &Lua) -> mlua::Result<Function> {
 
 fn copy(lua: &Lua) -> mlua::Result<Function> {
 	lua.create_async_function(|_, (from, to): (UrlRef, UrlRef)| async move {
-		let result = async { engine::copy(&*from, &*to, Attrs::default()).await?.total().await }.await;
+		let result =
+			async { engine::copy(&*from, &*to, Attrs::default(), false).await?.total().await }.await;
 		Ok(result.map_err(Error::from))
 	})
 }
 
 fn copy_stream(lua: &Lua) -> mlua::Result<Function> {
-	lua.create_async_function(|_, (from, to, attrs): (UrlRef, UrlRef, Attrs)| async move {
-		Ok(engine::copy(&*from, &*to, attrs).await.map_err(Error::from))
-	})
+	lua.create_async_function(
+		|_, (from, to, attrs, replace): (UrlRef, UrlRef, Attrs, bool)| async move {
+			Ok(engine::copy(&*from, &*to, attrs, replace).await.map_err(Error::from))
+		},
+	)
+}
+
+fn move_stream(lua: &Lua) -> mlua::Result<Function> {
+	lua.create_async_function(
+		|_, (from, to, attrs, follow): (UrlRef, UrlRef, Attrs, bool)| async move {
+			Ok(engine::r#move(&*from, &*to, attrs, follow).await.map_err(Error::from))
+		},
+	)
 }
 
 // TODO: remove
@@ -186,6 +200,18 @@ fn lstat(lua: &Lua) -> mlua::Result<Function> {
 	})
 }
 
+fn r#move(lua: &Lua) -> mlua::Result<Function> {
+	lua.create_async_function(|_, (from, to, follow): (UrlRef, UrlRef, bool)| async move {
+		let result = async {
+			let stat = if follow { Stat::from_url(&*from).await? } else { engine::lstat(&*from).await? };
+			engine::r#move(&*from, &*to, stat, follow).await?.total().await
+		}
+		.await;
+
+		Ok(result.map_err(Error::from))
+	})
+}
+
 fn op(lua: &Lua) -> mlua::Result<Function> {
 	lua.create_function(|_, (name, t): (BorrowedBytes, Table)| match &*name {
 		b"part" => super::FilesOp::part(t),
@@ -220,6 +246,16 @@ fn partitions(lua: &Lua) -> mlua::Result<Function> {
 			})
 			.collect::<mlua::Result<Vec<Table>>>()
 			.map(Ok)
+	})
+}
+
+fn prepare(lua: &Lua) -> mlua::Result<Function> {
+	lua.create_async_function(|_, (to, options): (UrlRef, Table)| async move {
+		let from: UrlRef = options.raw_get("from")?;
+		let stat = options.raw_get("stat")?;
+		let force = options.raw_get("force")?;
+
+		Ok(engine::prepare(&*to, &*from, stat, force).await.map_err(Error::from))
 	})
 }
 

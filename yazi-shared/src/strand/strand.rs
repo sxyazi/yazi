@@ -3,7 +3,7 @@ use std::{borrow::Cow, ffi::{OsStr, OsString}, fmt::{self, Display}};
 use anyhow::Result;
 use yazi_shim::{OptionExt, bytes::BytesExt, wtf8::FromWtf8};
 
-use crate::strand::{AsStrand, StrandBuf, StrandError, StrandKind};
+use crate::strand::{AsStrand, StrandBuf, StrandCow, StrandError, StrandKind};
 
 // --- Strand
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialOrd)]
@@ -84,6 +84,9 @@ impl<'p> OptionExt<StrandBuf> for Option<Strand<'p>> {
 }
 
 impl<'a> Strand<'a> {
+	#[inline]
+	pub fn as_cow(self) -> StrandCow<'a> { self.into() }
+
 	pub fn as_os(self) -> Result<&'a OsStr, StrandError> {
 		match self {
 			Self::Os(s) => Ok(s),

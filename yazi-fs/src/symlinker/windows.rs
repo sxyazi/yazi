@@ -34,7 +34,7 @@ impl Symlinker {
 
 		let target = Self::resolve_target(original, link);
 		if ok_or_not_found!(Identity::same_symlink_target(&target, link, &dest)) {
-			return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot link a file onto itself"));
+			return Ok(()); // Symlink a file onto itself
 		}
 		drop(dest);
 

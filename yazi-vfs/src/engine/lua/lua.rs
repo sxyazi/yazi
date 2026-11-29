@@ -3,7 +3,7 @@ use std::{io::{self, ErrorKind}, sync::Arc};
 use mlua::FromLua;
 use tokio::sync::mpsc;
 use yazi_config::{VFS, vfs::ServiceLua};
-use yazi_fs::{engine::{Attrs, Capabilities, Demand, Engine, Transit}, file::File, remover, stat::Stat};
+use yazi_fs::{engine::{Attrs, Capabilities, Demand, Engine, Transit}, file::File, identity::Sameness, remover, stat::Stat};
 use yazi_runner::{Runner, provider::{ProvideJob, ProvideOp, ProvidePeer, ProvideResult}};
 use yazi_shared::{path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 
@@ -54,44 +54,32 @@ impl<'a> Engine for Lua<'a> {
 		Ok(self.call(ProvideOp::Casefold { url }).await.0?)
 	}
 
-	async fn copy_to(&self, to: Url<'_>, attrs: Attrs) -> io::Result<Transit> {
-		if !self.capabilities().await?.copy_to {
-			return Ok(Transit::unsupported());
-		}
-
-		let peer = ProvidePeer::new(to)?;
-		let (tx, rx) = mpsc::channel(20);
-		let handle = tokio::spawn(Runner::provide_stream(
-			ProvideJob::new(&self.service, ProvideOp::CopyTo {
-				from: self.to_url(),
-				to: to.into(),
-				peer,
-				attrs,
-			}),
-			tx,
-		));
-
-		Ok(Transit::new(rx, handle))
-	}
-
-	async fn copy_from(&self, from: Url<'_>, attrs: Attrs) -> io::Result<Transit> {
+	async fn copy_from(&self, from: Url<'_>, attrs: Attrs, replace: bool) -> io::Result<Transit> {
 		if !self.capabilities().await?.copy_from {
 			return Ok(Transit::unsupported());
 		}
 
-		let peer = ProvidePeer::new(from)?;
-		let (tx, rx) = mpsc::channel(20);
-		let handle = tokio::spawn(Runner::provide_stream(
-			ProvideJob::new(&self.service, ProvideOp::CopyFrom {
-				from: from.into(),
-				to: self.to_url(),
-				peer,
-				attrs,
-			}),
-			tx,
-		));
+		Ok(self.transfer(ProvideOp::CopyFrom {
+			from: from.into(),
+			to: self.to_url(),
+			peer: ProvidePeer::new(from)?,
+			attrs,
+			replace,
+		}))
+	}
 
-		Ok(Transit::new(rx, handle))
+	async fn copy_to(&self, to: Url<'_>, attrs: Attrs, replace: bool) -> io::Result<Transit> {
+		if !self.capabilities().await?.copy_to {
+			return Ok(Transit::unsupported());
+		}
+
+		Ok(self.transfer(ProvideOp::CopyTo {
+			from: self.to_url(),
+			to: to.into(),
+			peer: ProvidePeer::new(to)?,
+			attrs,
+			replace,
+		}))
 	}
 
 	async fn create_dir(&self) -> io::Result<()> {
@@ -147,16 +135,44 @@ impl<'a> Engine for Lua<'a> {
 		Ok(self.call(ProvideOp::Lstat { url }).await.0?)
 	}
 
+	async fn move_from(&self, from: Url<'_>, attrs: Attrs, follow: bool) -> io::Result<Transit> {
+		if !self.capabilities().await?.move_from {
+			return Ok(Transit::unsupported());
+		}
+
+		Ok(self.transfer(ProvideOp::MoveFrom {
+			from: from.into(),
+			to: self.to_url(),
+			peer: ProvidePeer::new(from)?,
+			attrs,
+			follow,
+		}))
+	}
+
+	async fn move_to(&self, to: Url<'_>, attrs: Attrs, follow: bool) -> io::Result<Transit> {
+		if !self.capabilities().await?.move_to {
+			return Ok(Transit::unsupported());
+		}
+
+		Ok(self.transfer(ProvideOp::MoveTo {
+			from: self.to_url(),
+			to: to.into(),
+			peer: ProvidePeer::new(to)?,
+			attrs,
+			follow,
+		}))
+	}
+
 	async fn new<'b>(url: Url<'b>) -> io::Result<Self::Me<'b>> {
 		Ok(Self::Me { url, service: VFS.service(url.auth())? })
 	}
 
-	async fn prepare(&self, from: Url<'_>, stat: Stat, force: bool) -> io::Result<Option<UrlBuf>> {
+	async fn prepare(&self, from: Url<'_>, stat: Stat, force: bool) -> io::Result<UrlBuf> {
 		if !self.capabilities().await?.prepare {
-			return Ok(None);
+			return crate::engine::Prepare::prepare(self.url, stat, force).await;
 		}
 
-		Ok(self.call(ProvideOp::Prepare { from: from.into(), to: self.to_url(), stat, force }).await.0?)
+		Ok(self.call(ProvideOp::Prepare { to: self.to_url(), from: from.into(), stat, force }).await.0?)
 	}
 
 	async fn read_dir(self) -> io::Result<Self::ReadDir> {
@@ -231,7 +247,7 @@ impl<'a> Engine for Lua<'a> {
 		Ok(renamed)
 	}
 
-	async fn same_entry(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_entry(&self, other: Url<'_>) -> io::Result<Sameness> {
 		if self.capabilities().await?.same_entry {
 			let op = ProvideOp::SameEntry { url: self.to_url(), other: other.into() };
 			Ok(self.call(op).await.0?)
@@ -240,7 +256,7 @@ impl<'a> Engine for Lua<'a> {
 		}
 	}
 
-	async fn same_file(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_file(&self, other: Url<'_>) -> io::Result<Sameness> {
 		if self.capabilities().await?.same_file {
 			let op = ProvideOp::SameFile { url: self.to_url(), other: other.into() };
 			Ok(self.call(op).await.0?)
@@ -294,6 +310,13 @@ impl<'a> Lua<'a> {
 		T: FromLua + Send + 'static,
 	{
 		Runner::provide(ProvideJob::new(&self.service, op)).await
+	}
+
+	fn transfer(&self, op: ProvideOp) -> Transit {
+		let (tx, rx) = mpsc::channel(20);
+		let handle = tokio::spawn(Runner::provide_stream(ProvideJob::new(&self.service, op), tx));
+
+		Transit::new(rx, handle)
 	}
 
 	pub(crate) async fn handles(&self, check: fn(Capabilities) -> bool) -> io::Result<bool> {

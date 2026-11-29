@@ -88,9 +88,7 @@ impl RwFile {
 
 	pub async fn file(&self) -> io::Result<File> {
 		match self {
-			Self::Local(_) | Self::Sftp(..) => {
-				Ok(File::from_follow(self.to_url(), self.stat().await?).await)
-			}
+			Self::Local(_) | Self::Sftp(..) => File::from_follow(self.to_url(), self.stat().await?).await,
 			Self::Lua(f) => f.file().await,
 		}
 	}

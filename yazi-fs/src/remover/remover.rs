@@ -1,6 +1,7 @@
 use std::{io, path::{Path, PathBuf}};
 
 use tokio::{sync::mpsc, task};
+use yazi_shim::tokio::SenderExt;
 
 use super::{Delta, Progress, Removal};
 
@@ -20,7 +21,7 @@ impl Remover {
 
 		let handle = tokio::spawn(async move {
 			let (result, remaining) = task::spawn_blocking(move || {
-				let result = me.check().and_then(|()| me.remove());
+				let result = me.tx.ensure_open().and_then(|()| me.remove());
 				(result, me.progress.remaining())
 			})
 			.await
@@ -35,13 +36,5 @@ impl Remover {
 		});
 
 		Removal::new(rx, handle)
-	}
-
-	pub(super) fn check(&self) -> io::Result<()> {
-		if self.tx.is_closed() {
-			Err(io::Error::new(io::ErrorKind::Interrupted, "Removal cancelled"))
-		} else {
-			Ok(())
-		}
 	}
 }

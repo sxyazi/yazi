@@ -1,17 +1,20 @@
-use std::{io, path::{Path, PathBuf}};
+use std::{fs, io::{self, ErrorKind}, mem, path::PathBuf};
 
-use tokio::{sync::mpsc, task};
+use tokio::{sync::mpsc, task::spawn_blocking};
+use yazi_macro::ok_or_not_found;
+use yazi_shared::url::UrlLike;
+use yazi_shim::{OptionExt, tokio::SenderExt};
 
 use super::Progress;
-use crate::engine::{Attrs, Transit};
+use crate::{engine::{Attrs, Successor, Transit, local::Local}, identity::Identity, stat::{Stat, StatMode}};
 
 pub struct Copier {
 	pub(super) from:  PathBuf,
 	pub(super) to:    PathBuf,
 	pub(super) attrs: Attrs,
+	replace:          bool,
 
 	pub(super) tx:       mpsc::Sender<io::Result<u64>>,
-	rx:                  Option<mpsc::Receiver<io::Result<u64>>>,
 	pub(super) progress: Progress,
 
 	#[cfg(target_os = "macos")]
@@ -23,15 +26,19 @@ pub struct Copier {
 }
 
 impl Copier {
-	pub(crate) fn new(from: &Path, to: &Path, attrs: Attrs) -> io::Result<Self> {
-		let (tx, rx) = mpsc::channel(20);
-
+	pub(crate) fn new(
+		from: impl Into<PathBuf>,
+		to: impl Into<PathBuf>,
+		attrs: Attrs,
+		replace: bool,
+		tx: mpsc::Sender<io::Result<u64>>,
+	) -> io::Result<Self> {
 		Ok(Self {
-			from: from.to_owned(),
-			to: to.to_owned(),
+			from: from.into(),
+			to: to.into(),
 			attrs,
+			replace,
 			tx,
-			rx: Some(rx),
 
 			progress: Progress::default(),
 
@@ -44,40 +51,61 @@ impl Copier {
 		})
 	}
 
-	pub(crate) fn spawn(mut self) -> Transit {
-		let rx = self.rx.take().unwrap();
+	pub(crate) fn spawn(self, rx: mpsc::Receiver<io::Result<u64>>) -> Transit {
 		let tx = self.tx.clone();
 
-		let handle = tokio::spawn(async move {
-			let result = task::spawn_blocking(move || {
-				loop {
-					self.check()?;
+		let handle = spawn_blocking(move || {
+			let result = self.work();
 
-					match self.copy() {
-						Err(e) if self.retry(&e) => self.reset()?,
-						result => break result?,
-					}
-				}
-
-				Ok(self.progress.remaining())
-			})
-			.await
-			.map_err(io::Error::from)
-			.flatten();
-
-			if !matches!(&result, Ok(0)) {
-				tx.send(result).await.ok();
+			if !matches!(result, Ok(0)) {
+				tx.blocking_send(result).ok();
 			}
 		});
 
 		Transit::new(rx, handle)
 	}
 
-	pub(super) fn check(&self) -> io::Result<()> {
-		if self.tx.is_closed() {
-			Err(io::Error::new(io::ErrorKind::Interrupted, "Copy cancelled"))
-		} else {
-			Ok(())
+	pub(crate) fn work(mut self) -> io::Result<u64> {
+		let replacement = self.prepare()?;
+
+		loop {
+			self.tx.ensure_open()?;
+
+			match self.copy() {
+				Err(e) if self.retry(&e) => self.reset()?,
+				r => break r?,
+			}
 		}
+
+		if let Some((successor, to)) = replacement {
+			successor.replace(to)?;
+		}
+
+		Ok(self.progress.remaining())
+	}
+
+	fn prepare(&mut self) -> io::Result<Option<(Successor, PathBuf)>> {
+		self.tx.ensure_open()?;
+		if !self.replace {
+			return Ok(None);
+		}
+
+		let meta = ok_or_not_found!(fs::symlink_metadata(&self.to), return Ok(None));
+		let lstat = Stat::new(self.to.file_name().unwrap_or_default(), meta);
+
+		if lstat.is_indirect() {
+			if Identity::same_entry_any(&self.from, [self.to.as_path()]).and_then(bool::try_from)? {
+				return Err(io::Error::new(ErrorKind::InvalidInput, "Cannot copy a link onto itself"));
+			}
+
+			let successor = Successor::new(&self.to)?;
+			let to =
+				mem::replace(&mut self.to, successor.as_local().owned().ok_or(ErrorKind::InvalidInput)?);
+			return Ok(Some((successor, to)));
+		} else if !lstat.contains(StatMode::U_WRITE) && lstat.is_file() {
+			Local::set_mode(&self.to, lstat.mode | StatMode::U_WRITE)?;
+		}
+
+		Ok(None)
 	}
 }

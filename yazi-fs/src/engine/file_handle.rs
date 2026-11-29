@@ -41,11 +41,10 @@ impl FileHandle {
 
 		let std = self.tokio.try_clone().await?.into_std().await;
 		tokio::task::spawn_blocking(move || {
-			perm.map(|p| std.set_permissions(p)).ok();
-			times.map(|t| std.set_times(t)).ok();
+			let perm = perm.map_or(Ok(()), |p| std.set_permissions(p));
+			let times = times.map_or(Ok(()), |t| std.set_times(t));
+			perm.and(times)
 		})
-		.await?;
-
-		Ok(())
+		.await?
 	}
 }

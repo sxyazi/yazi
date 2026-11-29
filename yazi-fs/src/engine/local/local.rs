@@ -1,8 +1,9 @@
 use std::{io, path::Path};
 
+use tokio::sync::mpsc;
 use yazi_shared::{auth::AuthKind, path::{DynPath, PathBufDyn, PathDynError}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 
-use crate::{casefold::Casefold, copier::Copier, engine::{Attrs, Capabilities, Engine, RwFile, Transit}, identity::Identity, remover::Removal, stat::{Stat, StatMode}, symlinker::Symlinker};
+use crate::{casefold::Casefold, copier::Copier, engine::{Attrs, Capabilities, Engine, RwFile, Transit}, identity::{Identity, Sameness}, mover::Mover, remover::Removal, stat::{Stat, StatMode}, symlinker::Symlinker};
 
 #[derive(Clone)]
 pub struct Local<'a> {
@@ -42,16 +43,18 @@ impl<'a> Engine for Local<'a> {
 		Casefold::casefold(self.path).await.map(Into::into)
 	}
 
-	async fn copy_to(&self, to: Url<'_>, attrs: Attrs) -> io::Result<Transit> {
-		let Some(to) = to.as_local() else { return Ok(Transit::unsupported()) };
-
-		Ok(Copier::new(self.path, to, attrs)?.spawn())
-	}
-
-	async fn copy_from(&self, from: Url<'_>, attrs: Attrs) -> io::Result<Transit> {
+	async fn copy_from(&self, from: Url<'_>, attrs: Attrs, replace: bool) -> io::Result<Transit> {
 		let Some(from) = from.as_local() else { return Ok(Transit::unsupported()) };
 
-		Ok(Copier::new(from, self.path, attrs)?.spawn())
+		let (tx, rx) = mpsc::channel(20);
+		Ok(Copier::new(from, self.path, attrs, replace, tx)?.spawn(rx))
+	}
+
+	async fn copy_to(&self, to: Url<'_>, attrs: Attrs, replace: bool) -> io::Result<Transit> {
+		let Some(to) = to.as_local() else { return Ok(Transit::unsupported()) };
+
+		let (tx, rx) = mpsc::channel(20);
+		Ok(Copier::new(self.path, to, attrs, replace, tx)?.spawn(rx))
 	}
 
 	#[inline]
@@ -85,6 +88,18 @@ impl<'a> Engine for Local<'a> {
 		))
 	}
 
+	async fn move_from(&self, from: Url<'_>, attrs: Attrs, follow: bool) -> io::Result<Transit> {
+		let Some(from) = from.as_local() else { return Ok(Transit::unsupported()) };
+
+		Ok(Mover::new(from, self.path, attrs, follow).spawn())
+	}
+
+	async fn move_to(&self, to: Url<'_>, attrs: Attrs, follow: bool) -> io::Result<Transit> {
+		let Some(to) = to.as_local() else { return Ok(Transit::unsupported()) };
+
+		Ok(Mover::new(self.path, to, attrs, follow).spawn())
+	}
+
 	#[inline]
 	async fn new<'b>(url: Url<'b>) -> io::Result<Self::Me<'b>> {
 		let path = url.as_local().ok_or_else(|| {
@@ -92,6 +107,10 @@ impl<'a> Engine for Local<'a> {
 		})?;
 
 		Ok(Self::Me { url, path })
+	}
+
+	async fn prepare(&self, _from: Url<'_>, stat: Stat, force: bool) -> io::Result<UrlBuf> {
+		crate::engine::Prepare::prepare(self.url, stat, force).await
 	}
 
 	#[inline]
@@ -137,17 +156,17 @@ impl<'a> Engine for Local<'a> {
 		.await?
 	}
 
-	async fn same_entry(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_entry(&self, other: Url<'_>) -> io::Result<Sameness> {
 		match other.as_local() {
 			Some(path) => Identity::same_entry(self.path, path).await,
-			None => Ok(false),
+			None => Ok(Sameness::Unknown),
 		}
 	}
 
-	async fn same_file(&self, other: Url<'_>) -> io::Result<bool> {
+	async fn same_file(&self, other: Url<'_>) -> io::Result<Sameness> {
 		match other.as_local() {
 			Some(path) => Identity::same_file(self.path, path).await,
-			None => Ok(false),
+			None => Ok(Sameness::Unknown),
 		}
 	}
 
@@ -241,7 +260,7 @@ impl<'a> Local<'a> {
 		Self { url: Url::regular(path), path: path.as_ref() }
 	}
 
-	fn set_mode(path: &Path, mode: StatMode) -> io::Result<()> {
+	pub(crate) fn set_mode(path: &Path, mode: StatMode) -> io::Result<()> {
 		#[cfg(unix)]
 		{
 			std::fs::set_permissions(path, mode.into())

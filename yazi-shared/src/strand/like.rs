@@ -4,6 +4,8 @@ use crate::strand::{AsStrand, Strand, StrandBuf, StrandCow, StrandError, StrandK
 
 // --- StrandLike
 pub trait StrandLike: AsStrand {
+	fn as_cow(&self) -> StrandCow<'_> { self.as_strand().as_cow() }
+
 	fn as_os(&self) -> Result<&OsStr, StrandError> { self.as_strand().as_os() }
 
 	fn as_utf8(&self) -> Result<&str, StrandError> { self.as_strand().as_utf8() }

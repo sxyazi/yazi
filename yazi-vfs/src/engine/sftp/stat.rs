@@ -52,6 +52,7 @@ impl TryFrom<(&[u8], &yazi_sftp::fs::Attrs)> for Stat {
 			ctime: None,
 			mtime: attrs.mtime.map(Time::from),
 			dev: 0,
+			ino: 0,
 			uid: attrs.uid.unwrap_or(0),
 			gid: attrs.gid.unwrap_or(0),
 			nlink: 0,

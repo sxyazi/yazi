@@ -29,6 +29,7 @@ compact_str          = { workspace = true }
 fdlimit              = "0.3.0"
 hashbrown            = { workspace = true }
 indexmap             = { workspace = true }
+libc                 = { workspace = true }
 memchr               = "2.8.3"
 mlua                 = { workspace = true }
 percent-encoding     = { workspace = true }
