@@ -2,7 +2,7 @@ use std::{mem, ops::Deref};
 
 use yazi_config::{LAYOUT, YAZI};
 use yazi_dds::Pubsub;
-use yazi_fs::{Entries, FolderStage, file::File, op::FilesOp, stat::{StatKind, StatType}};
+use yazi_fs::{Entries, FilesSorter, FolderStage, file::File, op::FilesOp, stat::{StatKind, StatType}};
 use yazi_macro::log_if_err;
 use yazi_shared::{id::Id, path::{DynPath, PathBufDyn, PathDyn}, url::{AsUrl, Url, UrlBuf, UrlLike}};
 use yazi_watcher::Op;
@@ -170,6 +170,16 @@ impl Folder {
 	#[inline]
 	pub(crate) fn invalidate(&mut self) { self.stale = true; }
 
+	pub fn sync(&mut self, show_hidden: bool, sorter: FilesSorter) -> bool {
+		if self.stage.is_loading() {
+			return false;
+		}
+
+		self.entries.set_show_hidden(show_hidden);
+		self.entries.set_sorter(sorter);
+		self.entries.catchup_revision()
+	}
+
 	pub fn take_refresh(&mut self) -> Op {
 		let file = self.file.clone();
 
@@ -248,4 +258,58 @@ impl Scrollable for Folder {
 	fn cursor_mut(&mut self) -> &mut usize { &mut self.cursor }
 
 	fn offset_mut(&mut self) -> &mut usize { &mut self.offset }
+}
+
+#[cfg(test)]
+mod tests {
+	use yazi_fs::{Entries, FilesSorter, FolderStage, file::File, stat::StatType};
+	use yazi_shared::url::Url;
+
+	use super::*;
+
+	fn test_folder(url: Url<'_>, stage: FolderStage) -> Folder {
+		Folder {
+			file: File::from_dummy(url, Some(StatType::Dir)),
+			entries: Entries::new(false),
+			stage,
+			offset: 0,
+			cursor: 0,
+			page: 0,
+			trace: None,
+			stale: false,
+		}
+	}
+
+	#[test]
+	fn test_sync_updates_hidden_and_sorter() {
+		let dir = Url::regular("/tmp/yazi-repro/b");
+		let mut folder = test_folder(dir, FolderStage::Loaded);
+
+		let visible = File::from_dummy(Url::regular("/tmp/yazi-repro/b/alpha"), None);
+		let mut hidden =
+			File::from_dummy(Url::regular("/tmp/yazi-repro/b/.config"), Some(StatType::Dir));
+		hidden.stat.kind.insert(StatKind::HIDDEN);
+		folder.entries.update_full(vec![visible, hidden].into());
+		folder.entries.catchup_revision();
+		assert_eq!(folder.entries.len(), 1);
+
+		let sorter = FilesSorter::default();
+		assert!(!folder.sync(false, sorter));
+		assert_eq!(folder.entries.len(), 1);
+
+		assert!(folder.sync(true, sorter));
+		assert_eq!(folder.entries.len(), 2);
+
+		let reversed = FilesSorter { reverse: true, ..Default::default() };
+		assert!(folder.sync(true, reversed));
+		assert!(!folder.sync(true, reversed));
+	}
+
+	#[test]
+	fn test_sync_skips_while_loading() {
+		let dir = Url::regular("/tmp/yazi-repro/c");
+		let mut folder = test_folder(dir, FolderStage::Loading);
+
+		assert!(!folder.sync(true, FilesSorter::default()));
+	}
 }

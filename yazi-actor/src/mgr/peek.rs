@@ -1,5 +1,6 @@
 use anyhow::Result;
 use yazi_core::Ctx;
+use yazi_fs::FilesSorter;
 use yazi_macro::succ;
 use yazi_parser::mgr::PeekForm;
 use yazi_shared::{data::Data, url::UrlLike};
@@ -21,7 +22,18 @@ impl Actor for Peek {
 			succ!(cx.preview_mut().reset_image());
 		} else if cx.scope.is_cancelled() {
 			succ!();
+		} else if matches!(form.only_if, Some(u) if u != hovered.url) {
+			succ!();
 		}
+
+		let (show_hidden, sorter) = (cx.tab().pref.show_hidden, FilesSorter::from(&cx.tab().pref));
+		let changed = cx.hovered_folder_mut().is_some_and(|f| {
+			let changed = f.sync(show_hidden, sorter);
+			if changed {
+				f.repos(None);
+			}
+			changed
+		});
 
 		let mime = cx.mgr.mimetype.owned(&hovered.url).unwrap_or_default();
 		if !cx.preview().same_url(&hovered.url) {
@@ -32,9 +44,6 @@ impl Actor for Peek {
 		}
 		if !cx.preview().same_folder(&hovered.url) {
 			cx.preview_mut().folder_lock = None;
-		}
-		if matches!(form.only_if, Some(u) if u != hovered.url) {
-			succ!();
 		}
 
 		if let Some(skip) = form.skip {
@@ -58,7 +67,7 @@ impl Actor for Peek {
 			cx.core.mgr.watcher.refresher.load(&hovered);
 		}
 
-		cx.preview_mut().go(hovered, mime, form.force);
+		cx.preview_mut().go(hovered, mime, form.force || changed);
 
 		succ!();
 	}
