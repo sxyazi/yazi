@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use mlua::{ExternalError, ExternalResult, Function, IntoLuaMulti, Lua, LuaString, Table, Value};
+use mlua::{BorrowedStr, ExternalError, ExternalResult, Function, IntoLuaMulti, Lua, Table, Value};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 use yazi_binding::{elements::{Line, Text}, runtime};
 use yazi_config::{Platform, keymap::{Chord, ChordArc, Key}, popup::ConfirmCfg};
@@ -93,9 +93,7 @@ impl Utils {
 	fn parse_keys(value: Value) -> mlua::Result<Vec<Key>> {
 		match value {
 			Value::String(s) => Ok(vec![s.to_str()?.parse()?]),
-			Value::Table(t) => {
-				t.sequence_values::<LuaString>().map(|s| Ok(s?.to_str()?.parse()?)).collect()
-			}
+			Value::Table(t) => t.sequence_values::<BorrowedStr>().map(|s| Ok(s?.parse()?)).collect(),
 			_ => Err("invalid `on`".into_lua_err()),
 		}
 	}

@@ -1,7 +1,7 @@
 use std::{borrow::{Borrow, Cow}, fmt, ops::{Deref, DerefMut, RangeBounds}};
 
 use compact_str::ToCompactString;
-use mlua::{FromLua, IntoLua, Lua, LuaString, Value};
+use mlua::{BorrowedStr, FromLua, IntoLua, Lua, Value};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Default, Deserialize, Eq, Hash, Ord, PartialOrd, Serialize)]
@@ -102,7 +102,7 @@ impl CompactString {
 
 impl FromLua for CompactString {
 	fn from_lua(value: Value, lua: &Lua) -> mlua::Result<Self> {
-		Ok(Self::new(&*LuaString::from_lua(value, lua)?.to_str()?))
+		Ok(Self::new(&*BorrowedStr::from_lua(value, lua)?))
 	}
 }
 

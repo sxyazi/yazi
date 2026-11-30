@@ -26,7 +26,7 @@ pub enum ProvideOp {
 	CreateDirAll { url: UrlBuf },
 	CreateFile { url: UrlBuf },
 	CreateFileNew { url: UrlBuf },
-	HardLink { from: UrlBuf, to: PathBufDyn, follow: bool },
+	Hardlink { from: UrlBuf, to: PathBufDyn, follow: bool },
 	ReadLink { url: UrlBuf },
 	RemoveDir { url: UrlBuf },
 	RemoveDirAll { url: UrlBuf },
@@ -83,7 +83,7 @@ impl ProvideOp {
 				t.raw_set("attrs", attrs)?;
 				t.raw_set("demand", demand)?;
 			}
-			Self::HardLink { from, to, follow } => {
+			Self::Hardlink { from, to, follow } => {
 				t.raw_set("from", from)?;
 				t.raw_set("to", to)?;
 				t.raw_set("follow", follow)?;

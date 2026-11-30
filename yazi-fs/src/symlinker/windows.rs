@@ -2,6 +2,7 @@ use std::{ffi::OsStr, fs, io::{self, ErrorKind}, os::windows::fs::{symlink_dir, 
 
 use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 use yazi_macro::ok_or_not_found;
+use yazi_shim::io::ExtendedKind;
 
 use super::Symlinker;
 use crate::identity::Identity;
@@ -34,7 +35,7 @@ impl Symlinker {
 
 		let target = Self::resolve_target(original, link);
 		if ok_or_not_found!(Identity::same_symlink_target(&target, link, &dest)) {
-			return Ok(()); // Symlink a file onto itself
+			return Err(ExtendedKind::SelfSymlink.into());
 		}
 		drop(dest);
 

@@ -2,6 +2,7 @@ use std::mem;
 
 use anyhow::{Result, anyhow};
 use tokio::{io::{self, ErrorKind::NotFound}, sync::mpsc};
+use yazi_dds::Pump;
 use yazi_fs::{Cwd, FsUrl, engine::{Engine, local::Local}, ok_or_not_found, stat::Stat};
 use yazi_macro::{ok_or_not_found, warn};
 use yazi_shared::url::{AsUrl, UrlBuf};
@@ -194,7 +195,7 @@ impl File {
 		}
 	}
 
-	pub(crate) async fn link(&self, task: FileInLink) -> Result<(), FileOutLink> {
+	pub(crate) async fn link(&self, mut task: FileInLink) -> Result<(), FileOutLink> {
 		if task.force
 			&& ctx_or_not_found!(task, engine::same_entry(&task.from, &task.to).await).is_same()
 		{
@@ -209,21 +210,23 @@ impl File {
 				engine::symlink_dir(u, &target, task.force).await
 			} else {
 				engine::symlink_file(u, &target, task.force).await
-			}
+			}?;
+
+			Pump::push_symlink(u, target.clone());
+			Ok(())
 		};
 
-		let (to, ()) = if task.force {
+		if task.force {
 			ctx!(task, create(&task.to).await)?;
-			(task.to, ())
 		} else {
-			ctx!(
+			(task.to, ()) = ctx!(
 				task,
 				unique_file_with(task.to.clone(), create).await,
 				"Cannot determine unique destination name"
-			)?
-		};
+			)?;
+		}
 
-		self.ops.out(task.id, HookInOutLink::new(to));
+		self.ops.out(task.id, HookInOutLink::new(task.to));
 		Ok(self.ops.out(task.id, FileOutLink::Succ(0)))
 	}
 
@@ -287,21 +290,25 @@ impl File {
 		Ok(self.ops.out(id, FileOutHardlink::Collected(Ok(()))))
 	}
 
-	pub(crate) async fn hardlink_do(&self, task: FileInHardlink) -> Result<(), FileOutHardlinkDo> {
+	pub(crate) async fn hardlink_do(
+		&self,
+		mut task: FileInHardlink,
+	) -> Result<(), FileOutHardlinkDo> {
 		let from = task.from.clone();
 		let create = async move |u: &UrlBuf| engine::hardlink(&from, u, task.follow, task.force).await;
 
 		if task.top && !task.force {
-			let (to, ()) = ctx!(
+			(task.to, ()) = ctx!(
 				task,
 				unique_file_with(task.to.clone(), create).await,
 				"Cannot determine unique destination name"
 			)?;
-			self.ops.out(task.id, HookInOutHardlink::new(to));
+			self.ops.out(task.id, HookInOutHardlink::new(&task.to));
 		} else {
 			ctx!(task, create(&task.to).await)?;
 		}
 
+		Pump::push_hardlink(task.from, task.to);
 		Ok(self.ops.out(task.id, FileOutHardlinkDo::Succ))
 	}
 

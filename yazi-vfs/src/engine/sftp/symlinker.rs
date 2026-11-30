@@ -4,7 +4,7 @@ use typed_path::{UnixPath, UnixPathBuf};
 use yazi_fs::symlinker::Symlinker;
 use yazi_macro::ok_or_not_found;
 use yazi_sftp::Operator;
-use yazi_shim::path::UnixPathExt;
+use yazi_shim::{io::ExtendedKind, path::UnixPathExt};
 
 use super::{Sftp, StatMode};
 
@@ -27,7 +27,7 @@ impl Sftp<'_> {
 		if StatMode::try_from(&attrs)?.0.is_dir() {
 			return Err(io::Error::new(ErrorKind::IsADirectory, "Cannot overwrite a directory"));
 		} else if ok_or_not_found!(op.realpath(&*target).await.map(|p| p == link)) {
-			return Ok(()); // Symlink a file onto itself
+			return Err(ExtendedKind::SelfSymlink.into());
 		}
 
 		let tmp = link.with_file_name(Symlinker::temporary_name());
