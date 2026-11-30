@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use mlua::{BorrowedBytes, ExternalError, IntoLuaMulti, Lua, LuaString, MultiValue, Table, UserData, UserDataMethods};
+use mlua::{BorrowedBytes, BorrowedStr, ExternalError, IntoLuaMulti, Lua, MultiValue, Table, UserData, UserDataMethods};
 use yazi_shim::{fs::Error, mlua::{ByteString, LuaTableExt}};
 
 use crate::{Tty, sequence::{AgreeDrag, AgreeDrop, FinishDrop, PresentDrag, PresentDragIcon, ReadClipboard, StartDrag, StartDrop, WriteClipboardData, WriteClipboardHead, WriteClipboardTail}};
@@ -58,8 +58,8 @@ impl Tty {
 			b"ReadClipboard" => {
 				write!(w, "{}", ReadClipboard {
 					mimes:   t.raw_get::<Table>("mimes")?.sequence_iter::<ByteString>(lua).flatten(),
-					pw:      &t.raw_get::<LuaString>("pw")?.to_str()?,
-					name:    &t.raw_get::<LuaString>("name")?.to_str()?,
+					pw:      &t.raw_get::<BorrowedStr>("pw")?,
+					name:    &t.raw_get::<BorrowedStr>("name")?,
 					primary: t.raw_get("primary")?,
 				})
 			}
@@ -68,7 +68,7 @@ impl Tty {
 				for v in t.sequence_values::<Table>() {
 					let v = v?;
 					write!(w, "{}", WriteClipboardData {
-						mime:    &v.raw_get::<LuaString>("mime")?.to_str()?,
+						mime:    &v.raw_get::<BorrowedStr>("mime")?,
 						payload: &v.raw_get::<BorrowedBytes>("payload")?,
 						aliases: v.raw_get::<Table>("aliases")?.sequence_iter::<ByteString>(lua).flatten(),
 					})?;

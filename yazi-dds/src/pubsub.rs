@@ -6,7 +6,7 @@ use yazi_fs::{FolderStage, file::FileCov, op::FilesOp};
 use yazi_shared::{id::Id, url::{Url, UrlBuf}};
 use yazi_shim::indexmap::IndexSet;
 
-use crate::{Client, PEERS, Subscription, Subscriptions, ember::{Ember, EmberDuplicateItem, EmberHi, EmberKind, EmberMoveItem}};
+use crate::{Client, PEERS, Subscription, Subscriptions, ember::{Ember, EmberDuplicateItem, EmberHardlinkItem, EmberHi, EmberKind, EmberMoveItem, EmberSymlinkItem}};
 
 pub(crate) static LOCAL: RwLock<Subscriptions> = RwLock::new(Subscriptions::new());
 
@@ -137,6 +137,10 @@ impl Pubsub {
 	pub_after!(duplicate(items: Vec<EmberDuplicateItem>), (&items), (items));
 
 	pub_after!(move(items: Vec<EmberMoveItem>), (&items), (items));
+
+	pub_after!(symlink(items: Vec<EmberSymlinkItem>), (&items), (items));
+
+	pub_after!(hardlink(items: Vec<EmberHardlinkItem>), (&items), (items));
 
 	pub_after!(trash(urls: Vec<UrlBuf>), (&urls), (urls));
 

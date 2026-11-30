@@ -126,7 +126,7 @@ impl<'a> Engine for Lua<'a> {
 		let from = self.to_url();
 		let to = to.dyn_path().to_owned();
 
-		Ok(self.call(ProvideOp::HardLink { from, to, follow }).await.ok()?)
+		Ok(self.call(ProvideOp::Hardlink { from, to, follow }).await.ok()?)
 	}
 
 	async fn lstat(&self) -> io::Result<Stat> {

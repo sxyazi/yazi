@@ -1,7 +1,7 @@
 use std::{fmt, str::FromStr};
 
 use anyhow::{Result, bail};
-use mlua::{FromLua, IntoLua, Lua, LuaString, Value};
+use mlua::{BorrowedStr, FromLua, IntoLua, Lua, Value};
 use serde_with::DeserializeFromStr;
 use strum::EnumIs;
 
@@ -71,7 +71,7 @@ impl Scheme {
 
 impl FromLua for Scheme {
 	fn from_lua(value: Value, lua: &Lua) -> mlua::Result<Self> {
-		Ok(LuaString::from_lua(value, lua)?.to_str()?.parse()?)
+		Ok(BorrowedStr::from_lua(value, lua)?.parse()?)
 	}
 }
 

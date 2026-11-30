@@ -1,16 +1,17 @@
 use std::{fmt, io, sync::Arc};
 
 use anyhow::Result;
-use mlua::{AnyUserData, ExternalError, Lua, LuaString, MetaMethod, Table, UserData, UserDataFields, UserDataMethods, Value};
+use mlua::{AnyUserData, BorrowedStr, ExternalError, Lua, MetaMethod, Table, UserData, UserDataFields, UserDataMethods, Value};
 use yazi_codegen::FromLuaOwned;
 
-use crate::{fs::{kind_from_str, kind_to_str}, log::LOG_LEVEL};
+use crate::{fs::{kind_from_str, kind_to_str}, io::{ErrorExt, ExtendedKind}, log::LOG_LEVEL, strum::IntoStr};
 
 #[derive(Clone, Debug, Eq, FromLuaOwned, PartialEq)]
 pub enum Error {
 	Kind(io::ErrorKind),
 	Raw(i32),
 	Custom { kind: io::ErrorKind, code: Option<i32>, message: Arc<str> },
+	Extended(ExtendedKind),
 }
 
 impl std::error::Error for Error {}
@@ -19,6 +20,8 @@ impl From<&io::Error> for Error {
 	fn from(err: &io::Error) -> Self {
 		if let Some(me) = err.get_ref().and_then(|e| e.downcast_ref::<Self>()) {
 			me.clone()
+		} else if let Some(kind) = err.extended_kind() {
+			Self::Extended(kind)
 		} else if err.get_ref().is_some() {
 			Self::Custom {
 				kind:    err.kind(),
@@ -50,6 +53,7 @@ impl From<&Error> for io::Error {
 		match value {
 			Error::Kind(kind) => Self::from(*kind),
 			Error::Raw(code) => Self::from_raw_os_error(*code),
+			Error::Extended(kind) => (*kind).into(),
 			Error::Custom { kind, message, .. } => Self::new(*kind, message.to_string()),
 		}
 	}
@@ -71,11 +75,25 @@ impl TryFrom<mlua::Error> for Error {
 	}
 }
 
+impl TryFrom<Table> for Error {
+	type Error = mlua::Error;
+
+	fn try_from(t: Table) -> mlua::Result<Self> {
+		let kind = t.raw_get::<BorrowedStr>("kind")?;
+		if let Ok(kind) = kind.parse::<ExtendedKind>() {
+			Ok(Self::Extended(kind))
+		} else {
+			Ok(Self::custom(&kind, t.raw_get("code")?, &t.raw_get::<BorrowedStr>("message")?)?)
+		}
+	}
+}
+
 impl fmt::Display for Error {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			Self::Kind(kind) => io::Error::from(*kind).fmt(f),
 			Self::Raw(code) => io::Error::from_raw_os_error(*code).fmt(f),
+			Self::Extended(kind) => kind.fmt(f),
 			Self::Custom { message, .. } => write!(f, "{message}"),
 		}
 	}
@@ -86,16 +104,7 @@ impl Error {
 		let new =
 			lua.create_function(|_, (_, ud): (Table, AnyUserData)| Ok(ud.borrow::<Self>()?.clone()))?;
 
-		let fs = lua.create_function(|_, value: Value| {
-			Ok(match value {
-				Value::Table(t) => Self::custom(
-					&t.raw_get::<LuaString>("kind")?.to_str()?,
-					t.raw_get("code")?,
-					&t.raw_get::<LuaString>("message")?.to_str()?,
-				)?,
-				_ => Err("expected a table".into_lua_err())?,
-			})
-		})?;
+		let fs = lua.create_function(|_, t: Table| -> mlua::Result<Self> { t.try_into() })?;
 		let other = lua.create_function(|_, msg: String| Ok(Self::other(msg)))?;
 		let is = lua.create_function(|_, value: Value| {
 			Ok(matches!(value, Value::UserData(ud) if ud.is::<Self>()))
@@ -119,19 +128,17 @@ impl Error {
 		Self::try_from(value).unwrap_or_else(|e| Self::other(e.to_string()))
 	}
 
-	fn kind(&self) -> io::ErrorKind {
-		match self {
-			Self::Kind(kind) => *kind,
+	fn kind_str(&self) -> &'static str {
+		kind_to_str(match self {
+			Self::Kind(kind) | Self::Custom { kind, .. } => *kind,
 			Self::Raw(code) => io::Error::from_raw_os_error(*code).kind(),
-			Self::Custom { kind, .. } => *kind,
-		}
+			Self::Extended(kind) => return kind.into_str(),
+		})
 	}
-
-	fn kind_str(&self) -> &'static str { kind_to_str(self.kind()) }
 
 	fn raw_os_error(&self) -> Option<i32> {
 		match self {
-			Self::Kind(_) => None,
+			Self::Kind(_) | Self::Extended(_) => None,
 			Self::Raw(code) => Some(*code),
 			Self::Custom { code, .. } => *code,
 		}

@@ -1,6 +1,7 @@
 use std::{ffi::OsStr, fs, io::{self, ErrorKind}, os::unix::fs::symlink, path::Path};
 
 use yazi_macro::ok_or_not_found;
+use yazi_shim::io::ExtendedKind;
 
 use super::Symlinker;
 use crate::identity::Identity;
@@ -24,7 +25,7 @@ impl Symlinker {
 
 		let target = Self::resolve_target(original, link);
 		if ok_or_not_found!(Identity::same_symlink_target(&target, link, &dest)) {
-			return Ok(()); // Symlink a file onto itself
+			return Err(ExtendedKind::SelfSymlink.into());
 		}
 
 		let tmp = Self::temporary_link(link, |p| symlink(original, p))?;

@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Dynamic virtual filesystem Lua API ([#4338])
 - `update` methods to dynamic Lua APIs ([#4389])
 - Respect user locale date format ([#4395])
+- New `symlink` and `hardlink` DDS events for link operations ([#4525])
 - New `create` and `bulk-create` DDS events for file creations ([#4484])
 - New `focus` DDS event for terminal focus changes ([#4474])
 - New `patch` DDS event for file incremental changes ([#4365])
@@ -1939,3 +1940,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4494]: https://github.com/sxyazi/yazi/pull/4494
 [#4514]: https://github.com/sxyazi/yazi/pull/4514
 [#4521]: https://github.com/sxyazi/yazi/pull/4521
+[#4525]: https://github.com/sxyazi/yazi/pull/4525

@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::Error;
+use crate::io::ExtendedKind;
 
 pub(super) fn kind_to_str(kind: io::ErrorKind) -> &'static str {
 	use std::io::ErrorKind as K;
@@ -110,12 +111,14 @@ impl Serialize for Error {
 		enum Shadow<'a> {
 			Kind { kind: &'a str },
 			Raw { code: i32 },
+			Extended { kind: ExtendedKind },
 			Dyn { kind: &'a str, code: Option<i32>, message: &'a str },
 		}
 
 		match self {
 			Self::Kind(kind) => Shadow::Kind { kind: kind_to_str(*kind) }.serialize(serializer),
 			Self::Raw(code) => Shadow::Raw { code: *code }.serialize(serializer),
+			Self::Extended(kind) => Shadow::Extended { kind: *kind }.serialize(serializer),
 			Self::Custom { kind, code, message } => {
 				Shadow::Dyn { kind: kind_to_str(*kind), code: *code, message }.serialize(serializer)
 			}
@@ -133,6 +136,7 @@ impl<'de> Deserialize<'de> for Error {
 		enum Shadow {
 			Kind { kind: String },
 			Raw { code: i32 },
+			Extended { kind: ExtendedKind },
 			Dyn { kind: String, code: Option<i32>, message: String },
 		}
 
@@ -140,6 +144,7 @@ impl<'de> Deserialize<'de> for Error {
 		Ok(match shadow {
 			Shadow::Kind { kind } => Self::Kind(kind_from_str(&kind).map_err(serde::de::Error::custom)?),
 			Shadow::Raw { code } => Self::Raw(code),
+			Shadow::Extended { kind } => Self::Extended(kind),
 			Shadow::Dyn { kind, code, message } => {
 				if !message.is_empty() {
 					Self::Custom {

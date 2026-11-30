@@ -5,7 +5,7 @@ use strum::{EnumDiscriminants, IntoStaticStr};
 use yazi_shared::id::Id;
 use yazi_shim::strum::IntoStr;
 
-use super::{EmberBulkCreate, EmberBulkRename, EmberBye, EmberCd, EmberCreate, EmberCustom, EmberDelete, EmberDownload, EmberDuplicate, EmberFocus, EmberHey, EmberHi, EmberHover, EmberInput, EmberLoad, EmberMount, EmberMove, EmberPatch, EmberRename, EmberTab, EmberTheme, EmberTrash, EmberYank};
+use super::{EmberBulkCreate, EmberBulkRename, EmberBye, EmberCd, EmberCreate, EmberCustom, EmberDelete, EmberDownload, EmberDuplicate, EmberFocus, EmberHardlink, EmberHey, EmberHi, EmberHover, EmberInput, EmberLoad, EmberMount, EmberMove, EmberPatch, EmberRename, EmberSymlink, EmberTab, EmberTheme, EmberTrash, EmberYank};
 use crate::Payload;
 
 #[derive(Clone, Debug, EnumDiscriminants, Serialize)]
@@ -29,6 +29,8 @@ pub enum Ember<'a> {
 	Yank(EmberYank<'a>),
 	Duplicate(EmberDuplicate<'a>),
 	Move(EmberMove<'a>),
+	Symlink(EmberSymlink<'a>),
+	Hardlink(EmberHardlink<'a>),
 	Trash(EmberTrash<'a>),
 	Delete(EmberDelete<'a>),
 	Download(EmberDownload<'a>),
@@ -57,6 +59,8 @@ impl Ember<'static> {
 			"@yank" => Self::Yank(serde_json::from_str(body)?),
 			"duplicate" => Self::Duplicate(serde_json::from_str(body)?),
 			"move" => Self::Move(serde_json::from_str(body)?),
+			"symlink" => Self::Symlink(serde_json::from_str(body)?),
+			"hardlink" => Self::Hardlink(serde_json::from_str(body)?),
 			"trash" => Self::Trash(serde_json::from_str(body)?),
 			"delete" => Self::Delete(serde_json::from_str(body)?),
 			"download" => Self::Download(serde_json::from_str(body)?),
@@ -91,6 +95,8 @@ impl Ember<'static> {
 				| "@yank"
 				| "duplicate"
 				| "move"
+				| "symlink"
+				| "hardlink"
 				| "trash"
 				| "delete"
 				| "download"
@@ -162,6 +168,8 @@ impl<'a> IntoLua for Ember<'a> {
 			Self::Yank(b) => b.into_lua(lua),
 			Self::Duplicate(b) => b.into_lua(lua),
 			Self::Move(b) => b.into_lua(lua),
+			Self::Symlink(b) => b.into_lua(lua),
+			Self::Hardlink(b) => b.into_lua(lua),
 			Self::Trash(b) => b.into_lua(lua),
 			Self::Delete(b) => b.into_lua(lua),
 			Self::Download(b) => b.into_lua(lua),

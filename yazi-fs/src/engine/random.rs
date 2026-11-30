@@ -1,4 +1,4 @@
-use mlua::{ExternalResult, FromLua, Lua, LuaString, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
+use mlua::{BorrowedStr, ExternalResult, FromLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
 use strum::{EnumIs, EnumString, IntoStaticStr};
 use yazi_shim::strum::IntoStr;
 
@@ -23,7 +23,7 @@ impl FromLua for Random {
 		match value {
 			Value::Nil => Ok(Self::default()),
 			Value::UserData(ud) => Ok(*ud.borrow::<Self>()?),
-			v => LuaString::from_lua(v, lua)?.to_str()?.parse().into_lua_err(),
+			v => BorrowedStr::from_lua(v, lua)?.parse().into_lua_err(),
 		}
 	}
 }
