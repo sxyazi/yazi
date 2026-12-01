@@ -1,7 +1,7 @@
 use std::io;
 
 use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
-use yazi_shared::{path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow}};
+use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow}};
 
 pub(super) enum Engines<'a> {
 	Local(yazi_fs::engine::local::Local<'a>),
@@ -55,6 +55,8 @@ impl<'a> Engine for Engines<'a> {
 	async fn create_file(&self) -> io::Result<Self::File> { dispatch!(self, create_file) }
 
 	async fn create_file_new(&self) -> io::Result<Self::File> { dispatch!(self, create_file_new) }
+
+	async fn domains(&self) -> io::Result<Vec<Domain<'static>>> { dispatch!(self, domains) }
 
 	async fn file(&self) -> io::Result<File> { dispatch!(self, file) }
 

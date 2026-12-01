@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{io, sync::Arc};
 
 use mlua::{IntoLua, Lua, Value};
 use yazi_config::{VFS, vfs::{ServiceLua, ServiceSftp}};
@@ -11,7 +11,7 @@ pub enum ProvidePeer {
 }
 
 impl ProvidePeer {
-	pub fn new(url: Url<'_>) -> std::io::Result<Self> {
+	pub fn new(url: Url<'_>) -> io::Result<Self> {
 		match url.kind() {
 			AuthKind::Regular => Ok(Self::Local),
 			AuthKind::Sftp => VFS.service(url.auth()).map(Self::Sftp),

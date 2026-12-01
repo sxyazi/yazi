@@ -5,7 +5,7 @@ use tokio::sync::mpsc;
 use yazi_config::{VFS, vfs::ServiceLua};
 use yazi_fs::{engine::{Attrs, Capabilities, Demand, Engine, Transit}, file::File, identity::Sameness, remover, stat::Stat};
 use yazi_runner::{Runner, provider::{ProvideJob, ProvideOp, ProvidePeer, ProvideResult}};
-use yazi_shared::{path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
+use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 
 use crate::engine::lua::ReadDir;
 
@@ -111,6 +111,14 @@ impl<'a> Engine for Lua<'a> {
 
 		let handle = self.call(ProvideOp::CreateFileNew { url }).await.0?;
 		Ok(super::File::new(handle, self.url, self.service.clone(), demand))
+	}
+
+	async fn domains(&self) -> io::Result<Vec<Domain<'static>>> {
+		if !self.capabilities().await?.domains {
+			return Err(ErrorKind::Unsupported.into());
+		}
+
+		Ok(self.call(ProvideOp::Domains).await.0?)
 	}
 
 	async fn file(&self) -> io::Result<File> {

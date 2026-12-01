@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
 use yazi_shim::{CompactString, SStr};
@@ -138,7 +138,7 @@ impl<'a> TryFrom<Data> for Cow<'a, str> {
 		match value {
 			Data::String(Cow::Borrowed(s)) => Ok(Cow::Borrowed(s)),
 			Data::String(Cow::Owned(s)) => Ok(Cow::Owned(s)),
-			_ => Err(anyhow!("not a string")),
+			_ => bail!("not a string"),
 		}
 	}
 }

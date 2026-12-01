@@ -7,10 +7,10 @@ use crate::auth::Scheme;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ParsedSpec<'a> {
-	bytes:             &'a [u8],
-	skip:              usize,
-	pub(crate) scheme: Scheme,
-	pub(crate) tilde:  bool,
+	bytes:            &'a [u8],
+	skip:             usize,
+	pub scheme:       Scheme,
+	pub(crate) tilde: bool,
 }
 
 impl fmt::Display for ParsedSpec<'_> {

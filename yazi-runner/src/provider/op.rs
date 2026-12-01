@@ -11,6 +11,7 @@ use super::{Handle, ProvideChunk, ProvidePeer};
 #[strum(serialize_all = "PascalCase")]
 pub enum ProvideOp {
 	Capabilities,
+	Domains,
 	Reroute { url: UrlBuf },
 	Absolute { url: UrlBuf },
 	Canonicalize { url: UrlBuf },
@@ -55,7 +56,7 @@ impl ProvideOp {
 		t.raw_set("op", self.as_ref())?;
 
 		match self {
-			Self::Capabilities => {}
+			Self::Capabilities | Self::Domains => {}
 			Self::Revalidate { file } => t.raw_set("file", file)?,
 
 			Self::Reroute { url }
