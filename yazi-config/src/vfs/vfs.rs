@@ -20,6 +20,10 @@ pub struct Vfs {
 impl Vfs {
 	pub fn matcher(&self) -> VfsMatcher { VfsMatcher::from(&self.authorities) }
 
+	pub fn domains(&self, scheme: &Scheme) -> Option<DomainsArc> {
+		self.authorities.load().get(scheme).cloned()
+	}
+
 	pub fn service<P>(&self, auth: &Auth) -> io::Result<P>
 	where
 		P: TryFrom<Service, Error = &'static str>,
@@ -54,10 +58,7 @@ impl DeserializeOverWith for Vfs {
 impl UserData for &'static Vfs {
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
 		methods.add_meta_method(MetaMethod::Index, |lua, &me, scheme: Scheme| {
-			match me.authorities.load().get(&scheme) {
-				Some(domains) => domains.clone().into_lua(lua),
-				None => Ok(Value::Nil),
-			}
+			me.domains(&scheme).into_lua(lua)
 		});
 
 		methods.add_meta_method(MetaMethod::NewIndex, |_, &me, (scheme, value): (Scheme, Value)| {

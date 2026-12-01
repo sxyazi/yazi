@@ -1,7 +1,7 @@
 use std::{io, pin::pin};
 
 use tokio::io::{AsyncRead, AsyncSeek, AsyncWrite, AsyncWriteExt};
-use yazi_shared::{path::{DynPath, PathBufDyn}, strand::{AsStrand, StrandCow}, url::{AsUrl, Url, UrlBuf}};
+use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::{AsStrand, StrandCow}, url::{AsUrl, Url, UrlBuf}};
 
 use crate::{engine::{Attrs, Capabilities, Transit}, file::{File, FileExtra}, identity::Sameness, remover::Removal, stat::{Stat, StatType}};
 
@@ -86,6 +86,10 @@ pub trait Engine: Sized + AsUrl {
 	fn create_file(&self) -> impl Future<Output = io::Result<Self::File>>;
 
 	fn create_file_new(&self) -> impl Future<Output = io::Result<Self::File>>;
+
+	fn domains(&self) -> impl Future<Output = io::Result<Vec<Domain<'static>>>> {
+		async { Err(io::ErrorKind::Unsupported.into()) }
+	}
 
 	fn demand(&self) -> Self::Demand { Self::Demand::default() }
 

@@ -1,6 +1,7 @@
 use std::{ops::{Deref, DerefMut}, sync::Arc};
 
 use mlua::{BorrowedBytes, ExternalError, FromLua, IntoLua, IntoLuaMulti, MetaMethod, UserData, UserDataMethods, Value};
+use yazi_shared::auth::AuthArc;
 
 use super::{Domains, DomainsMatcher, Service};
 
@@ -22,6 +23,10 @@ impl From<Domains> for DomainsArc {
 }
 
 impl DomainsArc {
+	pub fn authorities(self) -> impl Iterator<Item = AuthArc> {
+		DomainsMatcher::from(&self).authorities()
+	}
+
 	pub(crate) fn unwrap_unchecked(self) -> Domains {
 		Arc::try_unwrap(self.0).expect("unique domains arc")
 	}

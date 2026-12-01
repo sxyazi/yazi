@@ -1,7 +1,7 @@
 use std::io;
 
 use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
-use yazi_shared::{path::PathBufDyn, strand::AsStrand, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
+use yazi_shared::{domain::Domain, path::PathBufDyn, strand::AsStrand, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
 
 use super::{Copier, Engines, ReadDir, RwFile, mover::Mover};
 
@@ -107,6 +107,13 @@ where
 	U: AsUrl,
 {
 	Engines::new(url.as_url()).await?.file().await
+}
+
+pub async fn domains<U>(url: U) -> io::Result<Vec<Domain<'static>>>
+where
+	U: AsUrl,
+{
+	Engines::new(url.as_url()).await?.domains().await
 }
 
 pub async fn hardlink<U, V>(original: U, link: V, follow: bool, force: bool) -> io::Result<()>

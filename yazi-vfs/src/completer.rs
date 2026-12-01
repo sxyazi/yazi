@@ -1,9 +1,10 @@
 use std::io;
 
 use anyhow::{Context, Result, bail};
+use either::Either;
 use yazi_config::VFS;
 use yazi_fs::{engine::{DirReader, FileHolder}, path::clean_url};
-use yazi_shared::{path::{DynPath, PathDyn, PathLike}, spec::{ParsedSpec, Spec}, strand::{AsStrand, Strand, StrandBuf, StrandLike}, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
+use yazi_shared::{auth::{Auth, Scheme}, path::{DynPath, PathDyn, PathLike}, spec::{ParsedSpec, Spec}, strand::{AsStrand, Strand, StrandBuf, StrandLike}, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
 use yazi_shim::bytes::{AnyAsciiChar, BytesExt};
 use yazi_widgets::cmp::{CmpItem, CmpKey};
 
@@ -35,7 +36,10 @@ impl<'a> Completer<'a> {
 	pub fn parse(&self) -> Result<(CmpKey, StrandBuf)> {
 		let parsed = ParsedSpec::parse(self.input)?;
 		if parsed.has_scheme() && !parsed.rest().contains(&b'/') {
-			return Ok((CmpKey::Authorities, self.input.replace_seq_once(b"~://", b"://").into()));
+			return Ok((
+				CmpKey::Authorities(parsed.scheme),
+				self.input.replace_seq_once(b"~://", b"://").into(),
+			));
 		}
 
 		let (parent, word) =
@@ -43,7 +47,7 @@ impl<'a> Completer<'a> {
 		let key = if self.prefix.is_some() {
 			CmpKey::Directory(parent)
 		} else {
-			CmpKey::DirectoryWithAuthorities(parent)
+			CmpKey::DirectoryWithSchemes(parent)
 		};
 
 		Ok((key, word))
@@ -52,9 +56,9 @@ impl<'a> Completer<'a> {
 	pub async fn complete(key: &CmpKey, prefix: impl AsStrand) -> io::Result<Vec<CmpItem>> {
 		let prefix = prefix.as_strand();
 		let (parent, mut cands) = match key {
-			CmpKey::Authorities => return Ok(Self::authorities(prefix)),
+			CmpKey::Authorities(scheme) => return Ok(Self::authorities(prefix, scheme).await),
 			CmpKey::Directory(parent) => (parent, vec![]),
-			CmpKey::DirectoryWithAuthorities(parent) => (parent, Self::authorities(prefix)),
+			CmpKey::DirectoryWithSchemes(parent) => (parent, Self::schemes(prefix)),
 		};
 
 		// The filesystem root is itself a directory candidate.
@@ -154,25 +158,40 @@ impl<'a> Completer<'a> {
 		UrlCow::try_from((spec, parent))
 	}
 
-	fn authorities(prefix: Strand) -> Vec<CmpItem> {
+	fn schemes(prefix: Strand) -> Vec<CmpItem> {
 		VFS
 			.matcher()
-			.authorities()
-			.map(|auth| {
-				if !auth.domain.is_catchall() {
-					(auth.encode(false).to_string(), true)
-				} else if auth.kind.is_hub() {
-					(format!("{}:///@", auth.scheme), true)
-				} else {
-					(format!("{}://", auth.scheme), false)
-				}
-			})
-			.filter(|(name, _)| name.as_strand().starts_with(prefix))
-			.map(|(name, is_dir)| {
-				let value = format!("{name}{}", if is_dir { "/" } else { "" });
-				CmpItem { name: name.into(), value: Some(value), is_dir }
-			})
+			.map(|(scheme, _)| format!("{scheme}://"))
+			.filter(|name| name.as_strand().starts_with(prefix))
+			.map(|name| CmpItem { name: name.as_str().into(), value: Some(name), is_dir: false })
 			.collect()
+	}
+
+	async fn authorities(prefix: Strand<'_>, scheme: &Scheme) -> Vec<CmpItem> {
+		let Some(registered) = VFS.domains(scheme) else { return vec![] };
+
+		let names = if let Ok(root) = UrlBuf::try_from(format!("{scheme}://"))
+			&& let Ok(domains) = engine::domains(&root).await
+		{
+			Either::Left(domains.into_iter().map(|d| format!("{scheme}://{}", d.encode())))
+		} else {
+			Either::Right(registered.authorities().filter_map(|a| Self::authority_root(&a)))
+		};
+
+		names
+			.filter(|name| name.as_strand().starts_with(prefix))
+			.map(|name| CmpItem { value: Some(format!("{name}/")), name: name.into(), is_dir: true })
+			.collect()
+	}
+
+	fn authority_root(auth: &Auth) -> Option<String> {
+		if !auth.domain.is_catchall() {
+			Some(auth.encode(false).to_string())
+		} else if auth.kind.is_hub() {
+			Some(format!("{}:///@", auth.scheme))
+		} else {
+			None
+		}
 	}
 
 	fn encode(url: impl AsUrl, is_dir: bool) -> String {

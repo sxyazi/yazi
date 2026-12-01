@@ -1,6 +1,6 @@
 use std::mem;
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
 use tokio::{io::{self, ErrorKind::NotFound}, sync::mpsc};
 use yazi_dds::Pump;
 use yazi_fs::{Cwd, FsUrl, engine::{Engine, local::Local}, ok_or_not_found, stat::Stat};
@@ -356,7 +356,7 @@ impl File {
 			},
 			async |task, stat| {
 				if stat.is_orphan() {
-					Err(anyhow!("Failed to work on {task:?}: source of symlink doesn't exist"))?;
+					bail!("Failed to work on {task:?}: source of symlink doesn't exist");
 				}
 
 				self.ops.out(id, FileOutDownload::New(false, stat.len));
