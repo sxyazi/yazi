@@ -34,15 +34,15 @@ impl Utils {
 	}
 
 	pub(super) fn image_precache(lua: &Lua) -> mlua::Result<Function> {
-		lua.create_async_function(|lua, (src, dist): (UrlRef, UrlRef)| async move {
+		lua.create_async_function(|lua, (src, dst): (UrlRef, UrlRef)| async move {
 			let Some(src) = src.as_local().owned() else {
 				return (false, Error::other("Source must be a local path")).into_lua_multi(&lua);
 			};
-			let Some(dist) = dist.as_local() else {
+			let Some(dst) = dst.as_local() else {
 				return (false, Error::other("Destination must be a local path")).into_lua_multi(&lua);
 			};
 
-			match Image::precache(src, dist).await {
+			match Image::precache(src, dst).await {
 				Ok(()) => true.into_lua_multi(&lua),
 				Err(e) => (false, Error::from(e)).into_lua_multi(&lua),
 			}

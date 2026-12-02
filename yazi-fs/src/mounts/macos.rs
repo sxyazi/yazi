@@ -87,7 +87,7 @@ impl Partitions {
 			let rdev = std::fs::metadata(&partition.src).map(|m| m.rdev() as _).ok();
 			unsafe {
 				disks.push(Partition {
-					dist: value::<CFURL>(&dict, kDADiskDescriptionVolumePathKey)
+					dst: value::<CFURL>(&dict, kDADiskDescriptionVolumePathKey)
 						.and_then(|v| v.to_file_path()),
 					rdev,
 					fstype: value::<CFString>(&dict, kDADiskDescriptionVolumeKindKey)

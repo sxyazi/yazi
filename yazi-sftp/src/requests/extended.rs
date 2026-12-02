@@ -85,6 +85,33 @@ impl ExtendedData for ExtendedHardlink<'_> {
 	fn len(&self) -> usize { 4 + self.original.len() + 4 + self.link.len() }
 }
 
+// --- Copy data
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ExtendedCopyData<'a> {
+	src:        Cow<'a, str>,
+	src_offset: u64,
+	len:        u64,
+	dst:        Cow<'a, str>,
+	dst_offset: u64,
+}
+
+impl<'a> ExtendedCopyData<'a> {
+	pub(crate) fn new(src: &'a str, dst: &'a str, offset: u64, len: u64) -> Self {
+		Self { src: src.into(), src_offset: offset, len, dst: dst.into(), dst_offset: offset }
+	}
+}
+
+impl ExtendedData for ExtendedCopyData<'_> {
+	fn len(&self) -> usize {
+		4 + self.src.len()
+			+ size_of_val(&self.src_offset)
+			+ size_of_val(&self.len)
+			+ 4
+			+ self.dst.len()
+			+ size_of_val(&self.dst_offset)
+	}
+}
+
 // --- Limits
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ExtendedLimits;

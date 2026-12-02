@@ -9,13 +9,13 @@ impl Copier {
 		let src = self.open_src()?;
 		let meta = Self::file_meta(&src)?;
 
-		let dist = self.open_dist(&meta)?;
+		let dst = self.open_dst(&meta)?;
 
-		self.copy_buffered(&src, &dist)?;
-		self.apply_times(&dist)
+		self.copy_buffered(&src, &dst)?;
+		self.apply_times(&dst)
 	}
 
-	fn copy_buffered(&mut self, mut src: &File, mut dist: &File) -> io::Result<()> {
+	fn copy_buffered(&mut self, mut src: &File, mut dst: &File) -> io::Result<()> {
 		let mut buf = [0; 128 * 1024];
 
 		loop {
@@ -32,7 +32,7 @@ impl Copier {
 			while !remaining.is_empty() {
 				self.tx.ensure_open()?;
 
-				let n = match dist.write(remaining) {
+				let n = match dst.write(remaining) {
 					Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
 					Ok(n) => n,
 					Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -50,7 +50,7 @@ impl Copier {
 		OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&self.from)
 	}
 
-	fn open_dist(&self, src: &Metadata) -> io::Result<File> {
+	fn open_dst(&self, src: &Metadata) -> io::Result<File> {
 		self.tx.ensure_open()?;
 
 		let dst = OpenOptions::new()

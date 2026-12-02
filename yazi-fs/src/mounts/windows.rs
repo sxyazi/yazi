@@ -42,7 +42,7 @@ impl Partitions {
 		Self::partitions(&mut result, devices);
 		Self::drives(&mut result);
 
-		result.sort_unstable_by(|a, b| (&a.src, &a.dist).cmp(&(&b.src, &b.dist)));
+		result.sort_unstable_by(|a, b| (&a.src, &a.dst).cmp(&(&b.src, &b.dst)));
 		Ok(result.into())
 	}
 
@@ -64,9 +64,9 @@ impl Partitions {
 
 			let mut paths = Self::volume_paths(&name).into_iter();
 			let first = paths.next();
-			result.extend(paths.map(|p| Partition { dist: Some(p), ..partition.clone() }));
+			result.extend(paths.map(|p| Partition { dst: Some(p), ..partition.clone() }));
 
-			partition.dist = first;
+			partition.dst = first;
 			result.push(partition);
 
 			match bool_ok(unsafe { FindNextVolumeW(handle, name.as_mut_ptr(), name.len() as _) }) {
@@ -125,9 +125,9 @@ impl Partitions {
 			}
 
 			let root = [b'A' as u16 + i, b':' as _, b'\\' as _, 0];
-			let dist: PathBuf = OsString::from_wide(&root[..3]).into();
-			if result.iter().all(|p| p.dist.as_ref() != Some(&dist)) {
-				result.push(Partition { dist: Some(dist), ..Partition::volume(&root) });
+			let dst: PathBuf = OsString::from_wide(&root[..3]).into();
+			if result.iter().all(|p| p.dst.as_ref() != Some(&dst)) {
+				result.push(Partition { dst: Some(dst), ..Partition::volume(&root) });
 			}
 		}
 	}

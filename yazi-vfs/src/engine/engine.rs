@@ -3,7 +3,7 @@ use std::io;
 use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
 use yazi_shared::{domain::Domain, path::PathBufDyn, strand::AsStrand, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
 
-use super::{Copier, Engines, ReadDir, RwFile, mover::Mover};
+use super::{Engines, ReadDir, RwFile, copier::Copier, lua::Lua, mover::Mover};
 
 pub async fn absolute<'a, U>(url: &'a U) -> io::Result<UrlCow<'a>>
 where
@@ -71,7 +71,7 @@ where
 		return Ok(rx);
 	}
 
-	Ok(Copier::spawn(from.into(), to.into(), attrs, replace))
+	Ok(Copier::<Lua<'static>>::spawn(from.into(), to.into(), attrs, replace))
 }
 
 pub async fn create_dir<U>(url: U) -> io::Result<()>

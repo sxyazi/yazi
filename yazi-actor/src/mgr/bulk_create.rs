@@ -72,23 +72,23 @@ impl BulkCreate {
 		let _permit = WATCHER.acquire().await.unwrap();
 		let (mut failed, mut succeeded) = (vec![], Files::with_capacity(todo.len()));
 		for entry in todo {
-			let Ok(dist) = cwd.try_join(entry.path) else {
+			let Ok(dst) = cwd.try_join(entry.path) else {
 				failed.push((entry, anyhow!("Invalid path")));
 				continue;
 			};
 
 			let result = if entry.is_dir {
-				engine::create_dir_all(&dist).await
-			} else if let Some(parent) = dist.parent() {
+				engine::create_dir_all(&dst).await
+			} else if let Some(parent) = dst.parent() {
 				engine::create_dir_all(parent).await.ok();
-				engine::create_file_new(&dist).await.map(drop)
+				engine::create_file_new(&dst).await.map(drop)
 			} else {
 				Err(io::Error::other("No parent directory"))
 			};
 
 			if let Err(e) = result {
 				failed.push((entry, e.into()));
-			} else if let Ok(f) = engine::file(dist).await {
+			} else if let Ok(f) = engine::file(dst).await {
 				succeeded.push(f);
 			} else {
 				failed.push((entry, anyhow!("Failed to retrieve file info")));

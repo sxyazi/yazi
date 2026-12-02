@@ -49,9 +49,9 @@ impl Dependency {
 			Ok(mut it) => {
 				Local::regular(&to).create_dir_all().await?;
 				while let Some(dent) = it.next_entry().await? {
-					let (src, dist) = (dent.path(), to.join(dent.file_name()));
-					copy_and_seal(&src, &dist).await.with_context(|| {
-						format!("failed to copy `{}` to `{}`", src.display(), dist.display())
+					let (src, dst) = (dent.path(), to.join(dent.file_name()));
+					copy_and_seal(&src, &dst).await.with_context(|| {
+						format!("failed to copy `{}` to `{}`", src.display(), dst.display())
 					})?;
 				}
 			}

@@ -1,4 +1,4 @@
-use std::{io, mem, pin::Pin};
+use std::{io, mem, ops::Deref, pin::Pin};
 
 use pin_project::pin_project;
 use tokio::io::{AsyncRead, AsyncSeek, AsyncWrite, ReadBuf};
@@ -12,6 +12,12 @@ pub struct RwFile {
 	#[pin]
 	inner: yazi_sftp::fs::File,
 	url:   UrlBuf,
+}
+
+impl Deref for RwFile {
+	type Target = yazi_sftp::fs::File;
+
+	fn deref(&self) -> &Self::Target { &self.inner }
 }
 
 impl AsUrl for RwFile {

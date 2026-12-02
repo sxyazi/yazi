@@ -122,11 +122,11 @@ impl Partitions {
 		for line in s.lines() {
 			let mut it = line.split_whitespace();
 			let Some(src) = it.next() else { continue };
-			let Some(dist) = it.next() else { continue };
+			let Some(dst) = it.next() else { continue };
 			let Some(fstype) = it.next() else { continue };
 			vec.push(Partition {
 				src: Self::unmangle_octal(src).into_owned(),
-				dist: Some(Self::unmangle_octal(dist).into_owned().into()),
+				dst: Some(Self::unmangle_octal(dst).into_owned().into()),
 				fstype: Some(Self::unmangle_octal(fstype).into_owned()),
 				..Default::default()
 			});

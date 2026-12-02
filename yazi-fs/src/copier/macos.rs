@@ -18,7 +18,7 @@ impl Copier {
 		// New compressed targets need owner access, restore source permissions after copying.
 		let compressed = src_meta.st_flags() & libc::UF_COMPRESSED != 0;
 		let dst_mode = if compressed { 0o600 } else { self.perm(src_meta.mode()) };
-		let (dst, dst_meta) = self.open_dist(&src_meta, dst_mode)?;
+		let (dst, dst_meta) = self.open_dst(&src_meta, dst_mode)?;
 
 		if compressed {
 			Decmpfs::new(&src, &dst, &src_meta).copy(self, src_meta.dev() == dst_meta.dev())?;
@@ -64,13 +64,13 @@ impl Copier {
 		}
 	}
 
-	pub(super) fn copy_xattrs(&mut self, src: &File, dist: &File) -> io::Result<bool> {
+	pub(super) fn copy_xattrs(&mut self, src: &File, dst: &File) -> io::Result<bool> {
 		// Xattr callbacks can promote ignored native errors to failures; leave this stage without a callback.
 		loop {
 			self.tx.ensure_open()?;
 
 			match nonneg_ok(unsafe {
-				libc::fcopyfile(src.as_raw_fd(), dist.as_raw_fd(), *self.state, libc::COPYFILE_XATTR)
+				libc::fcopyfile(src.as_raw_fd(), dst.as_raw_fd(), *self.state, libc::COPYFILE_XATTR)
 			}) {
 				// An attribute may disappear during copying: retry ENOATTR with fresh metadata.
 				Err(e) if e.raw_os_error() == Some(libc::ENOATTR) && self.retry(&e) => self.reset()?,
@@ -85,7 +85,7 @@ impl Copier {
 		}
 	}
 
-	pub(super) fn copy_data(&mut self, src: &File, dist: &File) -> io::Result<u64> {
+	pub(super) fn copy_data(&mut self, src: &File, dst: &File) -> io::Result<u64> {
 		self.tx.ensure_open()?;
 
 		for (key, value) in [
@@ -96,7 +96,7 @@ impl Copier {
 		}
 
 		let result = nonneg_ok(unsafe {
-			libc::fcopyfile(src.as_raw_fd(), dist.as_raw_fd(), *self.state, libc::COPYFILE_DATA)
+			libc::fcopyfile(src.as_raw_fd(), dst.as_raw_fd(), *self.state, libc::COPYFILE_DATA)
 		});
 
 		self.error.take().map_or(result, Err)?;
@@ -106,13 +106,13 @@ impl Copier {
 		Ok(bytes)
 	}
 
-	pub(super) fn copy_security(&mut self, src: &File, dist: &File, mode: u32) -> io::Result<()> {
+	pub(super) fn copy_security(&mut self, src: &File, dst: &File, mode: u32) -> io::Result<()> {
 		// Data is already copied: retry SECURITY alone and ignore PermissionDenied or Unsupported attribute errors.
 		let current = loop {
 			self.tx.ensure_open()?;
 
 			let result = nonneg_ok(unsafe {
-				libc::fcopyfile(src.as_raw_fd(), dist.as_raw_fd(), *self.state, libc::COPYFILE_SECURITY)
+				libc::fcopyfile(src.as_raw_fd(), dst.as_raw_fd(), *self.state, libc::COPYFILE_SECURITY)
 			});
 
 			match self.error.take().map_or(result, Err) {
@@ -125,7 +125,7 @@ impl Copier {
 			}
 		};
 
-		self.apply_perms(mode, current, |p| dist.set_permissions(p))
+		self.apply_perms(mode, current, |p| dst.set_permissions(p))
 	}
 
 	fn open_src(&self) -> io::Result<File> {
@@ -133,20 +133,20 @@ impl Copier {
 		OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&self.from)
 	}
 
-	fn open_dist(&self, src: &Metadata, mode: u32) -> io::Result<(File, Metadata)> {
+	fn open_dst(&self, src: &Metadata, mode: u32) -> io::Result<(File, Metadata)> {
 		self.tx.ensure_open()?;
 
-		let dist = OpenOptions::new()
+		let dst = OpenOptions::new()
 			.write(true)
 			.create(true)
 			.mode(mode)
 			.custom_flags(libc::O_NONBLOCK)
 			.open(&self.to)?;
 
-		let meta = Self::ensure_distinct(src, &dist)?;
-		dist.set_len(0)?;
+		let meta = Self::ensure_distinct(src, &dst)?;
+		dst.set_len(0)?;
 
-		Ok((dist, meta))
+		Ok((dst, meta))
 	}
 
 	pub(super) fn retry(&mut self, error: &io::Error) -> bool {

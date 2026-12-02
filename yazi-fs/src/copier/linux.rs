@@ -16,23 +16,23 @@ impl Copier {
 		let src = self.open_src()?;
 		let meta = Self::file_meta(&src)?;
 
-		let dist = self.open_dist(&meta)?;
+		let dst = self.open_dst(&meta)?;
 
 		// Virtual files may report zero length while still containing data: use buffered reads for them.
 		if meta.len() == 0 {
-			self.copy_buffered(&src, &dist)
-		} else if self.copy_range(&src, &dist)? {
+			self.copy_buffered(&src, &dst)
+		} else if self.copy_range(&src, &dst)? {
 			Ok(())
-		} else if self.copy_sendfile(&src, &dist)? {
+		} else if self.copy_sendfile(&src, &dst)? {
 			Ok(())
 		} else {
-			self.copy_buffered(&src, &dist)
+			self.copy_buffered(&src, &dst)
 		}?;
 
-		self.apply_times(&dist)
+		self.apply_times(&dst)
 	}
 
-	fn copy_range(&mut self, src: &File, dist: &File) -> io::Result<bool> {
+	fn copy_range(&mut self, src: &File, dst: &File) -> io::Result<bool> {
 		let mut avail = COPY_RANGE.load(Ordering::Relaxed);
 		if avail == 2 {
 			return Ok(false);
@@ -42,7 +42,7 @@ impl Copier {
 		loop {
 			self.tx.ensure_open()?;
 
-			let result = rustix::fs::copy_file_range(src, None, dist, None, COPY_CHUNK);
+			let result = rustix::fs::copy_file_range(src, None, dst, None, COPY_CHUNK);
 			if avail == 0 && result.is_ok() {
 				avail = 1;
 				COPY_RANGE.store(avail, Ordering::Relaxed);
@@ -102,7 +102,7 @@ impl Copier {
 		io::Error::last_os_error().raw_os_error() == Some(libc::EBADF)
 	}
 
-	fn copy_sendfile(&mut self, src: &File, dist: &File) -> io::Result<bool> {
+	fn copy_sendfile(&mut self, src: &File, dst: &File) -> io::Result<bool> {
 		static AVAILABLE: AtomicBool = AtomicBool::new(true);
 
 		if !AVAILABLE.load(Ordering::Relaxed) {
@@ -113,7 +113,7 @@ impl Copier {
 		loop {
 			self.tx.ensure_open()?;
 
-			match rustix::fs::sendfile(dist, src, None, COPY_CHUNK) {
+			match rustix::fs::sendfile(dst, src, None, COPY_CHUNK) {
 				Ok(0) => return Ok(true),
 				Ok(n) => self.progress.advance(n, &self.tx),
 				Err(e) if e == Errno::OVERFLOW => return Ok(false),
@@ -130,7 +130,7 @@ impl Copier {
 		}
 	}
 
-	fn copy_buffered(&mut self, mut src: &File, mut dist: &File) -> io::Result<()> {
+	fn copy_buffered(&mut self, mut src: &File, mut dst: &File) -> io::Result<()> {
 		let mut buf = [0; 128 * 1024];
 
 		loop {
@@ -147,7 +147,7 @@ impl Copier {
 			while !remaining.is_empty() {
 				self.tx.ensure_open()?;
 
-				let n = match dist.write(remaining) {
+				let n = match dst.write(remaining) {
 					Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
 					Ok(n) => n,
 					Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -177,7 +177,7 @@ impl Copier {
 		}
 	}
 
-	fn open_dist(&self, src: &Metadata) -> io::Result<File> {
+	fn open_dst(&self, src: &Metadata) -> io::Result<File> {
 		let mut options = OpenOptions::new();
 		options.write(true).create(true).mode(self.perm(src.mode())).custom_flags(libc::O_NONBLOCK);
 

@@ -1,6 +1,7 @@
 use std::{io::{self, ErrorKind}, sync::Arc};
 
 use deadpool::managed::PoolError;
+use tokio::io::AsyncWriteExt;
 use typed_path::{UnixPath, UnixPathBuf};
 use yazi_config::{VFS, vfs::ServiceSftp};
 use yazi_fs::{engine::{Capabilities, DirReader, Engine, FileBuilder, FileHolder, Transit}, file::File, identity::Sameness, remover::Removal};
@@ -9,7 +10,7 @@ use yazi_shared::{auth::AuthKind, path::{DynPath, PathBufDyn}, strand::AsStrand,
 use yazi_shim::path::UnixPathExt;
 
 use super::Stat;
-use crate::engine::{Copier, sftp::Conn};
+use crate::engine::{RwFile, copier::{Copier, CopyStrategy, PER_CHUNK}, sftp::Conn};
 
 pub struct Sftp<'a> {
 	url:             Url<'a>,
@@ -101,7 +102,7 @@ impl<'a> Engine for Sftp<'a> {
 			return Ok(Transit::unsupported());
 		}
 
-		Ok(Copier::spawn(from.into(), self.to_url(), attrs, replace))
+		Ok(Copier::<Sftp<'static>>::spawn(from.into(), self.to_url(), attrs, replace))
 	}
 
 	async fn copy_to(
@@ -115,7 +116,7 @@ impl<'a> Engine for Sftp<'a> {
 			return Ok(Transit::unsupported());
 		}
 
-		Ok(Copier::spawn(self.to_url(), to.into(), attrs, replace))
+		Ok(Copier::<Sftp<'static>>::spawn(self.to_url(), to.into(), attrs, replace))
 	}
 
 	async fn create_dir(&self) -> io::Result<()> {
@@ -243,6 +244,27 @@ impl<'a> Engine for Sftp<'a> {
 
 	async fn trash(&self) -> io::Result<()> {
 		Err(io::Error::new(io::ErrorKind::Unsupported, "Trash not supported"))
+	}
+}
+
+impl CopyStrategy for Copier<Sftp<'static>> {
+	async fn copy(&self, src: &mut RwFile, dst: &mut RwFile, len: u64) -> io::Result<()> {
+		let (1.., RwFile::Sftp(from), RwFile::Sftp(to)) = (len, &*src, &*dst) else {
+			return self.copy_default(src, dst, len).await;
+		};
+
+		for offset in (0..len).step_by(PER_CHUNK as usize) {
+			let take = (len - offset).min(PER_CHUNK);
+			match from.copy_data(to, offset, take).await.map_err(io::Error::from) {
+				Err(e) if offset == 0 && e.kind() == ErrorKind::Unsupported => {
+					return self.copy_default(src, dst, len).await;
+				}
+				r => r?,
+			}
+			self.advance(take);
+		}
+
+		dst.shutdown().await
 	}
 }
 

@@ -38,7 +38,7 @@ impl Partitions {
 				.filter(|entry| entry.f_mntfromname[0] != 0 && entry.f_mntonname[0] != 0)
 				.map(|entry| Partition {
 					src: os_str(&entry.f_mntfromname).into(),
-					dist: Some(os_str(&entry.f_mntonname).into()),
+					dst: Some(os_str(&entry.f_mntonname).into()),
 					fstype: Some(os_str(&entry.f_fstypename).into()),
 					..Default::default()
 				})

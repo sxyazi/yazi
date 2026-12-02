@@ -20,13 +20,13 @@ impl Copier {
 		Ok(meta)
 	}
 
-	pub(super) fn ensure_distinct(src: &Metadata, dist: &File) -> io::Result<Metadata> {
-		let dist = Self::file_meta(dist)?;
+	pub(super) fn ensure_distinct(src: &Metadata, dst: &File) -> io::Result<Metadata> {
+		let dst = Self::file_meta(dst)?;
 
-		if src.ino() == dist.ino() && src.dev() == dist.dev() {
+		if src.ino() == dst.ino() && src.dev() == dst.dev() {
 			Err(io::Error::new(ErrorKind::InvalidInput, "Cannot copy a file onto itself"))
 		} else {
-			Ok(dist)
+			Ok(dst)
 		}
 	}
 
