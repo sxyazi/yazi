@@ -20,6 +20,8 @@ impl From<&Arc<Session>> for Operator {
 impl Operator {
 	pub fn make(stream: ChannelStream<Msg>) -> Self { Self(Session::make(stream)) }
 
+	pub(crate) fn same_session(&self, other: &Self) -> bool { Arc::ptr_eq(&self.0, &other.0) }
+
 	pub async fn init(&mut self) -> Result<(), Error> {
 		let version: responses::Version = self.send(requests::Init::default()).await?;
 		*self.extensions.lock() = version.extensions;
@@ -193,6 +195,22 @@ impl Operator {
 		let data = requests::ExtendedHardlink::new(original, link);
 		let status: responses::Status =
 			self.send(requests::Extended::new("hardlink@openssh.com", data)).await?;
+		status.into()
+	}
+
+	pub(crate) async fn copy_data(
+		&self,
+		src: &str,
+		dst: &str,
+		offset: u64,
+		len: u64,
+	) -> Result<(), Error> {
+		if self.extensions.lock().get("copy-data").is_none_or(|s| s != "1") {
+			return Err(Error::Unsupported);
+		}
+
+		let data = requests::ExtendedCopyData::new(src, dst, offset, len);
+		let status: responses::Status = self.send(requests::Extended::new("copy-data", data)).await?;
 		status.into()
 	}
 

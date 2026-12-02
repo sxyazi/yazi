@@ -100,7 +100,7 @@ function M:provide(job)
 				return nil, err
 			end
 			for _, p in ipairs(partitions) do
-				local drive = p.dist and tostring(p.dist):match("^([A-Za-z]:)[/\\]$")
+				local drive = p.dst and tostring(p.dst):match("^([A-Za-z]:)[/\\]$")
 				if drive then
 					coroutine.yield(file(job.url:join(drive:upper())))
 				end

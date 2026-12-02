@@ -7,7 +7,7 @@ use yazi_fs::{engine::{Attrs, Capabilities, Demand, Engine, Transit}, file::File
 use yazi_runner::{Runner, provider::{ProvideJob, ProvideOp, ProvidePeer, ProvideResult}};
 use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 
-use crate::engine::lua::ReadDir;
+use crate::engine::{RwFile, copier::{Copier, CopyStrategy}, lua::ReadDir};
 
 pub struct Lua<'a> {
 	pub(crate) url:     Url<'a>,
@@ -309,6 +309,12 @@ impl<'a> Engine for Lua<'a> {
 		let url = self.to_url();
 
 		Ok(self.call(ProvideOp::Trash { url }).await.ok()?)
+	}
+}
+
+impl CopyStrategy for Copier<Lua<'static>> {
+	async fn copy(&self, src: &mut RwFile, dst: &mut RwFile, len: u64) -> io::Result<()> {
+		self.copy_default(src, dst, len).await
 	}
 }
 

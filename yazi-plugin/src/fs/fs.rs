@@ -236,7 +236,7 @@ fn partitions(lua: &Lua) -> mlua::Result<Function> {
 			.map(|p| {
 				lua.create_table_from([
 					("src", p.src.as_os_str().into_lua(&lua)?),
-					("dist", p.dist.as_deref().into_lua(&lua)?),
+					("dst", p.dst.as_deref().into_lua(&lua)?),
 					("label", p.label.as_deref().into_lua(&lua)?),
 					("fstype", p.fstype.as_deref().into_lua(&lua)?),
 					("capacity", p.capacity.into_lua(&lua)?),

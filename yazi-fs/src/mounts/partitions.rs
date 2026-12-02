@@ -66,7 +66,7 @@ impl Partitions {
 
 		self
 			.iter()
-			.filter_map(|p| p.dist.as_deref())
+			.filter_map(|p| p.dst.as_deref())
 			.filter(|p| path.starts_with(p))
 			.max_by_key(|p| p.as_os_str().len())
 	}

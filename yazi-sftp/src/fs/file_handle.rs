@@ -35,4 +35,12 @@ impl FileHandle {
 	pub(super) fn fstat_sync(&self) -> Result<Receiver, Error> {
 		self.op.send_sync(requests::Fstat::new(&self.handle))
 	}
+
+	pub async fn copy_data(&self, dst: &Self, offset: u64, len: u64) -> Result<(), Error> {
+		if !self.op.same_session(&dst.op) {
+			return Err(Error::Unsupported);
+		}
+
+		self.op.copy_data(&self.handle, &dst.handle, offset, len).await
+	}
 }

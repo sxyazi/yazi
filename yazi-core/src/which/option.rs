@@ -32,10 +32,10 @@ impl<C> FromAction<C> for WhichOpt {
 }
 
 impl WhichOpt {
-	pub fn new(src: Layer, dist: Layer, key: Key) -> Self {
+	pub fn new(src: Layer, dst: Layer, key: Key) -> Self {
 		Self {
 			tx:     None,
-			layer:  dist,
+			layer:  dst,
 			cands:  KEYMAP
 				.chords(src)
 				.iter()

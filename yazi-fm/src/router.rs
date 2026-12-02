@@ -41,7 +41,7 @@ impl<'a> Router<'a> {
 		})
 	}
 
-	fn matches(&mut self, src: Layer, dist: Layer, key: Key) -> bool {
+	fn matches(&mut self, src: Layer, dst: Layer, key: Key) -> bool {
 		for chord in &*KEYMAP.chords(src) {
 			let Chord { on, .. } = chord.as_ref();
 			if on.first() != Some(&key) {
@@ -50,9 +50,9 @@ impl<'a> Router<'a> {
 
 			if on.len() > 1 {
 				let cx = &mut Ctx::active(&mut self.app.core);
-				act!(which:activate, cx, WhichOpt::new(src, dist, key)).ok();
+				act!(which:activate, cx, WhichOpt::new(src, dst, key)).ok();
 			} else {
-				Dispatcher::new(self.app).dispatch_seq(chord.to_seq(dist));
+				Dispatcher::new(self.app).dispatch_seq(chord.to_seq(dst));
 			}
 			return true;
 		}

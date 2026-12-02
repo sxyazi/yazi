@@ -3,7 +3,7 @@ use std::{ffi::OsString, path::PathBuf};
 #[derive(Clone, Debug, Default)]
 pub struct Partition {
 	pub src:         OsString,
-	pub dist:        Option<PathBuf>,
+	pub dst:         Option<PathBuf>,
 	#[cfg(unix)]
 	pub(crate) rdev: Option<u64>,
 	pub label:       Option<OsString>,

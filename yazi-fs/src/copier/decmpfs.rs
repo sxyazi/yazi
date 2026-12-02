@@ -10,23 +10,23 @@ use super::Copier;
 /// Copies transparent compression between pinned file handles.
 pub struct Decmpfs<'a> {
 	src:  &'a File,
-	dist: &'a File,
+	dst:  &'a File,
 	meta: &'a Metadata,
 }
 
 impl<'a> Decmpfs<'a> {
 	/// Use metadata from the source handle and an opened, truncated destination writable for xattrs and forks.
-	pub(super) fn new(src: &'a File, dist: &'a File, meta: &'a Metadata) -> Self {
-		Self { src, dist, meta }
+	pub(super) fn new(src: &'a File, dst: &'a File, meta: &'a Metadata) -> Self {
+		Self { src, dst, meta }
 	}
 
 	pub(super) fn copy(&self, copy: &mut Copier, same_volume: bool) -> io::Result<()> {
-		if !copy.copy_xattrs(self.src, self.dist)? {
+		if !copy.copy_xattrs(self.src, self.dst)? {
 			return self.copy_fallback(copy, Ok(false));
 		}
 
 		copy.tx.ensure_open()?;
-		let supported = Self::is_supported(self.src) && (same_volume || Self::is_supported(self.dist));
+		let supported = Self::is_supported(self.src) && (same_volume || Self::is_supported(self.dst));
 		if !supported {
 			return self.copy_fallback(copy, Ok(true));
 		}
@@ -41,7 +41,7 @@ impl<'a> Decmpfs<'a> {
 		if fork.is_unsupported() {
 			return self.copy_fallback(copy, Ok(true));
 		} else if fork.is_resource() {
-			let outcome = match ResourceFork::new(self.src, self.dist) {
+			let outcome = match ResourceFork::new(self.src, self.dst) {
 				Ok(Some(resource)) => resource.write(self.meta.len(), copy)?,
 				Ok(None) => return self.copy_fallback(copy, Ok(true)),
 				Err(e) => return self.copy_fallback(copy, Err(e)),
@@ -60,7 +60,7 @@ impl<'a> Decmpfs<'a> {
 			// Compression was activated; report logical completion before final SECURITY.
 			Ok(true) => {
 				copy.progress.update(self.meta.len());
-				copy.copy_security(self.src, self.dist, self.meta.mode())
+				copy.copy_security(self.src, self.dst, self.meta.mode())
 			}
 			// The filesystem did not activate compression; continue to cleanup and ordinary DATA copying.
 			Ok(false) => {
@@ -90,30 +90,30 @@ impl<'a> Decmpfs<'a> {
 			}
 		};
 
-		copy.copy_data(self.src, self.dist)?;
+		copy.copy_data(self.src, self.dst)?;
 
 		if security {
-			copy.copy_security(self.src, self.dist, self.meta.mode())
+			copy.copy_security(self.src, self.dst, self.meta.mode())
 		} else {
-			copy.apply_perms(self.meta.mode(), None, |p| self.dist.set_permissions(p))
+			copy.apply_perms(self.meta.mode(), None, |p| self.dst.set_permissions(p))
 		}
 	}
 
 	fn activate(&self, copy: &Copier, header: &[u8]) -> io::Result<bool> {
 		copy.tx.ensure_open()?;
 
-		Xattr::new(self.dist, libc::XATTR_SHOWCOMPRESSION).set(c"com.apple.decmpfs", header)?;
+		Xattr::new(self.dst, libc::XATTR_SHOWCOMPRESSION).set(c"com.apple.decmpfs", header)?;
 
 		// Activate before applying source ACLs and flags, so failed compression can still be cleaned up.
-		if BsdFlags::set(self.dist, libc::UF_COMPRESSED, u32::MAX).is_err() {
+		if BsdFlags::set(self.dst, libc::UF_COMPRESSED, u32::MAX).is_err() {
 			return Ok(false);
 		}
 
-		Ok(self.dist.metadata().is_ok_and(|meta| meta.st_flags() & libc::UF_COMPRESSED != 0))
+		Ok(self.dst.metadata().is_ok_and(|meta| meta.st_flags() & libc::UF_COMPRESSED != 0))
 	}
 
 	fn deactivate(&self) {
-		let xattr = Xattr::new(self.dist, libc::XATTR_SHOWCOMPRESSION);
+		let xattr = Xattr::new(self.dst, libc::XATTR_SHOWCOMPRESSION);
 		xattr.remove(c"com.apple.decmpfs").ok();
 		xattr.remove(c"com.apple.ResourceFork").ok();
 	}
@@ -189,14 +189,14 @@ impl Fork {
 // --- ResourceFork
 struct ResourceFork<'a> {
 	src:  Xattr<'a>,
-	dist: Xattr<'a>,
+	dst:  Xattr<'a>,
 	size: u64,
 }
 
 impl<'a> ResourceFork<'a> {
-	fn new(src: &'a File, dist: &'a File) -> io::Result<Option<Self>> {
+	fn new(src: &'a File, dst: &'a File) -> io::Result<Option<Self>> {
 		let src = Xattr::new(src, libc::XATTR_SHOWCOMPRESSION);
-		let dist = Xattr::new(dist, libc::XATTR_SHOWCOMPRESSION);
+		let dst = Xattr::new(dst, libc::XATTR_SHOWCOMPRESSION);
 
 		let size = match src.read_at(c"com.apple.ResourceFork", &mut [], 0) {
 			Ok(size) if let Ok(size) = u32::try_from(size) => size as u64,
@@ -206,7 +206,7 @@ impl<'a> ResourceFork<'a> {
 			Err(_) => return Ok(None),
 		};
 
-		Ok(Some(Self { src, dist, size }))
+		Ok(Some(Self { src, dst, size }))
 	}
 
 	fn write(&self, logical_size: u64, copy: &mut Copier) -> io::Result<ForkOut> {
@@ -231,7 +231,7 @@ impl<'a> ResourceFork<'a> {
 				Err(e) => return Err(e),
 			};
 
-			match self.dist.write_at(c"com.apple.ResourceFork", &buf[..size], pos) {
+			match self.dst.write_at(c"com.apple.ResourceFork", &buf[..size], pos) {
 				Ok(()) => {}
 				Err(e) if written == 0 => return Ok(ForkOut::Fallback(Err(e))),
 				Err(e) => return Err(e),

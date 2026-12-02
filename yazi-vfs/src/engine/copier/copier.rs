@@ -1,4 +1,4 @@
-use std::{io::{self, ErrorKind}, pin::pin, sync::atomic::{AtomicU64, Ordering}, time::Duration};
+use std::{io::{self, ErrorKind}, marker::PhantomData, pin::pin, sync::atomic::{AtomicU64, Ordering}, time::Duration};
 
 use futures::TryStreamExt;
 use tokio::{io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt}, select, sync::mpsc};
@@ -7,24 +7,28 @@ use yazi_macro::ok_or_not_found;
 use yazi_shared::url::{UrlBuf, UrlCow, UrlLike};
 use yazi_shim::tokio::SenderExt;
 
+use super::{CopyStrategy, PER_CHUNK};
 use crate::engine::{self, Demand, FileCursor, Resolver, RwFile, Successor};
 
-const PER_CHUNK: u64 = 8 * 1024 * 1024;
-
-pub(super) struct Copier {
+pub(crate) struct Copier<E> {
 	from:    UrlBuf,
 	to:      UrlBuf,
 	attrs:   Attrs,
 	replace: bool,
 
-	acc: AtomicU64,
-	tx:  mpsc::Sender<io::Result<u64>>,
+	acc:     AtomicU64,
+	tx:      mpsc::Sender<io::Result<u64>>,
+	_engine: PhantomData<fn() -> E>,
 }
 
-impl Copier {
-	pub(super) fn spawn(from: UrlBuf, to: UrlBuf, attrs: Attrs, replace: bool) -> Transit {
+impl<E: 'static> Copier<E>
+where
+	Self: CopyStrategy,
+{
+	pub(crate) fn spawn(from: UrlBuf, to: UrlBuf, attrs: Attrs, replace: bool) -> Transit {
 		let (tx, rx) = mpsc::channel(20);
-		let copier = Self { from, to, attrs, replace, acc: AtomicU64::new(0), tx };
+		let copier =
+			Self { from, to, attrs, replace, acc: AtomicU64::new(0), tx, _engine: PhantomData };
 
 		Transit::new(rx, tokio::spawn(copier.watch()))
 	}
@@ -77,13 +81,13 @@ impl Copier {
 				.attrs(stat.mode)
 				.open(&self.to)
 				.await?;
-			return self.copy(src, &mut dst, stat).await;
+			return self.copy_start(src, &mut dst, stat).await;
 		}
 
 		// Replace links and unverified aliases only after copying successfully.
 		let dst = if self.replace { self.to.as_cow() } else { self.destination().await? };
 		let mut successor = Successor::new(&dst).await?;
-		self.copy(src, &mut successor, stat).await?;
+		self.copy_start(src, &mut successor, stat).await?;
 		successor.replace(&dst).await.map(|_| ())
 	}
 
@@ -118,47 +122,56 @@ impl Copier {
 		Ok(identity)
 	}
 
-	async fn copy(&self, mut src: RwFile, dist: &mut RwFile, stat: Stat) -> io::Result<()> {
+	async fn copy_start(&self, mut src: RwFile, dst: &mut RwFile, stat: Stat) -> io::Result<()> {
 		select! {
 			biased;
 			_ = self.tx.closed() => Err(ErrorKind::Interrupted.into()),
 			r = async {
-				if stat.len > 0 && src.random().read() && dist.random().write() {
-					self.copy_random(stat.len, &src, dist).await?;
-				} else {
-					self.copy_sequential(&mut src, dist).await?;
-				}
+				self.copy(&mut src, dst, stat.len).await?;
 
 				drop(src);
-				dist.set_attrs(Attrs { mode: Some(stat.mode), ..self.attrs }).await.ok();
+				dst.set_attrs(Attrs { mode: Some(stat.mode), ..self.attrs }).await.ok();
 
 				Ok(())
 			} => r,
 		}
 	}
 
-	async fn copy_sequential(&self, src: &mut RwFile, dist: &mut RwFile) -> io::Result<()> {
-		let result = self.copy_buffered(src, dist).await;
-		let shutdown = dist.shutdown().await;
+	pub(crate) async fn copy_default(
+		&self,
+		src: &mut RwFile,
+		dst: &mut RwFile,
+		len: u64,
+	) -> io::Result<()> {
+		if len > 0 && src.random().read() && dst.random().write() {
+			self.copy_random(len, src, dst).await
+		} else {
+			self.copy_sequential(src, dst).await
+		}
+	}
+
+	async fn copy_sequential(&self, src: &mut RwFile, dst: &mut RwFile) -> io::Result<()> {
+		let result = self.copy_buffered(src, dst).await;
+		let shutdown = dst.shutdown().await;
 
 		result.and(shutdown)
 	}
 
-	async fn copy_random(&self, len: u64, src: &RwFile, dist: &RwFile) -> io::Result<()> {
-		dist.set_len(len).await?;
+	async fn copy_random(&self, len: u64, src: &RwFile, dst: &RwFile) -> io::Result<()> {
+		dst.set_len(len).await?;
 
 		let chunks = 0..len.div_ceil(PER_CHUNK);
 		futures::stream::iter(chunks.map(Ok))
-			.try_for_each_concurrent(4, |i| self.copy_chunk(i, len, src, dist))
+			.try_for_each_concurrent(4, |i| self.copy_chunk(i, len, src, dst))
 			.await
 	}
 
-	async fn copy_chunk(&self, i: u64, len: u64, src: &RwFile, dist: &RwFile) -> io::Result<()> {
+	async fn copy_chunk(&self, i: u64, len: u64, src: &RwFile, dst: &RwFile) -> io::Result<()> {
 		let offset = i * PER_CHUNK;
 		let take = PER_CHUNK.min(len - offset);
 
 		let mut reader = FileCursor::reader(src, offset).await?.take(take);
-		let mut writer = FileCursor::writer(dist, offset).await?;
+		let mut writer = FileCursor::writer(dst, offset).await?;
 
 		let result = self.copy_buffered(&mut reader, &mut writer).await;
 		let copied = take - reader.limit();
@@ -185,7 +198,7 @@ impl Copier {
 	async fn copy_buffered(
 		&self,
 		src: &mut (impl AsyncRead + Unpin),
-		dist: &mut (impl AsyncWrite + Unpin),
+		dst: &mut (impl AsyncWrite + Unpin),
 	) -> io::Result<()> {
 		let mut buf = vec![0; 128 * 1024];
 
@@ -195,10 +208,12 @@ impl Copier {
 				return Ok(());
 			}
 
-			dist.write_all(&buf[..n]).await?;
-			self.acc.fetch_add(n as u64, Ordering::Relaxed);
+			dst.write_all(&buf[..n]).await?;
+			self.advance(n as u64);
 		}
 	}
+
+	pub(crate) fn advance(&self, n: u64) { self.acc.fetch_add(n, Ordering::Relaxed); }
 
 	async fn destination(&self) -> io::Result<UrlCow<'_>> {
 		let lstat = ok_or_not_found!(engine::lstat(&self.to).await, return Ok(self.to.as_cow()));

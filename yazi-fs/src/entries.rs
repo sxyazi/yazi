@@ -124,16 +124,16 @@ impl Entries {
 		}
 
 		macro_rules! go {
-			($dist:expr, $src:expr, $inc:literal) => {
+			($dst:expr, $src:expr, $inc:literal) => {
 				let mut todo: HashMap<_, _> = $src.into_iter().map(|f| (f.key().to_owned(), f)).collect();
-				for f in &$dist {
+				for f in &$dst {
 					if todo.remove(&f.key()).is_some() && todo.is_empty() {
 						break;
 					}
 				}
 				if !todo.is_empty() {
 					self.revision += $inc;
-					$dist.extend(todo.into_values());
+					$dst.extend(todo.into_values());
 				}
 			};
 		}
@@ -181,14 +181,14 @@ impl Entries {
 		}
 
 		macro_rules! go {
-			($dist:expr, $src:expr, $inc:literal) => {
+			($dst:expr, $src:expr, $inc:literal) => {
 				let mut b = true;
-				for i in 0..$dist.len() {
-					if let Some(f) = $src.remove(&$dist[i].key()) {
-						b = b && $dist[i].hits(&f);
-						b = b && $dist[i].url == f.url;
+				for i in 0..$dst.len() {
+					if let Some(f) = $src.remove(&$dst[i].key()) {
+						b = b && $dst[i].hits(&f);
+						b = b && $dst[i].url == f.url;
 
-						$dist[i] = f;
+						$dst[i] = f;
 						if $src.is_empty() {
 							break;
 						}
