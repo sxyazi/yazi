@@ -190,11 +190,16 @@ impl<'a> Strand<'a> {
 		haystack.len() >= needle.len() && haystack[..needle.len()].eq_ignore_ascii_case(needle)
 	}
 
+	pub fn strip_prefix(self, prefix: impl AsStrand) -> Option<Self> {
+		let rest = self.encoded_bytes().strip_prefix(prefix.as_strand().encoded_bytes())?;
+		Self::with(self.kind(), rest).ok()
+	}
+
 	pub fn to_owned(self) -> StrandBuf {
 		match self {
-			Self::Os(s) => StrandBuf::Os(s.to_owned()),
-			Self::Utf8(s) => StrandBuf::Utf8(s.to_owned()),
-			Self::Bytes(b) => StrandBuf::Bytes(b.to_owned()),
+			Self::Os(s) => s.into(),
+			Self::Utf8(s) => s.into(),
+			Self::Bytes(b) => b.into(),
 		}
 	}
 

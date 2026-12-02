@@ -45,4 +45,4 @@ typed-path       = { workspace = true }
 rustix = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = [ "Win32_UI_Shell" ] }
+windows = { version = "0.62.2", features = [ "Win32_UI_Shell" ] }

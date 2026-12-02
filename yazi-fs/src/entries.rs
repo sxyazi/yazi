@@ -228,13 +228,7 @@ impl Entries {
 		);
 
 		let (hidden, items) = self.update_existing(files);
-		if hidden.is_empty() && items.is_empty() {
-			return;
-		}
-
-		if !hidden.is_empty() {
-			self.hidden.extend(hidden.into_values());
-		}
+		self.hidden.extend(hidden.into_values());
 		if !items.is_empty() {
 			self.revision += 1;
 			self.items.extend(items.into_values());

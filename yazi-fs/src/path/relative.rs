@@ -14,12 +14,10 @@ where
 fn path_relative_to_impl<'a>(from: PathCow<'_>, to: PathCow<'a>) -> Result<PathCow<'a>> {
 	use yazi_shared::path::Component::*;
 
-	if from.is_absolute() != to.is_absolute() {
-		return if to.is_absolute() {
-			Ok(to)
-		} else {
-			bail!("Paths must be both absolute or both relative: {from:?} and {to:?}");
-		};
+	match (from.is_absolute(), to.is_absolute()) {
+		(false, true) => return Ok(to),
+		(true, false) => bail!("Paths must be both absolute or both relative: {from:?} and {to:?}"),
+		_ => {}
 	}
 
 	if from == to {

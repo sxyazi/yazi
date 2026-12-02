@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use yazi_shared::{loc::LocBuf, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
 
-use crate::CWD;
+use crate::{CWD, path::expand_home};
 
 pub fn try_absolute<'a, U>(url: U) -> Option<UrlCow<'a>>
 where
@@ -26,22 +26,8 @@ fn try_absolute_impl<'a>(url: UrlCow<'a>) -> Option<UrlCow<'a>> {
 			if url.has_trail() { 0 } else { 2 },
 		)
 		.expect("Loc from drive letter")
-	} else if path == "~"
-		&& let Some(home) = dirs::home_dir()
-		&& home.is_absolute()
-	{
-		LocBuf::from(home)
-	} else if let Ok(rest) = path.strip_prefix("~/")
-		&& let Some(home) = dirs::home_dir()
-		&& home.is_absolute()
-	{
-		let add = home.components().count() - 1; // Home root ("~") has offset by the absolute root ("/")
-		LocBuf::<PathBuf>::with(
-			home.join(rest),
-			url.uri().components().count() + if url.has_base() { 0 } else { add },
-			url.urn().components().count() + if url.has_trail() { 0 } else { add },
-		)
-		.expect("Loc from home directory")
+	} else if let Some(loc) = expand_home(&url) {
+		loc
 	} else if !url.is_absolute() {
 		LocBuf::<PathBuf>::with(
 			CWD.path().join(path),

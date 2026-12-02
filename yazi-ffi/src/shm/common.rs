@@ -1,15 +1,15 @@
 use std::io;
 
 pub struct NamedSharedMemory {
-	pub name:          Vec<u8>,
+	pub name:           Vec<u8>,
 	#[cfg(any(unix, windows))]
-	pub(super) ptr:    *mut std::ffi::c_void,
+	pub(super) ptr:     *mut std::ffi::c_void,
 	#[cfg(unix)]
-	pub(super) len:    usize,
+	pub(super) len:     usize,
 	#[cfg(unix)]
-	pub(super) _fd:    std::os::fd::OwnedFd,
+	pub(super) _fd:     std::os::fd::OwnedFd,
 	#[cfg(windows)]
-	pub(super) handle: *mut std::ffi::c_void,
+	pub(super) _handle: windows::core::Owned<windows::Win32::Foundation::HANDLE>,
 }
 
 // SAFETY: This value only uses the pointer to clean up the mapping in `Drop`;

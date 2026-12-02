@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use foldhash::fast::FixedState;
-use hashbrown::{HashMap, HashSet};
+use hashbrown::{HashMap, HashSet, hash_set::Entry};
 use yazi_shim::CompactString;
 
 use crate::Subscription;
@@ -23,11 +23,11 @@ impl Subscriptions {
 
 	pub(crate) fn insert(&mut self, subscription: Subscription) -> Option<Subscription> {
 		let subscriptions = self.0.entry_ref(&subscription.kind).or_default();
-		if subscriptions.contains(&subscription) {
-			return None;
-		}
+		let Entry::Vacant(ve) = subscriptions.entry(subscription) else { return None };
 
-		subscriptions.insert(subscription.clone());
+		let subscription = ve.get().clone();
+		ve.insert();
+
 		Some(subscription)
 	}
 

@@ -12,6 +12,9 @@ pub fn nz_ok<T: PartialEq + From<u8>>(r: T) -> io::Result<T> {
 /// 0 becomes `Err(last_os_error())`.
 pub fn bool_ok(r: i32) -> io::Result<()> { nz_ok(r).map(drop) }
 
+/// Maps a successful Win32 BOOL to Some without reading the last error.
+pub fn bool_some(r: i32) -> Option<()> { (r != 0).then_some(()) }
+
 /// Maps `INVALID_HANDLE_VALUE` to `Err(last_os_error())`; null is not checked.
 pub fn handle_ok(handle: HANDLE) -> io::Result<HANDLE> {
 	if handle == INVALID_HANDLE_VALUE { Err(io::Error::last_os_error()) } else { Ok(handle) }

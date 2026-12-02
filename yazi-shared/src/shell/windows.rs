@@ -67,29 +67,17 @@ pub fn split(s: &str) -> std::io::Result<Vec<String>> {
 
 #[cfg(windows)]
 fn split_wide(s: &[u16]) -> std::io::Result<Vec<String>> {
-	use std::mem::MaybeUninit;
+	use windows::{Win32::{Foundation::HLOCAL, UI::Shell::CommandLineToArgvW}, core::{Owned, PCWSTR}};
 
-	use windows_sys::{Win32::{Foundation::LocalFree, UI::Shell::CommandLineToArgvW}, core::PCWSTR};
-
-	unsafe extern "C" {
-		fn wcslen(s: PCWSTR) -> usize;
-	}
-
-	let mut argc = MaybeUninit::<i32>::uninit();
-	let argv_p = unsafe { CommandLineToArgvW(s.as_ptr(), argc.as_mut_ptr()) };
+	let mut argc = 0;
+	let argv_p = unsafe { CommandLineToArgvW(PCWSTR(s.as_ptr()), &mut argc) };
 	if argv_p.is_null() {
 		return Err(std::io::Error::last_os_error());
 	}
 
-	let argv = unsafe { std::slice::from_raw_parts(argv_p, argc.assume_init() as usize) };
-	let mut res = vec![];
-	for &arg in argv {
-		let len = unsafe { wcslen(arg) };
-		res.push(String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(arg, len) }));
-	}
-
-	unsafe { LocalFree(argv_p as _) };
-	Ok(res)
+	let _argv = unsafe { Owned::new(HLOCAL(argv_p.cast())) };
+	let argv = unsafe { std::slice::from_raw_parts(argv_p, argc as usize) };
+	Ok(argv.iter().map(|arg| String::from_utf16_lossy(unsafe { arg.as_wide() })).collect())
 }
 
 #[cfg(test)]

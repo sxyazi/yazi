@@ -248,7 +248,7 @@ impl TryFrom<Data> for StrandBuf {
 		Ok(match value {
 			Data::String(s) => s.into_owned().into(),
 			Data::Path(p) => p.into(),
-			Data::Bytes(b) => Self::Bytes(b),
+			Data::Bytes(b) => b.into(),
 			_ => bail!("cannot convert to StrandBuf"),
 		})
 	}
@@ -259,9 +259,9 @@ impl TryFrom<&Data> for StrandBuf {
 
 	fn try_from(value: &Data) -> Result<Self, Self::Error> {
 		Ok(match value {
-			Data::String(s) => s.to_string().into(),
+			Data::String(s) => s.into(),
 			Data::Path(p) => p.into(),
-			Data::Bytes(b) => Self::Bytes(b.clone()),
+			Data::Bytes(b) => b.into(),
 			_ => bail!("cannot convert to StrandBuf"),
 		})
 	}

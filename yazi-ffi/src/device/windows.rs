@@ -1,7 +1,7 @@
 use std::{ffi::{OsStr, OsString}, fs::OpenOptions, io, mem::size_of_val, os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle}, ptr};
 
 use windows_sys::{Win32::{Devices::DeviceAndDriverInstallation::*, Foundation::ERROR_GEN_FAILURE, System::{IO::DeviceIoControl, Ioctl::{IOCTL_STORAGE_GET_DEVICE_NUMBER, STORAGE_DEVICE_NUMBER}}}, core::GUID};
-use yazi_shim::{bool_ok, wtf8::FromWtf8};
+use yazi_shim::{bool_some, wtf8::FromWtf8};
 
 pub(crate) fn config_ok(r: CONFIGRET) -> io::Result<()> {
 	if r == CR_SUCCESS {
@@ -51,7 +51,7 @@ pub fn partition_id(src: &OsStr) -> Option<(u32, u32, u32)> {
 
 	let mut number: STORAGE_DEVICE_NUMBER = Default::default();
 	let mut len = 0;
-	bool_ok(unsafe {
+	bool_some(unsafe {
 		DeviceIoControl(
 			device.as_raw_handle(),
 			IOCTL_STORAGE_GET_DEVICE_NUMBER,
@@ -62,8 +62,7 @@ pub fn partition_id(src: &OsStr) -> Option<(u32, u32, u32)> {
 			&mut len,
 			ptr::null_mut(),
 		)
-	})
-	.ok()?;
+	})?;
 
 	match number.PartitionNumber {
 		_ if len as usize != size_of_val(&number) => None,

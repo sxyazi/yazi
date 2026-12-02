@@ -37,7 +37,7 @@ impl<T: Splatable> Splatter<T> {
 
 		let mut buf = vec![];
 		while let Some(cur) = it.next() {
-			if cur == b'%' && it.peek().is_some() {
+			if cur == b'%' {
 				self.visit(&mut it, &mut buf)?;
 			} else {
 				buf.push(cur);
