@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use yazi_shared::{loc::LocBuf, path::{Component, PathBufDyn, PathCow, PathLike}, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
+use yazi_shim::{OsStrExt2, Uzers};
 
 #[inline]
 pub fn expand_url<'a>(url: impl Into<UrlCow<'a>>) -> UrlCow<'a> { expand_url_impl(url.into()) }
@@ -54,6 +55,26 @@ fn expand_url_impl(url: UrlCow) -> UrlCow {
 		},
 	}
 	.into()
+}
+
+pub(crate) fn expand_home(url: &impl UrlLike) -> Option<LocBuf> {
+	let path = url.as_local()?;
+	let mut components = path.components();
+
+	let first = components.next()?.as_os_str();
+	let mut home = Uzers::user_home(first.strip_ascii_prefix("~")?.non_empty())?;
+
+	if path == first {
+		return Some(home.into());
+	}
+
+	// A boundary shifts only if it includes the tilde component.
+	let extra = home.components().count() - 1;
+	let uri = url.uri().components().count() + if url.has_base() { 0 } else { extra };
+	let urn = url.urn().components().count() + if url.has_trail() { 0 } else { extra };
+
+	home.push(components.as_path());
+	LocBuf::with(home, uri, urn).ok()
 }
 
 fn expand_variables(p: PathCow) -> PathCow {

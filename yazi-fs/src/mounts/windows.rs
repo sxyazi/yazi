@@ -155,7 +155,7 @@ impl Partition {
 				fstype.len() as _,
 			)
 		};
-		if bool_ok(result).is_ok() {
+		if result != 0 {
 			partition.label = Some(OsString::from_wide(label.split(|&c| c == 0).next().unwrap()));
 			partition.fstype = Some(OsString::from_wide(fstype.split(|&c| c == 0).next().unwrap()));
 		}

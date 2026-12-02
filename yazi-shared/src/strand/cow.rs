@@ -14,14 +14,14 @@ impl Default for StrandCow<'_> {
 }
 
 impl From<OsString> for StrandCow<'_> {
-	fn from(value: OsString) -> Self { Self::Owned(StrandBuf::Os(value)) }
+	fn from(value: OsString) -> Self { Self::Owned(value.into()) }
 }
 
 impl<'a> From<Cow<'a, OsStr>> for StrandCow<'a> {
 	fn from(value: Cow<'a, OsStr>) -> Self {
 		match value {
 			Cow::Borrowed(s) => Self::Borrowed(Strand::Os(s)),
-			Cow::Owned(s) => Self::Owned(StrandBuf::Os(s)),
+			Cow::Owned(s) => s.into(),
 		}
 	}
 }

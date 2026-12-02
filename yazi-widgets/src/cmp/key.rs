@@ -5,13 +5,14 @@ pub enum CmpKey {
 	Authorities(Scheme),
 	Directory(UrlBuf),
 	DirectoryWithSchemes(UrlBuf),
+	DirectoryWithUsers(UrlBuf),
 }
 
 impl CmpKey {
 	pub fn parent(&self) -> Option<&UrlBuf> {
 		match self {
 			Self::Authorities(_) => None,
-			Self::Directory(u) | Self::DirectoryWithSchemes(u) => Some(u),
+			Self::Directory(u) | Self::DirectoryWithSchemes(u) | Self::DirectoryWithUsers(u) => Some(u),
 		}
 	}
 }

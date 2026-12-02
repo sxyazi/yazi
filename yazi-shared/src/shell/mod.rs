@@ -13,5 +13,6 @@ yazi_macro::mod_flat!(error);
 
 #[cfg(unix)]
 pub use unix::{escape_os_bytes, escape_os_bytes_into};
+
 #[cfg(windows)]
-pub use windows::{escape_os_bytes, escape_os_bytes_into};
+pub use self::windows::{escape_os_bytes, escape_os_bytes_into};

@@ -4891,6 +4891,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "windows-registry"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "02752bf7fbdcce7f2a27a742f798510f3e5ad88dbe84871e5168e2120c3d5720"
+dependencies = [
+ "windows-link",
+ "windows-result",
+ "windows-strings",
+]
+
+[[package]]
 name = "windows-result"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5641,7 +5652,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows",
  "yazi-codegen",
  "yazi-macro",
  "yazi-shim",
@@ -5657,6 +5668,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "compact_str",
+ "dirs",
  "fdlimit",
  "hashbrown 0.17.2",
  "indexmap 2.14.2",
@@ -5679,6 +5691,8 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "uzers",
+ "windows",
+ "windows-registry",
  "windows-sys 0.61.2",
  "yazi-codegen",
  "yazi-macro",

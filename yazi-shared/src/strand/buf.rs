@@ -1,4 +1,4 @@
-use std::{borrow::Cow, ffi::OsString, hash::{Hash, Hasher}};
+use std::{borrow::Cow, ffi::{OsStr, OsString}, hash::{Hash, Hasher}};
 
 use anyhow::Result;
 use clap::builder::{MapValueParser, OsStringValueParser, TypedValueParser, ValueParserFactory};
@@ -18,6 +18,10 @@ impl Default for StrandBuf {
 	fn default() -> Self { Self::Utf8(String::new()) }
 }
 
+impl From<&OsStr> for StrandBuf {
+	fn from(value: &OsStr) -> Self { Self::Os(value.to_owned()) }
+}
+
 impl From<OsString> for StrandBuf {
 	fn from(value: OsString) -> Self { Self::Os(value) }
 }
@@ -30,24 +34,31 @@ impl From<String> for StrandBuf {
 	fn from(value: String) -> Self { Self::Utf8(value) }
 }
 
+impl From<&Cow<'_, str>> for StrandBuf {
+	fn from(value: &Cow<'_, str>) -> Self { value.as_ref().into() }
+}
+
+impl From<&[u8]> for StrandBuf {
+	fn from(value: &[u8]) -> Self { Self::Bytes(value.to_vec()) }
+}
+
 impl From<Vec<u8>> for StrandBuf {
 	fn from(value: Vec<u8>) -> Self { Self::Bytes(value) }
 }
 
+impl From<&Vec<u8>> for StrandBuf {
+	fn from(value: &Vec<u8>) -> Self { value.as_slice().into() }
+}
+
 impl From<PathDyn<'_>> for StrandBuf {
-	fn from(value: PathDyn) -> Self {
-		match value {
-			PathDyn::Os(p) => Self::Os(p.as_os_str().to_owned()),
-			PathDyn::Unix(p) => Self::Bytes(p.as_bytes().to_owned()),
-		}
-	}
+	fn from(value: PathDyn) -> Self { value.as_strand().to_owned() }
 }
 
 impl From<PathBufDyn> for StrandBuf {
 	fn from(value: PathBufDyn) -> Self {
 		match value {
-			PathBufDyn::Os(p) => Self::Os(p.into_os_string()),
-			PathBufDyn::Unix(p) => Self::Bytes(p.into_vec()),
+			PathBufDyn::Os(p) => p.into_os_string().into(),
+			PathBufDyn::Unix(p) => p.into_vec().into(),
 		}
 	}
 }

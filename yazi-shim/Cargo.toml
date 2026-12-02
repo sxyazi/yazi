@@ -26,6 +26,7 @@ arc-swap             = { workspace = true }
 clap                 = { workspace = true }
 clap_complete        = { workspace = true }
 compact_str          = { workspace = true }
+dirs                 = { workspace = true }
 fdlimit              = "0.3.0"
 hashbrown            = { workspace = true }
 indexmap             = { workspace = true }
@@ -51,5 +52,7 @@ unicode-width        = { workspace = true }
 uzers = { workspace = true }
 
 [target."cfg(windows)".dependencies]
-uds_windows = "1.2.1"
-windows-sys = { version = "0.61.2", features = [ "Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO" ] }
+uds_windows      = "1.2.1"
+windows          = { version = "0.62.2", features = [ "Win32_Foundation" ] }
+windows-registry = "0.6.1"
+windows-sys      = { version = "0.61.2", features = [ "Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Registry" ] }

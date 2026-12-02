@@ -18,15 +18,14 @@ impl FromStr for Cmd {
 	type Err = anyhow::Error;
 
 	fn from_str(s: &str) -> Result<Self, Self::Err> {
-		let (mut words, last) = crate::shell::unix::split(s, true)?;
-		if words.is_empty() || words[0].is_empty() {
-			bail!("command name cannot be empty");
-		}
+		let (words, last) = crate::shell::unix::split(s, true)?;
+		let mut it = words.into_iter();
 
-		Ok(Self {
-			name: mem::take(&mut words[0]).into(),
-			args: Self::parse_args(words.into_iter().skip(1), last),
-		})
+		let Some(name) = it.next().filter(|s| !s.is_empty()) else {
+			bail!("command name cannot be empty");
+		};
+
+		Ok(Self { name: name.into(), args: Self::parse_args(it, last) })
 	}
 }
 
