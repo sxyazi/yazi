@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, builder::{StringValueParser, TypedValueParser}};
 use hashbrown::HashSet;
 use yazi_shared::{id::Id, strand::StrandBuf};
-use yazi_shim::{CompactString, StrExt};
+use yazi_shim::CompactString;
 
 #[derive(Debug, Default, Parser)]
 #[command(name = "yazi")]

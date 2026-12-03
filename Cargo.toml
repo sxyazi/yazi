@@ -78,7 +78,7 @@ ratatui-widgets        = { version = "0.3.2", default-features = false, features
 regex                  = "1.13.2"
 regex-syntax           = "0.8.12"
 reqwest                = { version = "0.13.5", default-features = false, features = [ "rustls-no-provider", "stream", "multipart" ] }
-rustls                 = { version = "0.23.46", default-features = false, features = [ "ring", "std" ] }
+rustls                 = { version = "0.23.47", default-features = false, features = [ "ring", "std" ] }
 rustix                 = { version = "1.1.6", default-features = false, features = [ "std", "fs", "mm", "shm", "stdio", "termios", "event", "process", "system", "net" ] }
 russh                  = { version = "0.65.4", default-features = false, features = [ "ring", "rsa" ] }
 scopeguard             = "1.2.0"

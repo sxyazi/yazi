@@ -1,13 +1,12 @@
-use std::cell::RefCell;
-
+use parking_lot::Mutex;
 use windows::{Win32::{Foundation::{E_ABORT, E_FAIL}, UI::Shell::*}, core::*};
 
-#[implement(IFileOperationProgressSink, Agile = false)]
-pub(super) struct RecycleSink(pub(super) RefCell<Result<IShellItem>>);
+#[implement(IFileOperationProgressSink)]
+pub(super) struct RecycleSink(pub(super) Mutex<Result<AgileReference<IShellItem>>>);
 
 impl Default for RecycleSink {
 	fn default() -> Self {
-		Self(RefCell::new(Err(Error::new(E_FAIL, "No recycled item was returned"))))
+		Self(Mutex::new(Err(Error::new(E_FAIL, "No recycled item was returned"))))
 	}
 }
 
@@ -95,9 +94,13 @@ impl IFileOperationProgressSink_Impl for RecycleSink_Impl {
 		hrdelete: HRESULT,
 		created: Ref<IShellItem>,
 	) -> Result<()> {
-		*self.0.borrow_mut() = hrdelete.ok().and_then(|()| {
-			created.cloned().ok_or_else(|| Error::new(E_FAIL, "No recycled item was returned"))
+		let result = hrdelete.ok().and_then(|()| {
+			AgileReference::new(
+				created.as_ref().ok_or_else(|| Error::new(E_FAIL, "No recycled item was returned"))?,
+			)
 		});
+
+		*self.0.lock() = result;
 		Ok(())
 	}
 
