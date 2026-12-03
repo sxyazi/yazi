@@ -98,7 +98,7 @@ impl FileExt for File {
 			result => return result,
 		}
 
-		let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+		let info = FILE_DISPOSITION_INFO { DeleteFile: 1 };
 		bool_ok(unsafe {
 			SetFileInformationByHandle(
 				self.as_raw_handle(),

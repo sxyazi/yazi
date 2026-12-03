@@ -1,4 +1,4 @@
-use std::{ffi::{OsStr, OsString, c_void}, io, os::windows::ffi::OsStringExt, path::{Path, PathBuf}};
+use std::{ffi::{OsStr, OsString, c_void}, io, mem, os::windows::ffi::OsStringExt, path::{Path, PathBuf}};
 
 use windows::{Win32::{Foundation::*, Storage::EnhancedStorage::*, System::{Com::{StructuredStorage::PropVariantToBSTR, *}, SystemServices::*}, UI::Shell::*}, core::{ComObject, Interface, PCWSTR}};
 use yazi_shim::ToWide;
@@ -106,7 +106,8 @@ impl ShellItem {
 			},
 		)?;
 
-		sink.0.replace(Err(E_ABORT.into())).map(Self).map_err(error)
+		let item = mem::replace(&mut *sink.0.lock(), Err(E_ABORT.into()));
+		item.and_then(|item| item.resolve()).map(Self).map_err(error)
 	}
 
 	pub(super) fn display_name(&self, kind: SIGDN) -> io::Result<OsString> {
