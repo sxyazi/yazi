@@ -4,6 +4,7 @@ use yazi_fs::Filter;
 use yazi_macro::{render, succ};
 use yazi_parser::mgr::FilterForm;
 use yazi_shared::data::Data;
+use yazi_shim::StrExt;
 
 use crate::{Actor, act};
 
@@ -15,7 +16,7 @@ impl Actor for FilterDo {
 	const NAME: &str = "filter_do";
 
 	fn act(cx: &mut Ctx, Self::Form { opt }: Self::Form) -> Result<Data> {
-		let filter = if opt.query.is_empty() { None } else { Some(Filter::new(&opt.query, opt.case)?) };
+		let filter = opt.query.non_empty().map(|s| Filter::new(s, opt.case)).transpose()?;
 
 		let hovered = cx.hovered().map(|f| f.key().into());
 		cx.current_mut().entries.set_filter(filter);

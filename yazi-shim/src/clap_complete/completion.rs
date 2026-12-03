@@ -1,8 +1,11 @@
 use std::{env, ffi::OsString, io::{self, BufWriter, Write}};
 
 use anyhow::ensure;
-use clap::Command;
-use clap_complete::{CompletionCandidate, Shell, engine};
+use clap::{Command, builder::StyledStr};
+use clap_complete::{CompletionCandidate, engine};
+
+use super::Shell;
+use crate::StrExt;
 
 pub struct Completion;
 
@@ -42,24 +45,26 @@ impl Completion {
 			return Ok(());
 		} else if shell == Shell::Bash {
 			return write!(output, "{value}\0");
-		} else if value.chars().any(char::is_control) {
+		} else if shell.rejects_control_chars(value) {
 			return Ok(());
 		}
 
-		let help = candidate.get_help().map(ToString::to_string).unwrap_or_default();
-		let help = help.lines().next().unwrap_or_default().replace(char::is_control, " ");
-		if shell == Shell::Zsh {
-			write!(output, "{}", value.replace('\\', "\\\\").replace(':', "\\:"))?;
-			if !help.is_empty() {
+		write!(output, "{}", shell.format_value(value))?;
+
+		if let Some(help) = candidate.get_help().and_then(Self::format_help) {
+			if shell == Shell::Zsh {
 				write!(output, ":{}", help.replace('\\', "\\\\"))?;
-			}
-		} else {
-			write!(output, "{value}")?;
-			if matches!(shell, Shell::Fish | Shell::PowerShell) && !help.is_empty() {
+			} else if matches!(shell, Shell::Fish | Shell::Nu | Shell::PowerShell) {
 				write!(output, "\t{help}")?;
 			}
 		}
 
 		writeln!(output)
+	}
+
+	fn format_help(help: &StyledStr) -> Option<String> {
+		let help = help.to_string();
+		let line = help.lines().next()?.non_empty()?;
+		Some(line.replace(char::is_control, " "))
 	}
 }

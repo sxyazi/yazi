@@ -1,10 +1,11 @@
 use std::{env, ffi::{OsStr, OsString}, process, time::Duration};
 
 use clap::{CommandFactory, Parser};
-use clap_complete::{ArgValueCompleter, CompletionCandidate, Shell};
+use clap_complete::{ArgValueCompleter, CompletionCandidate};
 use tokio::{runtime::Handle, task, time::timeout};
 use yazi_boot::Args;
 use yazi_shared::strand::StrandLike;
+use yazi_shim::clap_complete::Shell;
 use yazi_vfs::Completer;
 
 #[derive(Parser)]

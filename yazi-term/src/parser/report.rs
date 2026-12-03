@@ -1,6 +1,6 @@
 use std::str;
 
-use yazi_shim::CompactString;
+use yazi_shim::{CompactString, StrExt};
 
 use crate::{ParseError, Result, bail, event::{Event, Report}, parser::{Parser, strip_osc_terminator}};
 

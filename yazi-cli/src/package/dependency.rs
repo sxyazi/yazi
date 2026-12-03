@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use twox_hash::XxHash3_128;
 use yazi_fs::Xdg;
-use yazi_shim::bytes::BytesExt;
+use yazi_shim::{StrExt, bytes::BytesExt};
 
 #[derive(Clone, Default)]
 pub(crate) struct Dependency {
@@ -102,7 +102,8 @@ impl FromStr for Dependency {
 			bail!("Package URL `{parent}` must be in the format `owner/repository`")
 		};
 
-		let name = if child.is_empty() { repo } else { child };
+		let child = child.non_empty();
+		let name = child.unwrap_or(repo);
 		if !name.as_bytes().kebab_cased() {
 			bail!("Package name `{name}` must be in kebab-case")
 		}
@@ -110,8 +111,8 @@ impl FromStr for Dependency {
 		Ok(Self {
 			r#use: s.to_owned(),
 			name: format!("{name}.yazi"),
-			parent: format!("{parent}{}", if child.is_empty() { ".yazi" } else { "" }),
-			child: if child.is_empty() { String::new() } else { format!("{child}.yazi") },
+			parent: if child.is_some() { parent.to_owned() } else { format!("{parent}.yazi") },
+			child: child.map_or_else(String::new, |s| format!("{s}.yazi")),
 			..Default::default()
 		})
 	}
