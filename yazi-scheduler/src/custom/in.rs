@@ -28,9 +28,7 @@ impl TaskIn for CustomIn {
 
 	fn scope(&self) -> &Scope { &self.scope }
 
-	fn title(&self) -> Cow<'_, str> {
-		self.title.non_empty().unwrap_or("Run custom task").into()
-	}
+	fn title(&self) -> Cow<'_, str> { self.title.non_empty().unwrap_or("Run custom task").into() }
 
 	fn set_title(&mut self, title: impl Into<SStr>) -> &mut Self {
 		self.title = title.into();

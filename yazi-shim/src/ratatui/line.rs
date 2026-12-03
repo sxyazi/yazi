@@ -16,10 +16,7 @@ pub struct LineIter<'lend, 'text> {
 
 impl<'lend, 'text> LineIter<'lend, 'text> {
 	pub fn source(source: &'text str, tab_size: u8) -> Self {
-		Self {
-			inner: LineIterInner::Source(source.non_empty().unwrap_or("\n").lines()),
-			tab_size,
-		}
+		Self { inner: LineIterInner::Source(source.non_empty().unwrap_or("\n").lines()), tab_size }
 	}
 
 	pub fn parsed(text: &'lend [Line<'text>], tab_size: u8) -> Self {

@@ -24,7 +24,8 @@ pub struct OpenerRule {
 
 impl OpenerRule {
 	pub fn desc(&self) -> String {
-		self.desc
+		self
+			.desc
 			.non_empty()
 			.or_else(|| self.run.split_whitespace().next())
 			.unwrap_or_default()
