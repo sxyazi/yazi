@@ -1,6 +1,6 @@
 use std::str::{self, FromStr};
 
-use yazi_shim::CompactString;
+use yazi_shim::{CompactString, StrExt};
 
 use super::parser::Parser;
 use crate::{ParseError, Result, bail, event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, Modifiers, MouseEvent, MouseEventKind}};
@@ -256,8 +256,8 @@ where
 fn parse_mks(s: &str) -> Result<(Modifiers, KeyEventKind, KeyEventState)> {
 	let (code, kind) = s.split_once(':').unwrap_or((s, ""));
 
-	let code = if code.is_empty() { "1" } else { code };
-	let kind = if kind.is_empty() { 1 } else { kind.parse()? };
+	let code = code.non_empty().unwrap_or("1");
+	let kind = kind.non_empty().map_or(Ok(1), str::parse)?;
 	let mask: u8 = code.parse::<u16>()?.checked_sub(1).ok_or(ParseError::Invalid)?.try_into()?;
 
 	Ok((

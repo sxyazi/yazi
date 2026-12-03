@@ -4,7 +4,7 @@ use hashbrown::HashMap;
 use mlua::{FromLua, Lua, Table, Value};
 use yazi_runner::entry::EntryJob;
 use yazi_shared::{data::{Data, DataKey}, id::Id, scope::Scope, sendable::Sendable};
-use yazi_shim::{CompactString, SStr};
+use yazi_shim::{CompactString, SStr, StrExt};
 
 use crate::{TaskIn, custom::CustomIn, plugin::PluginProgEntry};
 

@@ -4,7 +4,7 @@ use ratatui_core::{layout::Alignment, style::Style, text::Line};
 use ratatui_widgets::paragraph::Wrap;
 
 use super::wrapper::{LineComposer, WordWrapper};
-use crate::ratatui::SpanIter;
+use crate::{StrExt, ratatui::SpanIter};
 
 type WrappedLines<'lend, 'text> =
 	Box<dyn Iterator<Item = (SpanIter<'lend, 'text>, Alignment)> + 'lend>;
@@ -16,10 +16,7 @@ pub struct LineIter<'lend, 'text> {
 
 impl<'lend, 'text> LineIter<'lend, 'text> {
 	pub fn source(source: &'text str, tab_size: u8) -> Self {
-		Self {
-			inner: LineIterInner::Source(if source.is_empty() { "\n" } else { source }.lines()),
-			tab_size,
-		}
+		Self { inner: LineIterInner::Source(source.non_empty().unwrap_or("\n").lines()), tab_size }
 	}
 
 	pub fn parsed(text: &'lend [Line<'text>], tab_size: u8) -> Self {

@@ -1,9 +1,9 @@
 use std::ffi::OsString;
 
 use clap::CommandFactory;
-use clap_complete::{CompletionCandidate, Shell};
+use clap_complete::CompletionCandidate;
 use tokio::{runtime::Handle, task};
-use yazi_shim::clap_complete::Completion;
+use yazi_shim::clap_complete::{Completion, Shell};
 
 use crate::{Args, package::Package};
 

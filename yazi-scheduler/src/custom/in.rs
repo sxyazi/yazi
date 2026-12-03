@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use mlua::{FromLua, Lua, Table, Value};
 use yazi_shared::{id::Id, scope::Scope};
-use yazi_shim::SStr;
+use yazi_shim::{SStr, StrExt};
 
 use crate::{TaskIn, custom::{CustomPool, CustomProg}};
 
@@ -28,9 +28,7 @@ impl TaskIn for CustomIn {
 
 	fn scope(&self) -> &Scope { &self.scope }
 
-	fn title(&self) -> Cow<'_, str> {
-		if self.title.is_empty() { "Run custom task".into() } else { Cow::Borrowed(&self.title) }
-	}
+	fn title(&self) -> Cow<'_, str> { self.title.non_empty().unwrap_or("Run custom task").into() }
 
 	fn set_title(&mut self, title: impl Into<SStr>) -> &mut Self {
 		self.title = title.into();

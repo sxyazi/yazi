@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use yazi_fs::splatter::Splatter;
 use yazi_shared::{NonEmptyString, id::Id};
+use yazi_shim::StrExt;
 
 use crate::{Platform, plugin::opener_rule_id};
 
@@ -23,13 +24,12 @@ pub struct OpenerRule {
 
 impl OpenerRule {
 	pub fn desc(&self) -> String {
-		if !self.desc.is_empty() {
-			self.desc.clone()
-		} else if let Some(first) = self.run.split_whitespace().next() {
-			first.to_owned()
-		} else {
-			String::new()
-		}
+		self
+			.desc
+			.non_empty()
+			.or_else(|| self.run.split_whitespace().next())
+			.unwrap_or_default()
+			.to_owned()
 	}
 
 	pub(crate) fn fill(&mut self) -> anyhow::Result<()> {

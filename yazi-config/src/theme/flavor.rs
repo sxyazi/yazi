@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize, de::IntoDeserializer};
 use toml::{Spanned, de::DeTable};
 use yazi_codegen::{DeserializeOver, DeserializeOver2, Overlay};
 use yazi_fs::Xdg;
+use yazi_shim::StrExt;
 
 use crate::error_with_input;
 
@@ -27,19 +28,18 @@ impl Flavor {
 	}
 
 	pub(crate) fn read(&self, light: bool) -> Result<String> {
-		Ok(match if light { self.light.load() } else { self.dark.load() }.as_str() {
-			"" => String::new(),
-			name => {
-				let p = Xdg::config_dir().join(format!("flavors/{name}.yazi/flavor.toml"));
-				std::fs::read_to_string(&p).with_context(|| format!("Failed to read flavor {p:?}"))?
-			}
-		})
+		let name = if light { self.light.load() } else { self.dark.load() };
+		let Some(name) = name.as_str().non_empty() else {
+			return Ok(String::new());
+		};
+
+		let p = Xdg::config_dir().join(format!("flavors/{name}.yazi/flavor.toml"));
+		std::fs::read_to_string(&p).with_context(|| format!("Failed to read flavor {p:?}"))
 	}
 
 	pub(crate) fn syntect_path(&self, light: bool) -> Option<PathBuf> {
-		match if light { self.light.load() } else { self.dark.load() }.as_str() {
-			"" => None,
-			name => Some(Xdg::config_dir().join(format!("flavors/{name}.yazi/tmtheme.xml"))),
-		}
+		let name = if light { self.light.load() } else { self.dark.load() };
+		let name = name.as_str().non_empty()?;
+		Some(Xdg::config_dir().join(format!("flavors/{name}.yazi/tmtheme.xml")))
 	}
 }
