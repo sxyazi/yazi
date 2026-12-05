@@ -92,8 +92,7 @@ impl Utils {
 			let rt = runtime!(lua)?;
 
 			let mut results = MultiValue::with_capacity(fns.len());
-			let fut =
-				join_all(fns.into_iter().map(|f| RuntimeCo::new(&*rt, lua.clone(), f.call_async(()))));
+			let fut = join_all(fns.into_iter().map(|f| RuntimeCo::new(&*rt, &lua, f.call_async(()))));
 
 			drop(rt);
 			for r in fut.await {
@@ -119,7 +118,7 @@ impl Utils {
 					_ => return Err("`ya.select()` expects callable values".into_lua_err()),
 				};
 
-				futures.push(RuntimeCo::new(&*runtime!(lua)?, lua.clone(), future));
+				futures.push(RuntimeCo::new(&*runtime!(lua)?, &lua, future));
 			}
 
 			let (result, index, _) = select_all(futures).await;

@@ -1,6 +1,6 @@
 use std::io;
 
-use mlua::{IntoLuaMulti, UserData, UserDataMethods};
+use mlua::{BorrowedBytes, IntoLuaMulti, UserData, UserDataMethods};
 use reqwest::multipart::Part;
 use tokio::sync::mpsc;
 use yazi_codegen::FromLuaOwned;
@@ -59,8 +59,8 @@ impl HttpPartTx {
 
 impl UserData for HttpPartTx {
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
-		methods.add_async_method("write", |lua, me, bytes: Vec<u8>| async move {
-			match me.write(bytes).await {
+		methods.add_async_method("write", |lua, me, bytes: BorrowedBytes| async move {
+			match me.write(bytes.to_vec()).await {
 				Ok(()) => true.into_lua_multi(&lua),
 				Err(e) => (false, Error::from(e)).into_lua_multi(&lua),
 			}

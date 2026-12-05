@@ -17,6 +17,10 @@ impl Deref for RwFile {
 	fn deref(&self) -> &Self::Target { &self.handle }
 }
 
+impl From<RwFile> for tokio::fs::File {
+	fn from(file: RwFile) -> Self { file.handle.tokio }
+}
+
 impl AsUrl for RwFile {
 	fn as_url(&self) -> Url<'_> { self.path.as_url() }
 }

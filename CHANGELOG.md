@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Compress files ([#4477])
 - Rclone integration ([#4383])
 - Archive extraction progress ([#4431])
+- Drag and drop over SSH ([#4543])
 - Autocomplete VFS URLs and package IDs ([#4464], [#4535])
 - Custom border shape ([#4439])
 - Support copy/move/rename/create/symlink/etc. capabilities for the trash VFS ([#4514])
@@ -1946,3 +1947,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4530]: https://github.com/sxyazi/yazi/pull/4530
 [#4531]: https://github.com/sxyazi/yazi/pull/4531
 [#4535]: https://github.com/sxyazi/yazi/pull/4535
+[#4543]: https://github.com/sxyazi/yazi/pull/4543

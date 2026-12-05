@@ -171,8 +171,7 @@ impl BulkRename {
 			for (old, new) in todo {
 				writeln!(w, "{} -> {}", old.display(), new.display())?;
 			}
-			write!(w, "Continue to rename? (y/N): ")?;
-			w.flush()?;
+			writef!(w, "Continue to rename? (y/N): ")?;
 		}
 
 		let mut buf = [0; 10];
@@ -188,10 +187,10 @@ impl BulkRename {
 		for (old, new, err) in failed {
 			writeln!(stdout, "{} -> {}: {err}", old.display(), new.display())?;
 		}
-		writeln!(stdout, "\nPress ENTER to exit")?;
 
-		stdout.flush()?;
+		writef!(stdout, "\nPress ENTER to exit\n")?;
 		TTY.reader().read_exact(&mut [0])?;
+
 		Ok(())
 	}
 

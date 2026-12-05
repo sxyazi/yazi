@@ -1,8 +1,7 @@
-use core::str;
 use std::{io::Write, path::PathBuf};
 
 use anyhow::{Result, bail};
-use base64::{Engine, engine::general_purpose};
+use base64::{display::Base64Display, encoded_len, engine::general_purpose::STANDARD};
 use image::DynamicImage;
 use ratatui_core::{layout::Rect, style::Color};
 use yazi_config::THEME;
@@ -372,23 +371,25 @@ impl Kgp {
 		}
 
 		fn output_b64(raw: &[u8], format: u8, (w, h): (u32, u32)) -> Result<KgpPayload> {
-			let b64 = general_purpose::STANDARD.encode(raw).into_bytes();
-			let mut it = b64.chunks(4096).peekable();
-			let mut pl = KgpPayload::new(b64.len() + it.len() * 50);
+			let mut it = raw.chunks(3072).peekable();
+			let mut pl = KgpPayload::new(encoded_len(raw.len(), true).unwrap_or(0) + it.len() * 50);
 			if let Some(first) = it.next() {
 				write!(
 					pl,
 					"{START}_Gq=2,a=T,C=1,U=1,f={format},s={w},v={h},i={},m={};{}{ESCAPE}\\{CLOSE}",
 					kgp_id(),
 					it.peek().is_some() as u8,
-					unsafe { str::from_utf8_unchecked(first) },
+					Base64Display::new(first, &STANDARD),
 				)?;
 			}
 
 			while let Some(chunk) = it.next() {
-				write!(pl, "{START}_Gm={};{}{ESCAPE}\\{CLOSE}", it.peek().is_some() as u8, unsafe {
-					str::from_utf8_unchecked(chunk)
-				})?;
+				write!(
+					pl,
+					"{START}_Gm={};{}{ESCAPE}\\{CLOSE}",
+					it.peek().is_some() as u8,
+					Base64Display::new(chunk, &STANDARD),
+				)?;
 			}
 
 			Ok(pl)

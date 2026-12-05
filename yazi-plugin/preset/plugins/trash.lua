@@ -100,7 +100,7 @@ local function remove(ent)
 end
 
 remove_recursively = function(ent)
-	local ents, err = fs.trash.list(ent)
+	local ents, err = fs.trash.list(ya.clone(ent))
 	if not ents then
 		return false, err
 	end

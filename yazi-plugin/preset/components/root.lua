@@ -79,7 +79,9 @@ end
 function Root:move(event) end
 
 function Root:drag(event)
-	if tostring(cx.layer) ~= "mgr" then
+	if event.type ~= "offer" and event.type ~= "legacy" then
+		return Dnd.drag(event)
+	elseif tostring(cx.layer) ~= "mgr" then
 		return
 	end
 

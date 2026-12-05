@@ -204,7 +204,10 @@ impl Conn {
 		}
 
 		let mut session = self.session(pref).await?;
-		if session.authenticate_openssh_cert(&self.config.user, Arc::new(key), cert).await?.success() {
+		let key =
+			PrivateKeyWithHashAlg::new(key.into(), session.best_supported_rsa_hash().await?.flatten());
+
+		if session.authenticate_openssh_cert(&self.config.user, key, cert).await?.success() {
 			Ok(session)
 		} else {
 			Err(cfg_err!("Public key with certificate authentication failed"))

@@ -21,13 +21,19 @@ impl UserData for DndEvent {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
 		fields.add_field_method_get("type", |_, me| Ok(me.into_str()));
 
+		fields.add_field_method_get("op", |_, me| Ok(me.op().map(IntoStr::into_str)));
+
 		fields.add_field_method_get("x", |_, me| Ok(me.x()));
 
 		fields.add_field_method_get("y", |_, me| Ok(me.y()));
 
 		fields.add_field_method_get("idx", |_, me| Ok(me.idx()));
 
-		fields.add_field_method_get("op", |_, me| Ok(me.op().map(IntoStr::into_str)));
+		fields.add_field_method_get("ent", |_, me| Ok(me.ent()));
+
+		fields.add_field_method_get("dir", |_, me| Ok(me.dir()));
+
+		fields.add_field_method_get("kind", |_, me| Ok(me.kind()));
 
 		fields.add_cached_field("mimes", |lua, me| {
 			if let Some(mimes) = me.mimes() {
@@ -43,6 +49,13 @@ impl UserData for DndEvent {
 			}
 			_ => Ok(Value::Nil),
 		});
+
+		fields.add_cached_field("error", |lua, me| match me {
+			Self::DragError(e) => e.into_lua(lua),
+			_ => Ok(Value::Nil),
+		});
+
+		fields.add_field_method_get("more", |_, me| Ok(me.more()));
 	}
 }
 

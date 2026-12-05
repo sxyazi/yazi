@@ -12,8 +12,8 @@ pub struct RuntimeCo {
 }
 
 impl RuntimeCo {
-	pub fn new(rt: impl Into<Runtime>, lua: Lua, future: AsyncCallFuture<MultiValue>) -> Self {
-		Self { rt: rt.into(), lua, future: Some(future) }
+	pub fn new(rt: impl Into<Runtime>, lua: &Lua, future: AsyncCallFuture<MultiValue>) -> Self {
+		Self { rt: rt.into(), lua: lua.clone(), future: Some(future) }
 	}
 }
 

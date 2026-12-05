@@ -58,6 +58,7 @@ Yazi is currently in heavy development, expect breaking changes.
 | [Windows Terminal](https://github.com/microsoft/terminal) (>= v1.22.10352.0) | [Sixel graphics format][sixel]         | ✅ Built-in                            |
 | [st-graphics](https://github.com/sergei-grechanik/st-graphics)               | [Kitty unicode placeholders][kgp]      | ✅ Built-in                            |
 | [Warp](https://www.warp.dev) (macOS/Linux only)                              | [Inline images protocol][iip]          | ✅ Built-in                            |
+| [Rex](https://www.superlogical.com/rex)                                      | [Kitty unicode placeholders][kgp]      | ✅ Built-in                            |
 | [Tabby](https://github.com/Eugeny/tabby)                                     | [Inline images protocol][iip]          | ✅ Built-in                            |
 | [VSCode](https://github.com/microsoft/vscode)                                | [Inline images protocol][iip]          | ✅ Built-in                            |
 | [Rio](https://github.com/raphamorim/rio) (>= 0.3.9)                          | [Kitty unicode placeholders][kgp]      | ✅ Built-in                            |
@@ -80,14 +81,6 @@ See https://yazi-rs.github.io/docs/image-preview for details.
 
 [ueberzug]: https://github.com/jstkdng/ueberzugpp
 [chafa]: https://hpjansson.org/chafa/
-
-## Special Thanks
-
-<img alt="RustRover logo" align="right" width="200" src="https://resources.jetbrains.com/storage/products/company/brand/logos/RustRover.svg">
-
-Thanks to RustRover team for providing open-source licenses to support the maintenance of Yazi.
-
-Active code contributors can contact @sxyazi to get a license (if any are still available).
 
 ## License
 

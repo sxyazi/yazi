@@ -17,13 +17,7 @@ function Iter:_close(i)
 	end
 end
 
-function Iter:__close()
-	if self._closing[1] ~= nil then
-		self:_close(1)
-	end
-end
-
-local function advance(self, ...)
+function Iter:_advance(...)
 	local _, err = ...
 	if err and self._fallible and is_error(err) then
 		return false, err
@@ -31,7 +25,14 @@ local function advance(self, ...)
 	return ...
 end
 
+local advance = Iter._advance
 function Iter:__call() return advance(self, self._next()) end
+
+function Iter:__close()
+	if self._closing[1] ~= nil then
+		self:_close(1)
+	end
+end
 
 local function index(source, i) return source[i] end
 
@@ -73,6 +74,7 @@ return function(source, state, control, closing)
 		_base = pull,
 		_source = source,
 		_kv = false,
+		_peek = false,
 		_collect = collect,
 		_fallible = false,
 		_closing = { closing },

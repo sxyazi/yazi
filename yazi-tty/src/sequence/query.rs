@@ -1,6 +1,6 @@
 use std::fmt::{self, Display};
 
-use base64::{Engine, engine::general_purpose};
+use base64::{display::Base64Display, engine::general_purpose::STANDARD};
 use yazi_ffi::shm::NamedSharedMemory;
 
 /// XTVERSION request (secondary DA)
@@ -62,7 +62,7 @@ impl Display for RequestKgpShm {
 			write!(
 				f,
 				"\x1b_Gi=916472805,s=1,v=1,a=q,t=s,f=24,S=3;{}\x1b\\",
-				general_purpose::STANDARD.encode(&shm.name),
+				Base64Display::new(&shm.name, &STANDARD),
 			)?;
 		}
 

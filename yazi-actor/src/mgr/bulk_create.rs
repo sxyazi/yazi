@@ -120,8 +120,7 @@ impl BulkCreate {
 			for entry in todo {
 				writeln!(w, "{entry}")?;
 			}
-			write!(w, "Continue to create? (y/N): ")?;
-			w.flush()?;
+			writef!(w, "Continue to create? (y/N): ")?;
 		}
 
 		let mut buf = [0; 10];
@@ -137,10 +136,10 @@ impl BulkCreate {
 		for (entry, err) in failed {
 			writeln!(stdout, "{entry}: {err}")?;
 		}
-		writeln!(stdout, "\nPress ENTER to exit")?;
 
-		stdout.flush()?;
+		writef!(stdout, "\nPress ENTER to exit\n")?;
 		TTY.reader().read_exact(&mut [0])?;
+
 		Ok(())
 	}
 }

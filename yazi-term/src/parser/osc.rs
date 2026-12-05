@@ -1,6 +1,6 @@
 use base64::{Engine, engine::general_purpose::STANDARD_PAD_INDIFFERENT};
 
-use crate::{ParseError, Result, bail, parser::{Parser, State, strip_osc_terminator}};
+use crate::{ParseError, Result, bail, dnd::DropState, parser::{Parser, State, strip_osc_terminator}};
 
 impl Parser {
 	pub(super) fn parse_osc72(&mut self) -> Result<()> {
@@ -17,12 +17,20 @@ impl Parser {
 		for part in meta.split(':') {
 			match part.split_once('=').ok_or(ParseError::Invalid)? {
 				("t", v) if let Some(b) = v.bytes().next() => state.r#type = Some(b),
+				("o", v) => state.op = v.parse()?,
 				("x", v) => state.x = v.parse()?,
 				("y", v) => state.y = v.parse()?,
-				("o", v) => state.op = v.parse()?,
+				("X", v) => state.upper_x = v.parse()?,
+				("Y", v) => state.upper_y = v.parse()?,
 				("m", "1") => state.has_more = true,
 				_ => {}
 			}
+		}
+
+		// Stream file data to disk without buffering it as MIME data or emitting events.
+		if state.is_entry_reply() {
+			DropState::consume(state, payload);
+			return Err(ParseError::Ignored);
 		}
 
 		// For `t=r`, the presence of a payload indicates more data is coming,
