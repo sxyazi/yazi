@@ -1,12 +1,12 @@
 use std::io::Write;
 
-use mlua::{BorrowedBytes, BorrowedStr, ExternalError, IntoLuaMulti, Lua, MultiValue, Table, UserData, UserDataMethods};
+use mlua::{BorrowedBytes, BorrowedStr, ExternalError, FromLua, IntoLuaMulti, Lua, MultiValue, Table, UserData, UserDataMethods, Value};
 use yazi_shim::{fs::Error, mlua::{ByteString, LuaTableExt}};
 
-use crate::{Tty, sequence::{AgreeDrag, AgreeDrop, FinishDrop, PresentDrag, PresentDragIcon, ReadClipboard, StartDrag, StartDrop, WriteClipboardData, WriteClipboardHead, WriteClipboardTail}};
+use crate::{Tty, sequence::{AbortDrag, AgreeDrag, AgreeDrop, CloseDrop, FinishDrop, PresentDrag, PresentDragFile, PresentDragIcon, ReadClipboard, ReadDrop, StartDrag, WriteClipboardData, WriteClipboardHead, WriteClipboardTail}};
 
 impl Tty {
-	fn queue(&self, lua: &Lua, kind: &[u8], t: &Table) -> mlua::Result<MultiValue> {
+	fn queue(&self, lua: &Lua, kind: &[u8], t: Table) -> mlua::Result<MultiValue> {
 		let mut w = self.writer();
 
 		let result = match kind {
@@ -34,9 +34,20 @@ impl Tty {
 				})
 			}
 			b"StartDrag" => write!(w, "{StartDrag}"),
-			b"StartDrop" => write!(w, "{}", StartDrop(t.raw_get("idx")?)),
+			b"AbortDrag" => write!(w, "{AbortDrag}"),
+			b"ReadDrop" => write!(w, "{}", ReadDrop::from_lua(Value::Table(t), lua)?),
+			b"CloseDrop" => write!(w, "{}", CloseDrop::from_lua(Value::Table(t), lua)?),
 			b"PresentDrag" => {
 				write!(w, "{}", PresentDrag(t.raw_get("idx")?, &t.raw_get::<BorrowedBytes>("data")?))
+			}
+			b"PresentDragFile" => {
+				write!(w, "{}", PresentDragFile {
+					idx:  t.raw_get("idx")?,
+					ent:  t.raw_get("ent")?,
+					dir:  t.raw_get("dir")?,
+					kind: t.raw_get("kind")?,
+					data: &t.raw_get::<BorrowedBytes>("data")?,
+				})
 			}
 			b"PresentDragIcon" => {
 				write!(w, "{}", PresentDragIcon {
@@ -47,12 +58,7 @@ impl Tty {
 					data:    &t.raw_get::<BorrowedBytes>("data")?,
 				})
 			}
-			b"FinishDrop" => match &*t.raw_get::<BorrowedBytes>("type")? {
-				b"reject" => write!(w, "{}", FinishDrop::Reject),
-				b"copy" => write!(w, "{}", FinishDrop::Copy),
-				b"move" => write!(w, "{}", FinishDrop::Move),
-				_ => return Err("invalid FinishDrop type".into_lua_err()),
-			},
+			b"FinishDrop" => write!(w, "{}", FinishDrop::from_lua(Value::Table(t), lua)?),
 
 			// Clipboard
 			b"ReadClipboard" => {
@@ -89,7 +95,7 @@ impl Tty {
 impl UserData for &'static Tty {
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
 		methods
-			.add_method("queue", |lua, &me, (kind, t): (BorrowedBytes, Table)| me.queue(lua, &kind, &t));
+			.add_method("queue", |lua, &me, (kind, t): (BorrowedBytes, Table)| me.queue(lua, &kind, t));
 
 		methods.add_method("flush", |lua, &me, ()| match me.writer().flush() {
 			Ok(()) => true.into_lua_multi(lua),

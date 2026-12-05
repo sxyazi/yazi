@@ -57,7 +57,7 @@ impl Git {
 			bail!("Listing Git files failed: {}", output.status);
 		}
 
-		for ent in output.stdout.split(|&c| c == 0).filter(|b| !b.is_empty()) {
+		for ent in output.stdout.split(|&c| c == 0) {
 			if !ent.starts_with(b"120000 ") {
 				continue;
 			}

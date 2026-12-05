@@ -49,18 +49,18 @@ impl From<anyhow::Error> for Error {
 }
 
 impl From<&Error> for io::Error {
-	fn from(value: &Error) -> Self {
-		match value {
-			Error::Kind(kind) => Self::from(*kind),
-			Error::Raw(code) => Self::from_raw_os_error(*code),
-			Error::Extended(kind) => (*kind).into(),
-			Error::Custom { kind, message, .. } => Self::new(*kind, message.to_string()),
-		}
-	}
+	fn from(value: &Error) -> Self { value.clone().into() }
 }
 
 impl From<Error> for io::Error {
-	fn from(value: Error) -> Self { Self::from(&value) }
+	fn from(value: Error) -> Self {
+		match value {
+			Error::Kind(kind) => Self::from(kind),
+			Error::Raw(code) => Self::from_raw_os_error(code),
+			Error::Extended(kind) => kind.into(),
+			Error::Custom { kind, .. } => Self::new(kind, value),
+		}
+	}
 }
 
 impl From<Error> for mlua::Error {

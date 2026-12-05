@@ -70,10 +70,15 @@ function Dnd:redraw()
 end
 
 function Dnd.drag(event)
+	local dnd = require("dnd")
 	if event.type == "offer" then
-		Dnd._dragging = require("dnd").offer_uri_list()
+		dnd:drag_finish {}
+		Dnd._dragging = dnd:drag_offer()
+	elseif event.type == "file" then
+		dnd:drag_remote(event.idx)
 	elseif event.type == "end" or event.type == "error" then
 		Dnd._dragging = false
+		dnd:drag_finish(event)
 	end
 end
 
@@ -90,12 +95,9 @@ function Dnd.drop(event, area)
 		rt.tty:queue("AgreeDrop", { type = Dnd._op, mimes = Dnd._mime and { Dnd._mime } or {} })
 	elseif event.type == "ready" then
 		Dnd.consume_mimes()
-		local kind = Dnd._idx and "StartDrop" or "FinishDrop"
-		local data = Dnd._idx and { idx = Dnd._idx } or { type = "reject" }
-		rt.tty:queue(kind, data)
+		require("dnd").drop_ready(op, Dnd._idx)
 	elseif event.type == "arrive" then
-		rt.tty:queue("FinishDrop", { type = Dnd._op })
-		require("dnd").drop(Dnd._op, Dnd._mime, event.data)
+		require("dnd").drop(op, Dnd._mime, event)
 	end
 	rt.tty:flush()
 

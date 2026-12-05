@@ -23,9 +23,14 @@ bitflags     = { workspace = true }
 mlua         = { workspace = true }
 parking_lot  = { workspace = true }
 ratatui-core = { workspace = true }
+ring         = "0.17.14"
 
 [target."cfg(unix)".dependencies]
 rustix = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = { workspace = true }
+
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101.0", features = [ "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Console", "Win32_System_Threading", "Win32_Security" ] }
+windows-registry = "0.101.0"
+windows-sys      = { version = "0.101.0", features = [ "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Console", "Win32_System_Threading", "Win32_Security" ] }

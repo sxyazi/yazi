@@ -69,11 +69,19 @@ impl State {
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct StateOsc72 {
 	pub(crate) r#type:   Option<u8>,
+	pub(crate) op:       u8,
 	pub(crate) x:        i32,
 	pub(crate) y:        i32,
-	pub(crate) op:       u8,
+	pub(crate) upper_x:  u32,
+	pub(crate) upper_y:  u32,
 	pub(crate) payload:  Vec<u8>,
 	pub(crate) has_more: bool,
+}
+
+impl StateOsc72 {
+	pub(crate) fn is_entry_reply(&self) -> bool {
+		matches!(self.r#type, Some(b'r' | b'R')) && (self.y != 0 || self.upper_y != 0)
+	}
 }
 
 // --- StateOsc5522

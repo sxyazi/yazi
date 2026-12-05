@@ -5,7 +5,7 @@ use arc_swap::ArcSwap;
 use yazi_macro::writef;
 use yazi_shim::cell::{RoCell, SyncCell};
 use yazi_term::{TERM, event::Report};
-use yazi_tty::{Handle, TTY, sequence::{HideCursor, MoveTo, RestoreCursorPos, SaveCursorPos, ShowCursor}};
+use yazi_tty::{Handle, TTY, sequence::{HideCursor, If, MoveTo, RestoreCursorPos, SaveCursorPos, ShowCursor}};
 
 use crate::{Brand, Mux, Probe};
 
@@ -132,13 +132,8 @@ impl Emulator {
 		}
 
 		let result = cb(&mut w);
-		if tmux || cfg!(windows) {
-			write!(w, "{HideCursor}{RestoreCursorPos}")?;
-		} else {
-			write!(w, "{RestoreCursorPos}")?;
-		}
+		writef!(w, "{}{RestoreCursorPos}", If(tmux || cfg!(windows), HideCursor))?;
 
-		w.flush()?;
 		result
 	}
 

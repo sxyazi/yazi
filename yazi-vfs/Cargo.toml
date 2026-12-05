@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 yazi-binding = { path = "../yazi-binding", version = "26.9.1" }
+yazi-codegen = { path = "../yazi-codegen", version = "26.9.1" }
 yazi-config  = { path = "../yazi-config", version = "26.9.1" }
 yazi-fs      = { path = "../yazi-fs", version = "26.9.1" }
 yazi-macro   = { path = "../yazi-macro", version = "26.9.1" }

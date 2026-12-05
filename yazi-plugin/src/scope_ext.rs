@@ -13,7 +13,7 @@ pub(crate) trait ScopeExt {
 impl ScopeExt for Scope {
 	fn spawn(self, lua: &Lua, f: Function, args: MultiValue) -> mlua::Result<Async> {
 		let seed = RuntimeSeed::new(runtime!(lua)?.name()?, self);
-		let future = RuntimeCo::new(&seed, lua.clone(), f.call_async(args));
+		let future = RuntimeCo::new(&seed, lua, f.call_async(args));
 
 		Ok(Async::Async(AsyncHandle::spawn(seed.name, async move {
 			let result = select! {

@@ -1,7 +1,7 @@
 use std::{borrow::Cow, str::FromStr};
 
 use mlua::{BorrowedBytes, ExternalError, Function, IntoLua, IntoLuaMulti, Lua, LuaString, Table, Value};
-use yazi_binding::{Composer, ComposerGet};
+use yazi_binding::{Composer, ComposerGet, runtime, runtime::{Runtime, RuntimeCo}};
 use yazi_config::Pattern;
 use yazi_fs::{engine::{Attrs, DirReader, FileHolder}, file::File, files::Files, mounts::PARTITIONS, stat::Stat};
 use yazi_shared::url::{UrlBuf, UrlCow, UrlLike, UrlRef};
@@ -52,6 +52,7 @@ pub(crate) fn compose() -> Composer<ComposerGet> {
 			b"unique" => unique(lua)?,
 			b"unique_dir" => unique_dir(lua)?,
 			b"unique_file" => unique_file(lua)?,
+			b"unique_with" => unique_with(lua)?,
 			b"write" => write(lua)?,
 			_ => return Ok(Value::Nil),
 		}
@@ -463,6 +464,27 @@ fn unique_dir(lua: &Lua) -> mlua::Result<Function> {
 fn unique_file(lua: &Lua) -> mlua::Result<Function> {
 	lua.create_async_function(|_, url: UrlRef| async move {
 		Ok(yazi_vfs::unique_file(url.clone()).await.map_err(Error::from))
+	})
+}
+
+fn unique_with(lua: &Lua) -> mlua::Result<Function> {
+	lua.create_async_function(|lua, (url, f): (UrlRef, Function)| async move {
+		let rt = Runtime::from(&*runtime!(lua)?);
+
+		match yazi_vfs::unique_file_with(url.clone(), async |u| {
+			let values = RuntimeCo::new(&rt, &lua, f.call_async(u.clone())).await;
+			match values.and_then(|v| lua.unpack_multi::<(bool, Option<Error>)>(v)) {
+				Ok((true, _)) => Ok(Ok(())),
+				Ok((false, Some(e))) => Err(e.into()),
+				Ok((false, None)) => Ok(Err(mlua::Error::runtime("Expected an error from the callback"))),
+				Err(err) => Ok(Err(err)),
+			}
+		})
+		.await
+		{
+			Ok((url, result)) => result.map(|()| Ok(url)),
+			Err(e) => Ok(Err(Error::from(e))),
+		}
 	})
 }
 

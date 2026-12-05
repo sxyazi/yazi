@@ -3,6 +3,7 @@ use std::{io, pin::Pin, sync::Arc};
 use mlua::{AnyUserData, BorrowedBytes, IntoLuaMulti, MetaMethod, UserData, UserDataFields, UserDataMethods, UserDataRefMut};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeek, AsyncSeekExt, AsyncWrite, AsyncWriteExt};
 use yazi_binding::SeekFrom;
+use yazi_codegen::FromLuaOwned;
 use yazi_fs::{engine::{Attrs, Random}, file::File};
 use yazi_macro::impl_data_any;
 use yazi_shared::{id::Id, url::{AsUrl, Url, UrlBuf, UrlLike}};
@@ -13,6 +14,7 @@ use crate::VfsFile;
 
 pub type RwFileRef = UserDataRefMut<RwFile>;
 
+#[derive(FromLuaOwned)]
 pub enum RwFile {
 	Local(yazi_fs::engine::RwFile),
 	Sftp(Pin<Box<super::sftp::RwFile>>),
@@ -90,6 +92,13 @@ impl RwFile {
 		match self {
 			Self::Local(_) | Self::Sftp(..) => File::from_follow(self.to_url(), self.stat().await?).await,
 			Self::Lua(f) => f.file().await,
+		}
+	}
+
+	pub fn into_local(self) -> Option<yazi_fs::engine::RwFile> {
+		match self {
+			Self::Local(file) => Some(file),
+			_ => None,
 		}
 	}
 
@@ -228,6 +237,13 @@ impl UserData for RwFile {
 		methods.add_async_method("read_at", |lua, me, (offset, len): (Id, usize)| async move {
 			Ok(match me.read_at(offset.get(), len).await {
 				Ok(buf) => Ok(lua.create_external_string(buf)?),
+				Err(e) => Err(Error::from(e)),
+			})
+		});
+		methods.add_async_method_mut("read_chunk", |lua, mut me, len: usize| async move {
+			let mut buf = Vec::with_capacity(len);
+			Ok(match (&mut *me).take(len as u64).read_to_end(&mut buf).await {
+				Ok(_) => Ok(lua.create_external_string(buf)?),
 				Err(e) => Err(Error::from(e)),
 			})
 		});

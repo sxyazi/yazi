@@ -1,5 +1,8 @@
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD_INDIFFERENT};
+use mlua::{IntoLua, Lua, LuaSerdeExt, Value};
+use serde::Serialize;
 use strum::{FromRepr, IntoStaticStr};
+use yazi_shim::mlua::SER_OPT;
 
 use crate::{event::mime::MimeList, parser::StateOsc72};
 
@@ -14,10 +17,12 @@ pub enum DndEvent {
 	DragChange(DndDragChange),
 	#[strum(serialize = "land")]
 	DragLand,
+	#[strum(serialize = "mime")]
+	DragMime(DndDragMime),
+	#[strum(serialize = "file")]
+	DragFile(DndDragFile),
 	#[strum(serialize = "end")]
 	DragEnd(DndDragEnd),
-	#[strum(serialize = "send")]
-	DragSend(DndDragSend),
 	#[strum(serialize = "error")]
 	DragError(DndDragError),
 
@@ -51,42 +56,56 @@ pub struct DndDragChange {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DndDragEnd {
-	canceled: bool,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DndDragSend {
+pub struct DndDragMime {
 	idx: u32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DndDragFile {
+	idx: u32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DndDragEnd {
+	op:       DndOp,
+	canceled: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct DndDragError {
 	idx:  u32,
 	name: String,
 	desc: String,
 }
 
+impl IntoLua for &DndDragError {
+	fn into_lua(self, lua: &Lua) -> mlua::Result<Value> { lua.to_value_with(self, SER_OPT) }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DndDropEnter {
+	op:    DndOp,
 	x:     u32,
 	y:     u32,
-	op:    DndOp,
 	mimes: MimeList,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DndDropReady {
+	op:    DndOp,
 	x:     u32,
 	y:     u32,
-	op:    DndOp,
 	mimes: MimeList,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DndDropArrive {
 	idx:             u32,
+	ent:             u32,
+	dir:             u32,
+	kind:            u32,
 	pub(crate) data: Vec<u8>,
+	more:            bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -97,6 +116,16 @@ pub struct DndDropError {
 }
 
 impl DndEvent {
+	pub(crate) fn op(&self) -> Option<DndOp> {
+		match self {
+			Self::DragChange(e) => Some(e.op),
+			Self::DragEnd(e) => Some(e.op),
+			Self::DropEnter(e) => Some(e.op),
+			Self::DropReady(e) => Some(e.op),
+			_ => None,
+		}
+	}
+
 	pub(crate) fn x(&self) -> Option<u32> {
 		match self {
 			Self::DragOffer(e) => Some(e.x),
@@ -118,7 +147,8 @@ impl DndEvent {
 	pub(crate) fn idx(&self) -> Option<u32> {
 		match self {
 			Self::DragAccept(e) => Some(e.idx),
-			Self::DragSend(e) => Some(e.idx),
+			Self::DragMime(e) => Some(e.idx),
+			Self::DragFile(e) => Some(e.idx),
 			Self::DragError(e) => Some(e.idx),
 			Self::DropArrive(e) => Some(e.idx),
 			Self::DropError(e) => Some(e.idx),
@@ -126,11 +156,23 @@ impl DndEvent {
 		}
 	}
 
-	pub(crate) fn op(&self) -> Option<DndOp> {
+	pub(crate) fn ent(&self) -> Option<u32> {
 		match self {
-			Self::DragChange(e) => Some(e.op),
-			Self::DropEnter(e) => Some(e.op),
-			Self::DropReady(e) => Some(e.op),
+			Self::DropArrive(e) => Some(e.ent),
+			_ => None,
+		}
+	}
+
+	pub(crate) fn dir(&self) -> Option<u32> {
+		match self {
+			Self::DropArrive(e) => Some(e.dir),
+			_ => None,
+		}
+	}
+
+	pub(crate) fn kind(&self) -> Option<u32> {
+		match self {
+			Self::DropArrive(e) => Some(e.kind),
 			_ => None,
 		}
 	}
@@ -143,6 +185,13 @@ impl DndEvent {
 		}
 	}
 
+	pub(crate) fn more(&self) -> Option<bool> {
+		match self {
+			Self::DropArrive(e) => Some(e.more),
+			_ => None,
+		}
+	}
+
 	pub fn is_drag(&self) -> bool {
 		matches!(
 			self,
@@ -150,8 +199,9 @@ impl DndEvent {
 				| Self::DragAccept(_)
 				| Self::DragChange(_)
 				| Self::DragLand
+				| Self::DragMime(_)
+				| Self::DragFile(_)
 				| Self::DragEnd(_)
-				| Self::DragSend(_)
 				| Self::DragError(_)
 		)
 	}
@@ -163,8 +213,13 @@ impl DndEvent {
 			b'e' if s.x == 1 => Self::DragAccept(DndDragAccept { idx: s.y.try_into().ok()? }),
 			b'e' if s.x == 2 => Self::DragChange(DndDragChange { op: DndOp::from_repr(s.op)? }),
 			b'e' if s.x == 3 => Self::DragLand,
-			b'e' if s.x == 4 => Self::DragEnd(DndDragEnd { canceled: s.y != 0 }),
-			b'e' if s.x == 5 => Self::DragSend(DndDragSend { idx: s.y.try_into().ok()? }),
+			b'e' if s.x == 5 => Self::DragMime(DndDragMime { idx: s.y.try_into().ok()? }),
+			b'k' => Self::DragFile(DndDragFile { idx: s.x.try_into().ok()? }),
+			b'e' if s.x == 4 && s.y == 0 => Self::DragEnd(DndDragEnd {
+				op:       DndOp::from_repr(s.op).unwrap_or(DndOp::Either),
+				canceled: false,
+			}),
+			b'e' if s.x == 4 => Self::DragEnd(DndDragEnd { op: DndOp::Either, canceled: true }),
 			b'E' if s.payload == b"OK" => return None,
 			b'E' => {
 				let (name, desc) = parse_error(s.payload)?;
@@ -174,20 +229,24 @@ impl DndEvent {
 			// Drop
 			b'm' if s.x == -1 && s.y == -1 => Self::DropLeave,
 			b'm' => Self::DropEnter(DndDropEnter {
+				op:    DndOp::from_repr(s.op)?,
 				x:     s.x.try_into().ok()?,
 				y:     s.y.try_into().ok()?,
-				op:    DndOp::from_repr(s.op)?,
 				mimes: MimeList::new(s.payload)?,
 			}),
 			b'M' => Self::DropReady(DndDropReady {
+				op:    DndOp::from_repr(s.op)?,
 				x:     s.x.try_into().ok()?,
 				y:     s.y.try_into().ok()?,
-				op:    DndOp::from_repr(s.op)?,
 				mimes: MimeList::new(s.payload)?,
 			}),
 			b'r' => Self::DropArrive(DndDropArrive {
 				idx:  s.x.try_into().ok()?,
+				ent:  s.y.try_into().ok()?,
+				dir:  s.upper_y,
+				kind: s.upper_x,
 				data: STANDARD_NO_PAD_INDIFFERENT.decode(&s.payload).ok()?,
+				more: s.has_more,
 			}),
 			b'R' => {
 				let (name, desc) = parse_error(s.payload)?;

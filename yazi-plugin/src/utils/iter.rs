@@ -23,6 +23,7 @@ impl Utils {
 				b"kv" => cached_chunk!(lua, "iter.kv.lua", preset!("iter/kv"))?,
 				b"map" => cached_chunk!(lua, "iter.map.lua", preset!("iter/map"))?,
 				b"pack" => cached_chunk!(lua, "iter.pack.lua", preset!("iter/pack"))?,
+				b"peek" => cached_chunk!(lua, "iter.peek.lua", preset!("iter/peek"))?,
 				b"skip" => cached_chunk!(lua, "iter.skip.lua", preset!("iter/skip"))?,
 				b"take" => cached_chunk!(lua, "iter.take.lua", preset!("iter/take"))?,
 				b"take_while" => cached_chunk!(lua, "iter.take_while.lua", preset!("iter/take_while"))?,
