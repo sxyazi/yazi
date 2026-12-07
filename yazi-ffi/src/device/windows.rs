@@ -46,7 +46,7 @@ pub fn interfaces(class: &GUID) -> io::Result<Vec<OsString>> {
 
 pub fn partition_id(src: &OsStr) -> Option<(u32, u32, u32)> {
 	let name = src.as_encoded_bytes();
-	let name = OsStr::from_wtf8(name.strip_suffix(b"\\").unwrap_or(name)).ok()?;
+	let name = OsStr::from_wtf8(name.trim_suffix(b"\\")).ok()?;
 	let device = OpenOptions::new().access_mode(0).open(name).ok()?;
 
 	let mut number: STORAGE_DEVICE_NUMBER = Default::default();

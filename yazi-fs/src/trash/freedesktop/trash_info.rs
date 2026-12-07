@@ -17,7 +17,7 @@ impl TrashInfo {
 	//   /home/alice/.local/share/Trash/info/cat.jpg.trashinfo
 	pub(super) fn parse(info: &Path) -> io::Result<Self> {
 		if info.extension() != Some(OsStr::new("trashinfo")) {
-			return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid trash info path"));
+			return Err(io::Error::new(ErrorKind::InvalidData, "invalid trash info path"));
 		}
 
 		// /home/alice/.local/share/Trash
@@ -25,17 +25,17 @@ impl TrashInfo {
 			.parent()
 			.and_then(OsPathExt::pair)
 			.filter(|(_, name)| *name == "info")
-			.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid trash info path"))?;
+			.ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid trash info path"))?;
 
 		// cat.jpg
 		let stem = info
 			.file_stem()
 			.filter(|stem| stem.is_filename())
-			.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid trash info path"))?;
+			.ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid trash info path"))?;
 
 		let original = Self::parse_original(info, root)?;
 		if original.file_name().is_none() {
-			return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid original trash path"));
+			return Err(io::Error::new(ErrorKind::InvalidData, "invalid original trash path"));
 		}
 
 		Ok(Self { root: root.to_owned(), backing: root.join("files").join(stem), original })
@@ -48,13 +48,13 @@ impl TrashInfo {
 		reader.read_until(b'\n', &mut line)?;
 		Self::trim_line(&mut line);
 		if line != b"[Trash Info]" {
-			return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid trash info header"));
+			return Err(io::Error::new(ErrorKind::InvalidData, "invalid trash info header"));
 		}
 
 		loop {
 			line.clear();
 			if reader.read_until(b'\n', &mut line)? == 0 {
-				return Err(io::Error::new(io::ErrorKind::InvalidData, "trash info has no Path"));
+				return Err(io::Error::new(ErrorKind::InvalidData, "trash info has no Path"));
 			}
 
 			Self::trim_line(&mut line);
@@ -63,7 +63,7 @@ impl TrashInfo {
 
 			let path = Path::new(OsStr::from_bytes(decoded.as_ref()));
 			if path.as_os_str().is_empty() || !path.is_absolute() && path.has_parent_component() {
-				return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid original trash path"));
+				return Err(io::Error::new(ErrorKind::InvalidData, "invalid original trash path"));
 			}
 
 			return Ok(if path.is_absolute() {
@@ -110,7 +110,7 @@ impl TrashInfo {
 		} else {
 			root.parent()
 		}
-		.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid trash mount point"))
+		.ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid trash mount point"))
 	}
 
 	fn trim_line(line: &mut Vec<u8>) {

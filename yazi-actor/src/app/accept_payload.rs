@@ -22,7 +22,7 @@ impl Actor for AcceptPayload {
 		let scope = cx.scope.for_tab(payload.tab());
 
 		let subscriptions =
-			Pubsub::subscriptions(kind, payload.receiver == 0 || payload.receiver != payload.sender);
+			Pubsub::subscriptions(kind, payload.receiver.is_zero() || payload.receiver != payload.sender);
 		if subscriptions.is_empty() {
 			succ!();
 		}

@@ -1,6 +1,5 @@
-use std::{io, ops::{Deref, DerefMut}};
+use std::{io, mem::DropGuard, ops::{Deref, DerefMut}};
 
-use scopeguard::{ScopeGuard, guard};
 use yazi_fs::{engine::FileBuilder, stat::StatMode};
 use yazi_shared::url::{AsUrl, Url, UrlBuf, UrlLike};
 
@@ -10,7 +9,7 @@ use crate::unique_file_with;
 pub struct Successor {
 	// Drop the file before scheduling removal.
 	file: RwFile,
-	url:  ScopeGuard<UrlBuf, fn(UrlBuf)>,
+	url:  DropGuard<UrlBuf, fn(UrlBuf)>,
 }
 
 impl Deref for Successor {
@@ -45,7 +44,7 @@ impl Successor {
 
 		Ok(Self {
 			file,
-			url: guard(url, |u| {
+			url: DropGuard::new(url, |u| {
 				tokio::spawn(async move { _ = engine::remove_file(u).await });
 			}),
 		})
@@ -56,7 +55,7 @@ impl Successor {
 		drop(file);
 
 		let to = engine::rename(&*url, to).await?;
-		ScopeGuard::into_inner(url);
+		DropGuard::dismiss(url);
 
 		Ok(to)
 	}

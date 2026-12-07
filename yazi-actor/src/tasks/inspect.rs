@@ -1,11 +1,10 @@
 use std::io::Write;
 
 use anyhow::Result;
-use scopeguard::defer;
 use tokio::{io::{AsyncReadExt, stdin}, select, sync::mpsc, time};
 use yazi_binding::Permit;
 use yazi_core::Ctx;
-use yazi_macro::{succ, writef};
+use yazi_macro::{defer, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_scheduler::AppProxy;
 use yazi_shared::data::Data;

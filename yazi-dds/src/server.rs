@@ -59,7 +59,7 @@ impl Server {
 								let Some(sender) = parts.next().and_then(|s| s.parse::<u64>().ok()) else { continue };
 
 								let clients = CLIENTS.read();
-								let clients: Vec<_> = if receiver == 0 {
+								let clients: Vec<_> = if receiver.is_zero() {
 									clients.values().filter(|c| c.able(kind)).collect()
 								} else if let Some(c) = clients.get(&receiver).filter(|c| c.able(kind)) {
 									vec![c]
@@ -71,7 +71,7 @@ impl Server {
 									continue;
 								}
 
-								if receiver == 0 && kind.starts_with('@') {
+								if receiver.is_zero() && kind.starts_with('@') {
 									let Some(body) = parts.next() else { continue };
 									if !STATE.set(kind, sender, body) { continue }
 								}

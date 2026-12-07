@@ -28,12 +28,12 @@ impl Watched {
 		}
 	}
 
-	pub(super) fn insert(&mut self, watchee: Watchee<'static>) {
+	pub(super) fn insert(&mut self, watchee: Watchee<'static>) -> &Watchee<'static> {
 		let url = watchee.as_url();
 		if let Some(cache) = url.cache_bucket() {
 			self.caches.insert(cache, url.into());
 		}
-		self.urls.insert(watchee);
+		self.urls.get_or_insert(watchee)
 	}
 
 	pub(super) fn remove(&mut self, watchee: &Watchee<'static>) -> bool {

@@ -4,28 +4,30 @@ use hashbrown::HashSet;
 use notify::{PollWatcher, RecommendedWatcher, RecursiveMode, Result, Watcher};
 use tokio::{pin, sync::mpsc::{self, UnboundedReceiver}};
 use tokio_stream::{StreamExt, wrappers::UnboundedReceiverStream};
-use yazi_fs::{casefold::Casefold, engine::{self, Engine}, mounts::PARTITIONS, op::FilesOp};
+use yazi_fs::{casefold::Casefold, engine::{self, Engine}, mounts::PARTITIONS};
 use yazi_macro::error;
-use yazi_shared::url::{UrlBuf, UrlLike};
+use yazi_shared::url::{AsUrl, UrlBuf, UrlLike};
 use yazi_vfs::maybe_exists;
 
-use crate::{Reporter, WATCHER, Watchee};
+use crate::{Refresher, Reporter, WATCHED, WATCHER, Watchee, local::{LINKED, Linked}, patch::Patches};
 
 pub(crate) struct Local {
 	primary:     Option<RecommendedWatcher>,
 	alternative: PollWatcher,
+	reporter:    Reporter,
 }
 
 impl Local {
 	pub(crate) fn serve(rx: mpsc::UnboundedReceiver<UrlBuf>, reporter: Reporter) -> Self {
-		tokio::spawn(Self::changed(rx));
+		tokio::spawn(Self::changed(rx, reporter.refresher.clone()));
 
+		let reporter_ = reporter.clone();
 		let config = notify::Config::default().with_poll_interval(Duration::from_secs(1));
 		let handler = move |res: Result<notify::Event>| {
 			if let Ok(event) = res
 				&& !event.kind.is_access()
 			{
-				reporter.report(event.paths);
+				reporter_.report(event.paths);
 			}
 		};
 
@@ -36,14 +38,14 @@ impl Local {
 			error!("Failed to initialize primary watcher: {e:?}");
 		}
 
-		Self { primary: primary.ok(), alternative }
+		Self { primary: primary.ok(), alternative, reporter }
 	}
 
-	pub(crate) fn watch(&mut self, watchee: &mut Watchee) -> Result<()> {
+	pub(crate) fn watch(&mut self, watchee: &Watchee) -> Result<()> {
 		let (path, alt) =
-			watchee.as_local_mut().ok_or_else(|| notify::Error::generic("Not a local watchee"))?;
+			watchee.as_local().ok_or_else(|| notify::Error::generic("Not a local watchee"))?;
 
-		if let Some(primary) = self.primary.as_mut().filter(|_| !*alt) {
+		if let Some(primary) = self.primary.as_mut().filter(|_| !alt) {
 			match primary.watch(path, RecursiveMode::NonRecursive) {
 				Ok(()) => return Ok(()),
 				Err(e) => yazi_macro::warn!("Failed to watch {path:?} with primary watcher: {e:?}"),
@@ -51,7 +53,6 @@ impl Local {
 		}
 
 		yazi_macro::debug!("Watching {path:?} with alternative watcher");
-		*alt = true;
 		self.alternative.watch(path, RecursiveMode::NonRecursive)
 	}
 
@@ -59,18 +60,27 @@ impl Local {
 		let (path, alt) =
 			watchee.as_local().ok_or_else(|| notify::Error::generic("Not a local watchee"))?;
 
-		let result = if alt {
-			self.alternative.unwatch(path)
-		} else if let Some(primary) = &mut self.primary {
-			primary.unwatch(path)
-		} else {
-			Ok(())
-		};
+		match self.alternative.unwatch(path) {
+			Ok(()) => return Ok(()),
+			Err(e) if matches!(e.kind, notify::ErrorKind::WatchNotFound) => {}
+			Err(e) => return Err(e),
+		}
 
-		match result {
-			Ok(()) => Ok(()),
-			Err(e) if matches!(e.kind, notify::ErrorKind::WatchNotFound) => Ok(()),
-			Err(e) => Err(e)?,
+		if let Some(primary) = self.primary.as_mut().filter(|_| !alt) {
+			return match primary.unwatch(path) {
+				Err(e) if matches!(e.kind, notify::ErrorKind::WatchNotFound) => Ok(()),
+				r => r,
+			};
+		}
+
+		Ok(())
+	}
+
+	pub(crate) async fn sync(&mut self) { Linked::sync(&LINKED, &WATCHED).await; }
+
+	pub(crate) fn on_watch(&mut self, url: impl AsUrl) {
+		if url.as_url().as_local().is_some() {
+			self.reporter.recheck(url);
 		}
 	}
 
@@ -85,7 +95,7 @@ impl Local {
 		}
 	}
 
-	async fn changed(rx: UnboundedReceiver<UrlBuf>) {
+	async fn changed(rx: UnboundedReceiver<UrlBuf>, refresher: Refresher) {
 		// TODO: revert this once a new notification is implemented
 		let rx = UnboundedReceiverStream::new(rx).chunks_timeout(1000, Duration::from_millis(250));
 		pin!(rx);
@@ -94,7 +104,7 @@ impl Local {
 			let urls: HashSet<_> = chunk.into_iter().collect();
 
 			let _permit = WATCHER.acquire().await.unwrap();
-			let mut ops = Vec::with_capacity(urls.len());
+			let mut patches = Patches::default();
 
 			for url in urls {
 				let Some(path) = url.as_local() else { continue };
@@ -103,7 +113,7 @@ impl Local {
 				let file = match engine::local::Local::regular(path).file().await {
 					Ok(file) => file,
 					Err(e) if e.kind() == ErrorKind::NotFound => {
-						ops.push(FilesOp::Delete(trail.into(), [key.into()].into()));
+						patches.delete(trail, key);
 						continue;
 					}
 					Err(e) => {
@@ -113,22 +123,16 @@ impl Local {
 				};
 
 				match Casefold::match_name_case(path).await {
-					Ok(true) => {
-						ops.push(FilesOp::Upsert(trail.into(), [(key.into(), file)].into()));
-					}
-					Ok(false) => {
-						ops.push(FilesOp::Delete(trail.into(), [key.into()].into()));
-					}
+					Ok(true) => patches.upsert(trail, key, file),
+					Ok(false) => patches.delete(trail, key),
 					Err(e) if e.kind() == ErrorKind::NotFound && !maybe_exists(&url).await => {
-						ops.push(FilesOp::Delete(trail.into(), [key.into()].into()));
+						patches.delete(trail, key);
 					}
-					Err(e) => {
-						error!("Failed to match filename case for {url}: {e:?}");
-					}
-				};
+					Err(e) => error!("Failed to match filename case for {url}: {e:?}"),
+				}
 			}
 
-			FilesOp::mutate(ops);
+			refresher.patch(patches);
 		}
 	}
 }

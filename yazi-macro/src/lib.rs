@@ -2,6 +2,7 @@ mod asset;
 mod capability;
 mod context;
 mod data;
+mod defer;
 mod event;
 mod fmt;
 mod fs;

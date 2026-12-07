@@ -24,7 +24,6 @@ bitflags    = { workspace = true }
 futures     = { workspace = true }
 mlua        = { workspace = true }
 parking_lot = { workspace = true }
-scopeguard  = { workspace = true }
 serde       = { workspace = true }
 strum       = { workspace = true }
 thiserror   = { workspace = true }

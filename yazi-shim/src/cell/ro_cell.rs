@@ -25,7 +25,7 @@ impl<T> RoCell<T> {
 	pub fn init(&self, value: T) {
 		unsafe {
 			#[cfg(debug_assertions)]
-			assert!(!self.initialized.get().replace(true));
+			assert!(!self.initialized.replace(true));
 			*self.inner.get() = MaybeUninit::new(value);
 		}
 	}

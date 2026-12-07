@@ -1,8 +1,7 @@
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
-use std::{fs::{self, File, OpenOptions}, io::{self, ErrorKind}, ops::{Deref, DerefMut}};
+use std::{fs::{self, File, OpenOptions}, io::{self, ErrorKind}, mem::DropGuard, ops::{Deref, DerefMut}};
 
-use scopeguard::{ScopeGuard, guard};
 use yazi_shared::url::{AsUrl, Url, UrlBuf, UrlLike};
 
 use crate::unique_file;
@@ -10,7 +9,7 @@ use crate::unique_file;
 pub struct Successor {
 	// Close the file before removing its path.
 	file: File,
-	url:  ScopeGuard<UrlBuf, fn(UrlBuf)>,
+	url:  DropGuard<UrlBuf, fn(UrlBuf)>,
 }
 
 impl Deref for Successor {
@@ -39,7 +38,7 @@ impl Successor {
 		let (path, file) = unique_file(path, &Self::options())?;
 		let url = UrlBuf::try_from((spec, path.into())).map_err(io::Error::other)?;
 
-		Ok(Self { file, url: guard(url, |u| _ = u.into_local().map(fs::remove_file)) })
+		Ok(Self { file, url: DropGuard::new(url, |u| _ = u.into_local().map(fs::remove_file)) })
 	}
 
 	pub fn replace(self, to: impl Into<UrlBuf>) -> io::Result<UrlBuf> {
@@ -52,7 +51,7 @@ impl Successor {
 			to.as_local().ok_or(ErrorKind::InvalidInput)?,
 		)?;
 
-		ScopeGuard::into_inner(url);
+		DropGuard::dismiss(url);
 		Ok(to)
 	}
 

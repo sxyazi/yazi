@@ -1,6 +1,5 @@
-use std::{ffi::{CString, c_char, c_void}, fs::{self, File, Metadata, OpenOptions, set_permissions}, io, mem::ManuallyDrop, os::{fd::AsRawFd, macos::fs::MetadataExt as _, unix::{ffi::OsStrExt, fs::{MetadataExt, OpenOptionsExt}}}};
+use std::{ffi::{CString, c_char, c_void}, fs::{self, File, Metadata, OpenOptions, set_permissions}, io, mem::{DropGuard, ManuallyDrop}, os::{fd::AsRawFd, macos::fs::MetadataExt as _, unix::{ffi::OsStrExt, fs::{MetadataExt, OpenOptionsExt}}}};
 
-use scopeguard::guard;
 use yazi_shim::{nonneg_ok, tokio::SenderExt};
 
 use super::{Copier, Copystate, Decmpfs};
@@ -176,7 +175,8 @@ extern "C" fn callback(
 	data: *mut c_void,
 ) -> i32 {
 	let copier = unsafe { &mut *data.cast::<Copier>() };
-	let errno = guard(unsafe { *libc::__error() }, |errno| unsafe { *libc::__error() = errno });
+	let errno =
+		DropGuard::new(unsafe { *libc::__error() }, |errno| unsafe { *libc::__error() = errno });
 
 	let result = (|| {
 		copier.tx.ensure_open()?;

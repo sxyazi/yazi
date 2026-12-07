@@ -131,7 +131,7 @@ impl Env {
 				let s = if out.stdout.is_empty() { out.stderr } else { out.stdout };
 				let s = String::from_utf8_lossy(&s);
 				let s = s.trim();
-				s.strip_prefix("Yazi\n").unwrap_or(s).to_owned()
+				s.trim_prefix("Yazi\n").to_owned()
 			}
 			Ok(out) => format!("{:?}, {:?}", out.status, String::from_utf8_lossy(&out.stderr)),
 			Err(e) => format!("{e}"),

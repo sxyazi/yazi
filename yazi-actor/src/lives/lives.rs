@@ -1,6 +1,5 @@
 use mlua::{AnyUserData, UserData};
-use scopeguard::defer;
-use yazi_macro::log_if_err;
+use yazi_macro::{defer, log_if_err};
 use yazi_plugin::LUA;
 
 use super::{Ctx, MutCell, TABS};

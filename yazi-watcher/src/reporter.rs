@@ -1,12 +1,13 @@
 use tokio::sync::mpsc;
-use yazi_shared::url::{Url, UrlBuf, UrlCow, UrlLike};
+use yazi_shared::url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike};
 
-use crate::{WATCHED, local::LINKED, r#virtual::VirtualReport};
+use crate::{Refresher, WATCHED, local::LINKED, r#virtual::VirtualReport};
 
 #[derive(Clone)]
 pub(crate) struct Reporter {
 	pub(super) local_tx:   mpsc::UnboundedSender<UrlBuf>,
 	pub(super) virtual_tx: mpsc::UnboundedSender<VirtualReport>,
+	pub(super) refresher:  Refresher,
 }
 
 impl Reporter {
@@ -23,6 +24,8 @@ impl Reporter {
 			}
 		}
 	}
+
+	pub(super) fn recheck(&self, url: impl AsUrl) { self.refresher.recheck(url.as_url()); }
 
 	fn report_local(&self, url: UrlCow) {
 		let Some((trail, _)) = url.pair() else { return };

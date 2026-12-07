@@ -1,6 +1,5 @@
-use std::{ffi::OsStr, fs::{self, OpenOptions}, io::{self, ErrorKind}, os::unix::fs::DirBuilderExt, path::{Path, PathBuf}};
+use std::{ffi::OsStr, fs::{self, OpenOptions}, io::{self, ErrorKind}, mem::DropGuard, os::unix::fs::DirBuilderExt, path::{Path, PathBuf}};
 
-use scopeguard::{ScopeGuard, guard};
 use yazi_macro::ok_or_not_found;
 use yazi_shim::{OptionExt, OsStrExt2, Uzers, path::OsPathExt};
 
@@ -37,11 +36,12 @@ impl Trash {
 		};
 
 		let entry = TrashEntry::top(backing.clone(), backing, original.non_empty().owned())?;
-		let entry =
-			guard(entry, |e| _ = if stat.is_dir() { self.remove_dir(&e) } else { self.remove_file(&e) });
+		let entry = DropGuard::new(entry, |e| {
+			_ = if stat.is_dir() { self.remove_dir(&e) } else { self.remove_file(&e) }
+		});
 
 		Self::write_info(&entry, original, None)?;
-		Ok(ScopeGuard::into_inner(entry))
+		Ok(DropGuard::dismiss(entry))
 	}
 
 	pub(crate) fn list(&self, entry: Option<&TrashEntry>) -> io::Result<Vec<TrashEntry>> {

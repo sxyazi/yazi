@@ -187,7 +187,7 @@ impl Loader {
 	}
 
 	fn explode_name_parts(name: &str) -> anyhow::Result<(&str, &str, &str)> {
-		let name = name.strip_suffix(".main").unwrap_or(name);
+		let name = name.trim_suffix(".main");
 		let (plugin, entry) =
 			if let Some((a, b)) = name.split_once(".") { (a, b) } else { (name, "main") };
 

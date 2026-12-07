@@ -3,14 +3,13 @@ use std::{hash::Hash, io::{Read, Write}, ops::Deref, path::Path};
 use anyhow::{Result, anyhow};
 use futures::TryFutureExt;
 use hashbrown::HashMap;
-use scopeguard::defer;
 use tokio::io::AsyncWriteExt;
 use yazi_binding::Permit;
 use yazi_config::{YAZI, opener::OpenerRuleArc};
 use yazi_core::Ctx;
 use yazi_dds::Pubsub;
 use yazi_fs::{engine::{Engine, RwFile, local::Local}, max_common_root, op::FilesOp, path::skip_url, splatter::Splatter};
-use yazi_macro::{log_if_err, succ, writef};
+use yazi_macro::{defer, log_if_err, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
@@ -54,9 +53,7 @@ impl Actor for BulkRename {
 			defer! {
 				let tmp = tmp.clone();
 				batcher.drain(&tmp);
-				tokio::spawn(async move {
-					Local::regular(&tmp).remove_file().await
-				});
+				tokio::spawn(async move { Local::regular(&tmp).remove_file().await });
 			}
 
 			batcher.prime(&tmp);

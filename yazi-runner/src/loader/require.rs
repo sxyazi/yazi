@@ -90,7 +90,7 @@ impl Require {
 
 	fn absolute_name<'a>(lua: &Lua, name: &'a str) -> mlua::Result<Cow<'a, str>> {
 		Ok(match name.strip_prefix('.') {
-			None => name.strip_suffix(".main").unwrap_or(name).into(),
+			None => name.trim_suffix(".main").into(),
 			Some("main") => runtime!(lua)?.module()?.to_owned().into(),
 			Some(rel) => format!("{}.{rel}", runtime!(lua)?.module()?).into(),
 		})

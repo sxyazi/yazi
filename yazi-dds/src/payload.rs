@@ -21,7 +21,7 @@ impl<'a> Payload<'a> {
 	pub fn new(body: Ember<'a>) -> Self { Self { receiver: Id::ZERO, sender: BOOT.id, body } }
 
 	pub fn tab(&self) -> Id {
-		if self.receiver != 0 && self.receiver == self.sender { self.body.tab() } else { Id::ZERO }
+		if self.receiver.is_nz() && self.receiver == self.sender { self.body.tab() } else { Id::ZERO }
 	}
 
 	pub(super) fn flush(&self) -> Result<()> {
@@ -30,7 +30,7 @@ impl<'a> Payload<'a> {
 	}
 
 	pub(super) fn try_flush(&self) -> Result<()> {
-		let b = if self.receiver == 0 {
+		let b = if self.receiver.is_zero() {
 			BOOT.remote_events.contains(self.body.kind())
 		} else if let Ember::Custom(b) = &self.body {
 			BOOT.local_events.contains(&b.kind)

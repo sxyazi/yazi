@@ -1,4 +1,4 @@
-yazi_macro::mod_pub!(local r#virtual);
+yazi_macro::mod_pub!(local patch r#virtual);
 
 yazi_macro::mod_flat!(backend proxy refresher reporter watched watchee watcher);
 

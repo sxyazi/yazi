@@ -1,4 +1,4 @@
-use std::{io, sync::atomic::Ordering, time::Instant};
+use std::{io, mem::DropGuard, sync::atomic::Ordering, time::Instant};
 
 use anyhow::Result;
 use ratatui_core::{buffer::{Buffer, CellDiffOption}, layout::Position};
@@ -93,7 +93,7 @@ impl App {
 	where
 		F: FnOnce(&mut Core, &mut Raterm) -> io::Result<()>,
 	{
-		let mut guard = scopeguard::guard((core, term), |(core, term)| core.term = Some(term));
+		let mut guard = DropGuard::new((core, term), |(core, term)| core.term = Some(term));
 		let (core, term) = &mut *guard;
 
 		Lives::scope(&mut Ctx::active(core), |cx| {

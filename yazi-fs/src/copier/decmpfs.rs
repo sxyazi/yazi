@@ -1,6 +1,5 @@
-use std::{fs::{File, Metadata}, io, mem, os::{fd::AsRawFd, macos::fs::MetadataExt as _, unix::fs::MetadataExt}};
+use std::{fs::{File, Metadata}, io, mem::{self, DropGuard}, os::{fd::AsRawFd, macos::fs::MetadataExt as _, unix::fs::MetadataExt}};
 
-use scopeguard::guard;
 use strum::EnumIs;
 use yazi_ffi::{BsdFlags, Xattr};
 use yazi_shim::tokio::SenderExt;
@@ -213,7 +212,7 @@ impl<'a> ResourceFork<'a> {
 		copy.tx.ensure_open()?;
 
 		copy.progress.scale(logical_size, self.size);
-		let copy = &mut **guard(copy, |copy| copy.progress.unscale());
+		let copy = &mut **DropGuard::new(copy, |copy| copy.progress.unscale());
 
 		let (mut buf, mut written) = ([0; 128 * 1024], 0);
 		loop {
