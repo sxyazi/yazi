@@ -1,11 +1,10 @@
 use std::{ffi::OsString, io, os::windows::ffi::OsStringExt, path::PathBuf, ptr, sync::Arc};
 
 use hashbrown::HashSet;
-use scopeguard::defer;
 use tokio::sync::Notify;
 use windows_sys::Win32::{Foundation::{ERROR_MORE_DATA, ERROR_NO_MORE_FILES}, Storage::FileSystem::*, System::{Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode}, Ioctl::*, WindowsProgramming::{DRIVE_CDROM, DRIVE_FIXED, DRIVE_RAMDISK, DRIVE_REMOVABLE}}};
 use yazi_ffi::{device, mount::Monitor};
-use yazi_macro::{error, log_if_err};
+use yazi_macro::{defer, error, log_if_err};
 use yazi_shim::{bool_ok, handle_ok};
 
 use super::{Locked, Partition, Partitions};
@@ -32,7 +31,7 @@ impl Partitions {
 	pub(super) fn all() -> io::Result<Self> {
 		let mut mode = 0;
 		bool_ok(unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mut mode) })?;
-		defer! { unsafe { SetThreadErrorMode(mode, ptr::null_mut()); } };
+		defer! { unsafe { SetThreadErrorMode(mode, ptr::null_mut()); } }
 
 		let mut result = vec![];
 		let mut devices = HashSet::new();
@@ -57,7 +56,7 @@ impl Partitions {
 			Ok(handle) => handle,
 		};
 
-		defer! { unsafe { FindVolumeClose(handle); } };
+		defer! { unsafe { FindVolumeClose(handle); } }
 		loop {
 			let mut partition = Partition::volume(&name);
 			devices.extend(device::partition_id(&partition.src));

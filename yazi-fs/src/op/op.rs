@@ -5,7 +5,7 @@ use mlua::{UserData, UserDataFields};
 use strum::IntoStaticStr;
 use yazi_codegen::FromLuaOwned;
 use yazi_macro::{impl_data_any, relay};
-use yazi_shared::{id::{Id, Ids}, path::{PathBufDyn, PathLike}, url::{UrlBuf, UrlLike, UrlMapExt}};
+use yazi_shared::{id::{Id, Ids}, path::PathBufDyn, url::{UrlBuf, UrlLike, UrlMapExt}};
 use yazi_shim::{mlua::UserDataFieldsExt, strum::IntoStr};
 
 use crate::{file::File, files::Files};
@@ -82,34 +82,6 @@ impl FilesOp {
 				(false, false) => {
 					Self::Delete(t.clone(), o).emit();
 					Self::Upsert(t, n).emit();
-				}
-			}
-		}
-	}
-
-	pub fn mutate(ops: Vec<Self>) {
-		let mut trails: HashMap<_, (HashMap<_, _>, HashSet<_>)> = Default::default();
-		for op in ops {
-			match op {
-				Self::Upsert(t, map) => trails
-					.entry(t)
-					.or_default()
-					.0
-					.extend(map.into_iter().filter(|(k, f)| !k.is_empty() && !f.key().is_empty())),
-				Self::Delete(t, keys) => {
-					trails.entry(t).or_default().1.extend(keys.into_iter().filter(|k| !k.is_empty()))
-				}
-				_ => unreachable!(),
-			}
-		}
-		for (t, (u, d)) in trails {
-			match (u.is_empty(), d.is_empty()) {
-				(true, true) => {}
-				(true, false) => Self::Delete(t, d).emit(),
-				(false, true) => Self::Upsert(t, u).emit(),
-				(false, false) => {
-					Self::Delete(t.clone(), d).emit();
-					Self::Upsert(t, u).emit();
 				}
 			}
 		}

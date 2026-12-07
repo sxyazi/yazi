@@ -1,5 +1,6 @@
+use std::mem::DropGuard;
+
 use mlua::{ExternalError, MultiValue};
-use scopeguard::{ScopeGuard, guard};
 use tokio::{select, task};
 use tokio_util::task::AbortOnDropHandle;
 use yazi_binding::{r#async::{Async, AsyncHandle}, runtime::RuntimeSeed};
@@ -11,12 +12,12 @@ impl Runner {
 	/// The caller must provide a scope owned by this blocking VM.
 	pub fn evaluate(seed: RuntimeSeed, bytes: Vec<u8>, args: Vec<Data>) -> Async {
 		Async::AsyncBlocking(AsyncHandle::spawn(seed.name.clone(), async move {
-			let guard = guard(seed.scope.clone(), |scope| scope.cancel());
+			let guard = DropGuard::new(seed.scope.clone(), |scope| scope.cancel());
 			let result =
 				AbortOnDropHandle::new(task::spawn_blocking(move || Self::evaluate_do(seed, bytes, args)))
 					.await;
 
-			ScopeGuard::into_inner(guard);
+			DropGuard::dismiss(guard);
 			match result {
 				Ok(Err(e)) if e.downcast_ref().is_some_and(EvaluateError::is_cancelled) => None,
 				Ok(r) => Some(r),

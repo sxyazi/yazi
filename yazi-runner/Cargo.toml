@@ -32,7 +32,6 @@ hashbrown   = { workspace = true }
 inventory   = { workspace = true }
 mlua        = { workspace = true }
 parking_lot = { workspace = true }
-scopeguard  = { workspace = true }
 strum       = { workspace = true }
 syntect     = { workspace = true }
 thiserror   = { workspace = true }

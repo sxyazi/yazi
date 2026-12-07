@@ -4,10 +4,9 @@ use anyhow::{Context, Result, bail};
 use dispatch2::{DispatchObject, DispatchQueue};
 use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType, CFURL, ConcreteType};
 use objc2_disk_arbitration::{DADisk, DARegisterDiskAppearedCallback, DARegisterDiskDescriptionChangedCallback, DARegisterDiskDisappearedCallback, DASession, kDADiskDescriptionDeviceInternalKey, kDADiskDescriptionMediaRemovableKey, kDADiskDescriptionMediaSizeKey, kDADiskDescriptionVolumeKindKey, kDADiskDescriptionVolumeNameKey, kDADiskDescriptionVolumePathKey};
-use scopeguard::defer;
 use tokio::sync::Notify;
 use yazi_ffi::{IOIteratorNext, IOObjectRelease, IORegistryEntryCreateCFProperty, IOServiceGetMatchingServices, IOServiceMatching};
-use yazi_macro::error;
+use yazi_macro::{defer, error};
 use yazi_shared::natsort;
 
 use super::{Locked, Partition, Partitions};
@@ -118,7 +117,7 @@ impl Partitions {
 		if result != 0 {
 			bail!("Cannot get the IO matching services");
 		}
-		defer! { unsafe { IOObjectRelease(iterator); } };
+		defer! { unsafe { IOObjectRelease(iterator); } }
 
 		let mut names = vec![];
 		loop {
@@ -126,7 +125,7 @@ impl Partitions {
 			if service == 0 {
 				break;
 			}
-			defer! { unsafe { IOObjectRelease(service); } };
+			defer! { unsafe { IOObjectRelease(service); } }
 			if let Some(name) = Self::bsd_name(service).ok().filter(|s| s.as_bytes().starts_with(b"disk"))
 			{
 				names.push(name);

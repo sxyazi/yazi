@@ -1,6 +1,6 @@
 use std::{io, mem, ops::Deref, time::Duration};
 
-use hashbrown::{HashMap, hash_map::RawEntryMut};
+use hashbrown::HashMap;
 use tokio::{pin, sync::mpsc};
 use tokio_stream::{StreamExt, wrappers::UnboundedReceiverStream};
 use tokio_util::task::AbortOnDropHandle;
@@ -8,6 +8,8 @@ use yazi_fs::{Entries, file::File, files::Files, op::{FILES_TICKET, FilesOp}};
 use yazi_shared::{id::Id, url::{UrlBuf, UrlLike, UrlMapExt}};
 use yazi_shim::indexmap::IndexSet;
 use yazi_vfs::VfsEntries;
+
+use crate::patch::{Patch, Patches};
 
 #[derive(Clone)]
 pub struct Refresher {
@@ -26,7 +28,7 @@ impl Refresher {
 
 			loop {
 				tokio::select! {
-					Some(op) = rx.recv() => me_.handle(op, &mut entries).await,
+					Some(op) = rx.recv() => me_.handle(op, &mut entries),
 					_ = interval.tick() => {
 						for (_, entry) in entries.iter_mut().filter(|(u, _)| !u.auth().is_local()) {
 							entry.dirty = true;
@@ -40,46 +42,51 @@ impl Refresher {
 		me
 	}
 
-	async fn handle(&self, op: Op, entries: &mut HashMap<UrlBuf, Entry>) {
+	fn handle(&self, op: Op, entries: &mut HashMap<UrlBuf, Entry>) {
 		match op {
 			Op::Sync(files) => {
-				entries.retain(|url, _| files.contains(url));
+				for (_, mut entry) in entries.extract_if(|u, _| !files.contains(u)) {
+					entry.flush_patches();
+				}
 				for file in files {
 					entries.get_or_insert_with(file, Entry::new);
 				}
 			}
 			Op::Load(file) => {
-				let entry = match entries.raw_entry_mut().from_key(&file.url) {
-					RawEntryMut::Occupied(oe) if oe.get().busy != Id::ZERO => {
-						oe.into_mut().file = file;
-						return;
-					}
-					RawEntryMut::Occupied(mut oe) => {
-						oe.get_mut().file = file;
-						oe.into_mut()
-					}
-					RawEntryMut::Vacant(ve) => ve.insert(file.to_url(), Entry::new(file)).1,
-				};
+				let entry = entries.get_or_insert_default(&file);
+				entry.file = file;
+
+				if entry.busy.is_nz() {
+					return;
+				}
 
 				(entry.dirty, entry.report, entry.force, entry.stream) = (true, true, true, true);
 				self.spawn(entry);
 			}
 			Op::Refresh { file, force } => {
-				let entry = match entries.raw_entry_mut().from_key(&file.url) {
-					RawEntryMut::Occupied(oe) if !force && oe.get().busy != Id::ZERO => {
-						oe.into_mut().file = file;
-						return;
-					}
-					RawEntryMut::Occupied(mut oe) => {
-						oe.get_mut().file = file;
-						oe.into_mut()
-					}
-					RawEntryMut::Vacant(ve) => ve.insert(file.to_url(), Entry::new(file)).1,
-				};
+				let entry = entries.get_or_insert_default(&file);
+				entry.file = file;
+
+				if !force && entry.busy.is_nz() {
+					return;
+				}
 
 				(entry.dirty, entry.report, entry.force, entry.stream) =
 					(true, true, entry.force || force, false);
 				self.spawn(entry);
+			}
+			Op::Recheck(url) => {
+				if let Some(entry) = entries.get_mut(&url).filter(|e| e.handle.is_some()) {
+					entry.dirty = true;
+					self.spawn(entry);
+				}
+			}
+			Op::Patch(dir, patch) => {
+				if let Some(entry) = entries.get_mut(&dir).filter(|e| e.busy.is_nz()) {
+					entry.patches.push((dir, patch));
+				} else {
+					patch.emit(dir);
+				}
 			}
 			Op::Done(mut prev, result) => {
 				let Some(entry) = entries.get_mut(&prev.url) else { return };
@@ -114,13 +121,14 @@ impl Refresher {
 				}
 
 				entry.busy = Id::ZERO;
+				entry.flush_patches();
 				self.spawn(entry); // A new request may have arrived while this entry was busy.
 			}
 		}
 	}
 
 	fn spawn(&self, entry: &mut Entry) {
-		if !entry.dirty || entry.busy != Id::ZERO {
+		if !entry.dirty || entry.busy.is_nz() {
 			return;
 		}
 
@@ -133,22 +141,18 @@ impl Refresher {
 					return Ok(RefreshResponse::Skip);
 				}
 
-				if prev.stream {
-					Self::spawn_part(&mut prev).await
-				} else {
-					Self::spawn_full(&mut prev).await
-				}
+				if prev.stream { Self::spawn_part(&prev).await } else { Self::spawn_full(&prev).await }
 			}
 			.await;
 			tx.send(Op::Done(prev, result)).ok();
 		})));
 	}
 
-	async fn spawn_full(prev: &mut Entry) -> io::Result<RefreshResponse> {
+	async fn spawn_full(prev: &Entry) -> io::Result<RefreshResponse> {
 		Ok(RefreshResponse::Full(Entries::from_dir_bulk(&prev.url).await?))
 	}
 
-	async fn spawn_part(prev: &mut Entry) -> io::Result<RefreshResponse> {
+	async fn spawn_part(prev: &Entry) -> io::Result<RefreshResponse> {
 		FilesOp::Part(prev.to_url(), Files::default(), prev.busy).emit();
 
 		let rx = UnboundedReceiverStream::new(Entries::from_dir(&prev.url).await?)
@@ -167,6 +171,14 @@ impl Refresher {
 
 	pub fn load(&self, file: impl Into<File>) { self.tx.send(Op::Load(file.into())).ok(); }
 
+	pub(super) fn recheck(&self, url: impl Into<UrlBuf>) {
+		self.tx.send(Op::Recheck(url.into())).ok();
+	}
+
+	pub(super) fn patch(&self, patches: Patches) {
+		self.request(patches.into_iter().map(|(dir, patch)| Op::Patch(dir, patch)));
+	}
+
 	pub fn request<I>(&self, ops: I)
 	where
 		I: IntoIterator,
@@ -184,6 +196,8 @@ pub enum Op {
 	Sync(IndexSet<File>),
 	Load(File),
 	Refresh { file: File, force: bool },
+	Recheck(UrlBuf),
+	Patch(UrlBuf, Patch),
 	Done(Entry, io::Result<RefreshResponse>),
 }
 
@@ -201,13 +215,14 @@ pub enum RefreshResponse {
 // --- Entry
 #[derive(Default)]
 pub struct Entry {
-	file:   File,
-	busy:   Id,
-	dirty:  bool,
-	report: bool,
-	force:  bool,
-	stream: bool,
-	handle: Option<AbortOnDropHandle<()>>,
+	file:    File,
+	busy:    Id,
+	dirty:   bool,
+	report:  bool,
+	force:   bool,
+	stream:  bool,
+	handle:  Option<AbortOnDropHandle<()>>,
+	patches: Vec<(UrlBuf, Patch)>,
 }
 
 impl Deref for Entry {
@@ -221,15 +236,17 @@ impl Entry {
 
 	fn turn(&mut self) -> Self {
 		self.busy = FILES_TICKET.next();
+		self.dirty = false;
 
 		Self {
-			file:   self.file.clone(),
-			busy:   self.busy,
-			dirty:  mem::take(&mut self.dirty),
+			file: self.file.clone(),
+			busy: self.busy,
 			report: mem::take(&mut self.report),
-			force:  mem::take(&mut self.force),
+			force: mem::take(&mut self.force),
 			stream: mem::take(&mut self.stream),
-			handle: None,
+			..Default::default()
 		}
 	}
+
+	fn flush_patches(&mut self) { self.patches.drain(..).for_each(|(dir, patch)| patch.emit(dir)); }
 }

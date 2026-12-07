@@ -179,7 +179,7 @@ impl Folder {
 		} else if self.stage.is_loaded() {
 			// The directory is already loaded: check whether it changed.
 			Op::Refresh { file, force: false }
-		} else if self.entries.ticket() != Id::ZERO {
+		} else if self.entries.ticket().is_nz() {
 			// Loading has already started: do not start another partial load.
 			Op::Refresh { file, force: false }
 		} else {

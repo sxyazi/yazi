@@ -89,7 +89,7 @@ impl Pubsub {
 		}
 
 		let kind = body.kind();
-		if receiver == 0 && Self::any_remote_own(kind) {
+		if receiver.is_zero() && Self::any_remote_own(kind) {
 			Client::push(body)?;
 		} else if PEERS.read().get(&receiver).is_some_and(|c| c.able(kind)) {
 			Client::push(body.with_receiver(receiver))?;

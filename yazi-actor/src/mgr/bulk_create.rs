@@ -1,13 +1,12 @@
 use std::{fmt::{self, Display}, io::{self, Read, Write}, path::{MAIN_SEPARATOR, Path}};
 
 use anyhow::{Result, anyhow};
-use scopeguard::defer;
 use yazi_binding::Permit;
 use yazi_config::{YAZI, opener::OpenerRuleArc};
 use yazi_core::Ctx;
 use yazi_dds::Pubsub;
 use yazi_fs::{engine::{Engine, RwFile, local::Local}, files::Files, op::FilesOp, splatter::Splatter};
-use yazi_macro::{log_if_err, succ, writef};
+use yazi_macro::{defer, log_if_err, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
@@ -37,9 +36,7 @@ impl Actor for BulkCreate {
 
 			defer! {
 				let tmp = tmp.clone();
-				tokio::spawn(async move {
-					Local::regular(&tmp).remove_file().await
-				});
+				tokio::spawn(async move { Local::regular(&tmp).remove_file().await });
 			}
 
 			TasksProxy::process_exec(ShellOpt {

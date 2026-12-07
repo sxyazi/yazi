@@ -33,7 +33,7 @@ impl PluginOpt {
 	pub fn new(name: impl Into<CompactString>) -> Self {
 		let mut name = name.into();
 
-		name.truncate(name.strip_suffix(".main").unwrap_or(&name).len());
+		name.truncate(name.trim_suffix(".main").len());
 		Self { name, ..Default::default() }
 	}
 

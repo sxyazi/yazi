@@ -14,7 +14,13 @@ impl Id {
 	pub const fn get(self) -> u64 { self.0 }
 
 	#[inline]
-	pub fn nz(self) -> Option<Self> { (self != Self::ZERO).then_some(self) }
+	pub const fn is_zero(self) -> bool { self.0 == 0 }
+
+	#[inline]
+	pub const fn is_nz(self) -> bool { !self.is_zero() }
+
+	#[inline]
+	pub fn nz(self) -> Option<Self> { self.is_nz().then_some(self) }
 
 	pub fn unique() -> Self { Self(crate::timestamp_us()) }
 }

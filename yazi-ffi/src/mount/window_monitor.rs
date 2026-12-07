@@ -1,6 +1,5 @@
-use std::{io, ptr, sync::Arc};
+use std::{io, mem::DropGuard, ptr, sync::Arc};
 
-use scopeguard::{ScopeGuard, guard};
 use tokio::sync::Notify;
 use windows_sys::Win32::{Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM}, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*};
 use yazi_shim::{bool_ok, nz_ok};
@@ -26,7 +25,7 @@ impl WindowMonitor {
 		};
 
 		nz_ok(unsafe { RegisterClassW(&class) })?;
-		let instance = guard(instance, |instance| unsafe {
+		let instance = DropGuard::new(instance, |instance| unsafe {
 			UnregisterClassW(Self::NAME, instance);
 		});
 
@@ -49,7 +48,7 @@ impl WindowMonitor {
 		};
 		bool_ok(!window.is_null() as _)?;
 
-		Ok(Self { window, instance: ScopeGuard::into_inner(instance), notify })
+		Ok(Self { window, instance: DropGuard::dismiss(instance), notify })
 	}
 
 	unsafe extern "system" fn on_event(window: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {

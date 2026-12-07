@@ -1,7 +1,6 @@
-use std::{io, pin::pin};
+use std::{io, mem::DropGuard, pin::pin};
 
 use mlua::{FromLua, FromLuaMulti, ObjectLike};
-use scopeguard::defer;
 use tokio::{select, sync::mpsc};
 use yazi_shared::scope::ScopeLike;
 use yazi_shim::fs::Error as FsError;
@@ -13,8 +12,7 @@ impl Runner {
 	where
 		T: FromLua + Send + 'static,
 	{
-		let scope = job.to_scope();
-		defer! { scope.cancel(); }
+		let _scope = DropGuard::new(job.to_scope(), |scope| scope.cancel());
 
 		match LOADER.ensure(&job.service.name, |_| ()).await {
 			Ok(()) => Self::provide_do(job).await,
@@ -58,8 +56,7 @@ impl Runner {
 	where
 		T: FromLua + Send + 'static,
 	{
-		let scope = job.to_scope();
-		defer! { scope.cancel(); }
+		let scope = DropGuard::new(job.to_scope(), |scope| scope.cancel());
 
 		let mut fut = pin!(Self::provide_stream_do(job, tx.clone()));
 		let result = select! {

@@ -5,11 +5,10 @@ use notify::Result;
 use tokio::{pin, sync::mpsc::UnboundedReceiver};
 use tokio_stream::{StreamExt, wrappers::UnboundedReceiverStream};
 use yazi_binding::time::Time;
-use yazi_fs::op::FilesOp;
-use yazi_shared::{strand::StrandBuf, url::{UrlBuf, UrlLike}};
+use yazi_shared::{strand::StrandBuf, url::{AsUrl, UrlBuf, UrlLike}};
 use yazi_vfs::{Stamp, engine};
 
-use crate::{MgrProxy, WATCHER, Watchee};
+use crate::{MgrProxy, Refresher, Reporter, WATCHER, Watchee, patch::Patches};
 
 pub(crate) struct Virtual;
 
@@ -20,17 +19,21 @@ pub(crate) enum VirtualReport {
 }
 
 impl Virtual {
-	pub(crate) fn serve(rx: UnboundedReceiver<VirtualReport>) -> Self {
-		tokio::spawn(Self::changed(rx));
+	pub(crate) fn serve(rx: UnboundedReceiver<VirtualReport>, reporter: Reporter) -> Self {
+		tokio::spawn(Self::changed(rx, reporter.refresher));
 
 		Self
 	}
 
-	pub(crate) fn watch(&mut self, _watchee: &mut Watchee) -> Result<()> { Ok(()) }
+	pub(crate) fn watch(&mut self, _watchee: &Watchee) -> Result<()> { Ok(()) }
 
 	pub(crate) fn unwatch(&mut self, _watchee: &Watchee) -> Result<()> { Ok(()) }
 
-	async fn changed(rx: UnboundedReceiver<VirtualReport>) {
+	pub(crate) fn sync(&mut self) {}
+
+	pub(crate) fn on_watch(&mut self, _url: impl AsUrl) {}
+
+	async fn changed(rx: UnboundedReceiver<VirtualReport>, refresher: Refresher) {
 		let rx = UnboundedReceiverStream::new(rx).chunks_timeout(1000, Duration::from_millis(250));
 		pin!(rx);
 
@@ -51,8 +54,8 @@ impl Virtual {
 
 			let _permit = WATCHER.acquire().await.unwrap();
 
-			let mut ops = Vec::with_capacity(urls.len());
-			let mut ups = Vec::with_capacity(urls.len());
+			let mut patches = Patches::default();
+			let mut ups = Vec::new();
 
 			for (url, upload) in urls {
 				let Some((trail, key)) = url.pair() else { continue };
@@ -60,7 +63,7 @@ impl Virtual {
 				let mut file = match engine::file(&url).await {
 					Ok(file) => file,
 					Err(e) if e.kind() == io::ErrorKind::NotFound => {
-						ops.push(FilesOp::Delete(trail.into(), [key.into()].into()));
+						patches.delete(trail, key);
 						continue;
 					}
 					Err(e) => {
@@ -69,18 +72,21 @@ impl Virtual {
 					}
 				};
 
-				if upload && file.is_file() {
+				let upload = upload && file.is_file();
+				if upload {
 					file.stat.ctime = Some(Time::now());
-					ops.push(FilesOp::Upsert(trail.into(), [(key.into(), file)].into()));
-					ups.push(url);
-					continue;
 				}
 
-				ops.push(FilesOp::Upsert(trail.into(), [(key.into(), file)].into()));
+				patches.upsert(trail, key, file);
+				if upload {
+					ups.push(url);
+				}
 			}
 
-			FilesOp::mutate(ops);
-			MgrProxy::upload(ups);
+			refresher.patch(patches);
+			if !ups.is_empty() {
+				MgrProxy::upload(ups);
+			}
 		}
 	}
 }

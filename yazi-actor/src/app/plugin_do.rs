@@ -1,9 +1,8 @@
 use anyhow::Result;
 use mlua::ObjectLike;
-use scopeguard::defer;
 use yazi_binding::{runtime::RuntimeSeed, runtime_mut};
 use yazi_core::{Ctx, app::{PluginMethod, PluginMode}};
-use yazi_macro::{log_if_err, succ, warn};
+use yazi_macro::{defer, log_if_err, succ, warn};
 use yazi_parser::app::PluginDoForm;
 use yazi_plugin::LUA;
 use yazi_runner::{entry::EntryJob, loader::{LOADER, Loader}};

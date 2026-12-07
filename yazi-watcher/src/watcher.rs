@@ -17,7 +17,7 @@ impl Watcher {
 		let last = LastValue::default();
 		let refresher = Refresher::serve();
 
-		let backend = Backend::serve();
+		let backend = Backend::serve(refresher.clone());
 		let reporter = backend.reporter.clone();
 
 		tokio::spawn(Self::run(last.clone(), backend));
@@ -43,8 +43,8 @@ impl Watcher {
 			files.insert(file);
 		}
 
-		self.last.set(urls);
 		self.refresher.sync(files);
+		self.last.set(urls);
 	}
 
 	pub fn report<'a, I>(&self, urls: I)
@@ -70,7 +70,7 @@ impl Watcher {
 		let mut new: IndexSet<_> = stream::iter(urls).then(Watchee::new).collect().await;
 		let old = WATCHED.read();
 
-		let to_unwatch = old.difference(&new).map(Watchee::to_static).collect();
+		let to_unwatch = old.difference(&new).cloned().collect();
 		new.retain(|watchee| !old.contains(watchee));
 
 		(to_unwatch, new)
@@ -88,9 +88,9 @@ impl Watcher {
 					Err(e) => error!("Unwatch failed: {e:?}"),
 				}
 			}
-			for mut watchee in to_watch {
-				match backend.watch(&mut watchee) {
-					Ok(()) => WATCHED.write().insert(watchee),
+			for watchee in to_watch {
+				match backend.watch(&watchee) {
+					Ok(()) => backend.on_watch(WATCHED.write().insert(watchee)),
 					Err(e) if matches!(e.kind, notify::ErrorKind::PathNotFound) => {}
 					Err(e) => error!("Watch failed: {e:?}"),
 				}

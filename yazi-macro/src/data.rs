@@ -78,7 +78,7 @@ macro_rules! impl_data_any {
 			if id == TypeId::of::<Self>() { return Ok(self); }
 			$(
 				if id == TypeId::of::<$target>() {
-					return Ok(Box::new(<Self as Into<$target>>::into(*self)));
+					return Ok(Box::map(self, <Self as Into<$target>>::into));
 				}
 			)*
 			Err(self)

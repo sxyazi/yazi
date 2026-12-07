@@ -1,7 +1,8 @@
 use notify::Result;
 use tokio::sync::mpsc;
+use yazi_shared::url::AsUrl;
 
-use crate::{Reporter, WATCHED, Watchee, local::{self, LINKED, Linked}, r#virtual};
+use crate::{Refresher, Reporter, Watchee, local, r#virtual};
 
 pub(crate) struct Backend {
 	local:               local::Local,
@@ -10,7 +11,7 @@ pub(crate) struct Backend {
 }
 
 impl Backend {
-	pub(crate) fn serve() -> Self {
+	pub(crate) fn serve(refresher: Refresher) -> Self {
 		#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 		yazi_fs::mounts::Partitions::monitor(&yazi_fs::mounts::PARTITIONS, || {
 			crate::MgrProxy::watch();
@@ -20,16 +21,16 @@ impl Backend {
 
 		let (local_tx, local_rx) = mpsc::unbounded_channel();
 		let (virtual_tx, virtual_rx) = mpsc::unbounded_channel();
-		let reporter = Reporter { local_tx, virtual_tx };
+		let reporter = Reporter { local_tx, virtual_tx, refresher };
 
 		Self {
 			local: local::Local::serve(local_rx, reporter.clone()),
-			r#virtual: r#virtual::Virtual::serve(virtual_rx),
+			r#virtual: r#virtual::Virtual::serve(virtual_rx, reporter.clone()),
 			reporter,
 		}
 	}
 
-	pub(super) fn watch(&mut self, watchee: &mut Watchee) -> Result<()> {
+	pub(super) fn watch(&mut self, watchee: &Watchee) -> Result<()> {
 		match watchee {
 			Watchee::Local(..) => self.local.watch(watchee),
 			Watchee::Virtual(_) => self.r#virtual.watch(watchee),
@@ -43,8 +44,14 @@ impl Backend {
 		}
 	}
 
-	pub(super) async fn sync(self) -> Self {
-		Linked::sync(&LINKED, &WATCHED).await;
+	pub(super) async fn sync(mut self) -> Self {
+		self.local.sync().await;
+		self.r#virtual.sync();
 		self
+	}
+
+	pub(super) fn on_watch(&mut self, url: impl AsUrl) {
+		self.local.on_watch(url.as_url());
+		self.r#virtual.on_watch(url.as_url());
 	}
 }

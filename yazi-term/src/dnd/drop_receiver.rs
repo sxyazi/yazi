@@ -1,6 +1,5 @@
-use std::{io::{self, ErrorKind}, time::Duration};
+use std::{io::{self, ErrorKind}, mem::DropGuard, time::Duration};
 
-use scopeguard::guard;
 use tokio::{sync::mpsc::{self, error::TryRecvError}, time::timeout};
 use yazi_macro::writef;
 use yazi_tty::{TTY, sequence::ReadDrop};
@@ -14,7 +13,7 @@ impl DropReceiver {
 	where
 		F: AsyncFnMut(DropBatch) -> io::Result<()>,
 	{
-		let mut rx = guard(DropState::register((mime, idx))?, DropState::unregister);
+		let mut rx = DropGuard::new(DropState::register((mime, idx))?, DropState::unregister);
 		writef!(TTY.lockout(), "{}", ReadDrop::File { idx, mime })?;
 
 		while let Some(batch) = Self::recv_batch(&mut rx).await? {

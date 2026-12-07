@@ -1,6 +1,5 @@
-use std::{env, ffi::OsStr, fs, io::{self, ErrorKind, Read}, path::{Path, PathBuf}, time::Duration};
+use std::{env, ffi::OsStr, fs, io::{self, ErrorKind, Read}, mem::DropGuard, path::{Path, PathBuf}, time::Duration};
 
-use scopeguard::{ScopeGuard, guard};
 use windows::{Win32::{Foundation::*, System::Com::*, UI::Shell::*}, core::PCWSTR};
 use yazi_binding::time::Time;
 use yazi_ffi::Com;
@@ -31,7 +30,7 @@ impl Trash {
 
 		let tmp =
 			unique_dir(env::temp_dir().join(format!(".yazi-trash-{:016x}", rand::random::<u64>())))?;
-		let tmp = guard(tmp, |p| _ = fs::remove_dir_all(p));
+		let tmp = DropGuard::new(tmp, |p| _ = fs::remove_dir_all(p));
 
 		let path = tmp.join(name);
 		if stat.is_dir_like() {
@@ -40,13 +39,13 @@ impl Trash {
 			fs::File::create_new(&path)?;
 		}
 
-		let item = guard(ShellItem::new(&path)?.recycle()?, |i| _ = i.delete());
+		let item = DropGuard::new(ShellItem::new(&path)?.recycle()?, |i| _ = i.delete());
 		let id = TrashId::new(item.display_name(SIGDN_PARENTRELATIVEPARSING)?, PathBuf::new())?;
 
 		let entry = item.entry(id, Some(original.into()))?;
 		Self::write_info(&entry, original, Some(stat.len))?;
 
-		ScopeGuard::into_inner(item);
+		DropGuard::dismiss(item);
 		Ok(entry)
 	}
 

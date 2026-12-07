@@ -1,7 +1,6 @@
-use std::{env, ffi::OsStr, fs::{self, DirBuilder, OpenOptions}, hash::Hash, io::{self, ErrorKind, Write}, os::unix::{ffi::OsStrExt, fs::{DirBuilderExt, MetadataExt, OpenOptionsExt}}, path::{Path, PathBuf}};
+use std::{env, ffi::OsStr, fs::{self, DirBuilder, OpenOptions}, hash::Hash, io::{self, ErrorKind, Write}, mem::DropGuard, os::unix::{ffi::OsStrExt, fs::{DirBuilderExt, MetadataExt, OpenOptionsExt}}, path::{Path, PathBuf}};
 
 use percent_encoding::percent_encode;
-use scopeguard::{ScopeGuard, guard};
 use trash::os_limited;
 use yazi_macro::ok_or_not_found;
 use yazi_shim::{OsStrExt2, Twox128, Uzers, path::OsPathExt};
@@ -48,8 +47,12 @@ impl Trash {
 		// /home/alice/Downloads/cat.jpg -> /home/alice/.local/share/Trash
 		let mp = mounts.mount_point(original).unwrap_or(Path::new("/"));
 		if mp == mounts.mount_point(home.canonicalize_partial()?).unwrap_or(Path::new("/")) {
-			return self.create_in(home, name, stat, original);
+			return self.create_in(home, name, stat, original, original);
 		}
+
+		let Ok(Some(rel)) = original.strip_prefix(mp).map(|p| p.non_empty()) else {
+			return Err(io::Error::new(ErrorKind::InvalidInput, "invalid trash original path"));
+		};
 
 		let uid = Uzers::uid();
 		let root = if let parent = mp.join(".Trash")
@@ -68,11 +71,11 @@ impl Trash {
 			mp.join(format!(".Trash-{uid}"))
 		};
 
-		match self.create_in(&root, name, stat, original) {
+		match self.create_in(&root, name, stat, original, rel) {
 			// Permission denied preparing the per-mount trash: retry at the home trash root.
 			// /mnt/disk/cat.jpg -> /home/alice/.local/share/Trash
 			Err(e) if e.kind() == ErrorKind::PermissionDenied => {
-				self.create_in(home, name, stat, original)
+				self.create_in(home, name, stat, original, original)
 			}
 			result => result,
 		}
@@ -84,6 +87,7 @@ impl Trash {
 		name: &OsStr,
 		stat: Stat,
 		original: &Path,
+		stored: &Path,
 	) -> io::Result<TrashEntry> {
 		for dir in [root.join("files"), root.join("info")] {
 			DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
@@ -98,12 +102,12 @@ impl Trash {
 			let backing = root.join("files").join(info.file_stem().unwrap());
 
 			let entry = TrashEntry::top(info, backing, Some(original.into()))?;
-			let entry = guard(entry, |ent| _ = fs::remove_file(ent.top()));
+			let entry = DropGuard::new(entry, |ent| _ = fs::remove_file(ent.top()));
 
 			writeln!(
 				file,
 				"[Trash Info]\nPath={}\nDeletionDate={}",
-				percent_encode(original.as_os_str().as_bytes(), ENCODE),
+				percent_encode(stored.as_os_str().as_bytes(), ENCODE),
 				chrono::Local::now().format("%Y-%m-%dT%H:%M:%S")
 			)?;
 
@@ -112,7 +116,7 @@ impl Trash {
 			} else {
 				fs::File::create_new(&entry.backing).map(drop)
 			} {
-				Ok(()) => return Ok(ScopeGuard::into_inner(entry)),
+				Ok(()) => return Ok(DropGuard::dismiss(entry)),
 				Err(e) if e.kind() == ErrorKind::AlreadyExists => skipped.push(entry),
 				Err(e) => return Err(e),
 			}

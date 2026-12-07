@@ -27,6 +27,7 @@ pub(crate) fn compose() -> Composer<ComposerGet> {
 			b"cwd" => cwd(lua)?,
 			b"expand_url" => expand_url(lua)?,
 			b"file" => file(lua)?,
+			b"hardlink" => hardlink(lua)?,
 			b"lstat" => lstat(lua)?,
 			b"move" => r#move(lua)?,
 			b"move_stream" => move_stream(lua)?,
@@ -192,6 +193,15 @@ fn expand_url(lua: &Lua) -> mlua::Result<Function> {
 fn file(lua: &Lua) -> mlua::Result<Function> {
 	lua.create_async_function(|_, url: UrlRef| async move {
 		Ok(engine::file(&*url).await.map_err(Error::from))
+	})
+}
+
+fn hardlink(lua: &Lua) -> mlua::Result<Function> {
+	lua.create_async_function(|lua, (original, link): (UrlRef, UrlRef)| async move {
+		match engine::hardlink(&*original, &*link, false, false).await {
+			Ok(()) => true.into_lua_multi(&lua),
+			Err(e) => (false, Error::from(e)).into_lua_multi(&lua),
+		}
 	})
 }
 
