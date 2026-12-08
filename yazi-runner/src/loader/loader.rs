@@ -6,7 +6,7 @@ use mlua::{ExternalError, Lua, Table, chunk::ChunkMode};
 use parking_lot::RwLock;
 use yazi_fs::{Xdg, engine::local::Local};
 use yazi_macro::plugin_preset as preset;
-use yazi_shim::{CompactString, bytes::BytesExt, cell::RoCell, log::LOG_LEVEL};
+use yazi_shim::{CompactString, StrExt, cell::RoCell, log::LOG_LEVEL};
 
 use super::Chunk;
 
@@ -191,8 +191,8 @@ impl Loader {
 		let (plugin, entry) =
 			if let Some((a, b)) = name.split_once(".") { (a, b) } else { (name, "main") };
 
-		ensure!(plugin.as_bytes().kebab_cased(), "Plugin name `{plugin}` must be in kebab-case");
-		ensure!(entry.as_bytes().kebab_cased(), "Entry name `{entry}` must be in kebab-case");
+		ensure!(plugin.kebab_cased(), "Plugin name `{plugin}` must be in kebab-case");
+		ensure!(entry.kebab_cased(), "Entry name `{entry}` must be in kebab-case");
 		Ok((name, plugin, entry))
 	}
 }

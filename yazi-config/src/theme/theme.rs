@@ -288,7 +288,7 @@ where
 	D: Deserializer<'de>,
 {
 	let mut path = PathBuf::deserialize(deserializer)?;
-	if !path.as_os_str().is_empty() {
+	if !path.is_empty() {
 		path = sanitize_path(path).ok_or_else(|| {
 			de::Error::custom("syntect_theme must be either empty or an absolute path.")
 		})?;

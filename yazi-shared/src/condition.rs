@@ -136,7 +136,7 @@ impl Condition {
 			}
 		}
 
-		if stack.len() == 1 { Some(stack[0]) } else { None }
+		if let [value] = stack[..] { Some(value) } else { None }
 	}
 }
 

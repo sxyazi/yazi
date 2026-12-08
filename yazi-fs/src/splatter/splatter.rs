@@ -131,7 +131,7 @@ impl<T: Splatable> Splatter<T> {
 	) -> mlua::Result<()> {
 		let mut first = true;
 		let visit = |file: &File| {
-			if !mem::replace(&mut first, false) {
+			if !mem::take(&mut first) {
 				buf.push(b' ');
 			}
 			Self::visit_file(file, c, buf);
@@ -159,9 +159,7 @@ impl<T> Splatter<T> {
 			if c != b'%' {
 				continue;
 			}
-			while matches!(it.peek(), Some(b't' | b'T')) {
-				it.next();
-			}
+			while it.next_if(|&b| matches!(b, b't' | b'T')).is_some() {}
 			if matches!(it.next(), Some(b's' | b'S' | b'd' | b'D'))
 				&& Self::consume_digit(&mut it).unwrap_or(0) == 0
 			{
@@ -173,9 +171,7 @@ impl<T> Splatter<T> {
 
 	fn consume_digit(it: &mut Iter) -> Option<usize> {
 		fn next(it: &mut Iter) -> Option<usize> {
-			let n = char::from(*it.peek()?).to_digit(10)? as usize;
-			it.next();
-			Some(n)
+			it.next_if_map(|b| char::from(b).to_digit(10).map(|n| n as usize).ok_or(b))
 		}
 
 		let mut sum = next(it)?;

@@ -31,8 +31,7 @@ impl dyn DataAny {
 	}
 
 	pub(crate) fn downcast<T: 'static>(self: Box<Self>) -> Result<Box<T>, Box<dyn Any>> {
-		let id = TypeId::of::<T>();
-		self.into_any(id).map_or_else(|me| Err(me as Box<dyn Any>), |a| a.downcast::<T>())
+		self.into_any(TypeId::of::<T>()).map_err(|me| me as Box<dyn Any>)?.downcast()
 	}
 }
 

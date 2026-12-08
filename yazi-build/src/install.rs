@@ -22,7 +22,7 @@ impl Install {
 	}
 
 	fn bin_dir(self) -> Result<PathBuf> {
-		if !self.bin_dir.as_os_str().is_empty() {
+		if !self.bin_dir.is_empty() {
 			return Ok(self.bin_dir);
 		}
 		cargo_bin_dir()

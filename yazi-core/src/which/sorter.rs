@@ -31,25 +31,24 @@ impl WhichSorter {
 		let mut indices = Vec::with_capacity(items.len());
 		let mut entities = Vec::with_capacity(items.len());
 		for (i, ctrl) in items.iter().enumerate() {
-			indices.push(i);
-			entities.push(match self.by {
+			let mut ent = match self.by {
 				SortBy::None => unreachable!(),
-				SortBy::Key => Cow::Owned(ctrl.on()),
+				SortBy::Key => ctrl.on().into(),
 				SortBy::Desc => ctrl.desc_or_run(),
-			});
+			};
+
+			if self.translit
+				&& let Cow::Owned(s) = ent.as_bytes().transliterate()
+			{
+				ent = Cow::Owned(s);
+			}
+
+			indices.push(i);
+			entities.push(ent);
 		}
 
 		indices.sort_unstable_by(|&a, &b| {
-			let ordering = if !self.translit {
-				natsort(entities[a].as_bytes(), entities[b].as_bytes(), !self.sensitive)
-			} else {
-				natsort(
-					entities[a].as_bytes().transliterate().as_bytes(),
-					entities[b].as_bytes().transliterate().as_bytes(),
-					!self.sensitive,
-				)
-			};
-
+			let ordering = natsort(entities[a].as_bytes(), entities[b].as_bytes(), !self.sensitive);
 			if self.reverse { ordering.reverse() } else { ordering }
 		});
 

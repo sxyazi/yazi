@@ -8,7 +8,7 @@ use yazi_shim::tokio::net::{UnixStream, UnixStreamExt};
 use super::{HttpBody, HttpRequest, HttpResponse, HttpSpec};
 
 pub(super) async fn send(request: HttpRequest) -> io::Result<HttpResponse> {
-	if !request.socket.as_os_str().is_empty() {
+	if !request.socket.is_empty() {
 		return send_uds(request).await;
 	}
 

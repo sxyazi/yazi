@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use twox_hash::XxHash3_128;
 use yazi_fs::Xdg;
-use yazi_shim::{StrExt, bytes::BytesExt};
+use yazi_shim::StrExt;
 
 #[derive(Clone, Default)]
 pub(crate) struct Dependency {
@@ -75,7 +75,7 @@ impl Dependency {
 			if let Ok(name) = dent.file_name().into_string()
 				&& let Some(stripped) = name.strip_suffix(".lua")
 				&& stripped != "main"
-				&& stripped.as_bytes().kebab_cased()
+				&& stripped.kebab_cased()
 			{
 				files.push(name);
 			}
@@ -104,7 +104,7 @@ impl FromStr for Dependency {
 
 		let child = child.non_empty();
 		let name = child.unwrap_or(repo);
-		if !name.as_bytes().kebab_cased() {
+		if !name.kebab_cased() {
 			bail!("Package name `{name}` must be in kebab-case")
 		}
 

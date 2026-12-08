@@ -102,7 +102,7 @@ impl Actor for EscapeFilter {
 			succ!(false);
 		}
 
-		act!(mgr:filter_do, cx)?;
+		act!(mgr:filter_do, cx, true)?;
 		render!();
 		succ!(true);
 	}

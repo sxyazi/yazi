@@ -107,7 +107,7 @@ impl Client {
 				}
 			}
 
-			if mem::replace(&mut first, false) && server.is_some() {
+			if mem::take(&mut first) && server.is_some() {
 				continue;
 			}
 			time::sleep(time::Duration::from_secs(1)).await;

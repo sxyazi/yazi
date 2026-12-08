@@ -29,9 +29,10 @@ impl Casefold {
 		})?;
 
 		// The name offset is relative to the attrreference following the length word.
-		let len = u32::from_ne_bytes(buf[..4].try_into().unwrap()) as usize;
-		let start = 4 + i32::from_ne_bytes(buf[4..8].try_into().unwrap()) as i64;
-		let end = start + u32::from_ne_bytes(buf[8..12].try_into().unwrap()) as i64;
+		let (words, _) = buf.as_chunks();
+		let len = u32::from_ne_bytes(words[0]) as usize;
+		let start = 4 + i32::from_ne_bytes(words[1]) as i64;
+		let end = start + u32::from_ne_bytes(words[2]) as i64;
 		let name = buf
 			.get(..len)
 			.and_then(|b| b.get(start as usize..end as usize))

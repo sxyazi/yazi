@@ -80,9 +80,9 @@ regex-syntax           = "0.8.12"
 reqwest                = { version = "0.13.5", default-features = false, features = [ "rustls-no-provider", "stream", "multipart" ] }
 rustls                 = { version = "0.23.48", default-features = false, features = [ "ring", "std" ] }
 rustix                 = { version = "1.1.6", default-features = false, features = [ "std", "fs", "mm", "shm", "stdio", "termios", "event", "process", "system", "net" ] }
-russh                  = { version = "0.66.0", default-features = false, features = [ "ring", "rsa" ] }
+russh                  = { version = "0.66.1", default-features = false, features = [ "ring", "rsa" ] }
 serde                  = { version = "1.0.229", features = [ "derive" ] }
-serde_json             = "1.0.154"
+serde_json             = "1.0.157"
 serde_with             = "3.25.0"
 strum                  = { version = "0.28.0", features = [ "derive" ] }
 syntect                = { version = "5.3.0", default-features = false, features = [ "parsing", "plist-load", "regex-onig" ] }

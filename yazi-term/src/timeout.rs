@@ -10,13 +10,10 @@ impl Timeout {
 	pub(crate) fn new(timeout: Option<Duration>) -> Self { Self { timeout, start: Instant::now() } }
 
 	pub(crate) fn elapsed(&self) -> bool {
-		self.timeout.map(|timeout| self.start.elapsed() >= timeout).unwrap_or(false)
+		self.timeout.is_some_and(|timeout| self.start.elapsed() >= timeout)
 	}
 
 	pub(crate) fn leftover(&self) -> Option<Duration> {
-		self.timeout.map(|timeout| {
-			let elapsed = self.start.elapsed();
-			timeout.checked_sub(elapsed).unwrap_or(Duration::ZERO)
-		})
+		self.timeout.map(|timeout| timeout.saturating_sub(self.start.elapsed()))
 	}
 }

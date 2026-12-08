@@ -3,7 +3,7 @@ use mlua::{IntoLua, Lua, Value};
 use serde::Serialize;
 use strum::{EnumDiscriminants, IntoStaticStr};
 use yazi_shared::id::Id;
-use yazi_shim::strum::IntoStr;
+use yazi_shim::{StrExt, strum::IntoStr};
 
 use super::{EmberBulkCreate, EmberBulkRename, EmberBye, EmberCd, EmberCreate, EmberCustom, EmberDelete, EmberDownload, EmberDuplicate, EmberFocus, EmberHardlink, EmberHey, EmberHi, EmberHover, EmberInput, EmberLoad, EmberMount, EmberMove, EmberPatch, EmberRename, EmberSymlink, EmberTab, EmberTheme, EmberTrash, EmberYank};
 use crate::Payload;
@@ -112,11 +112,8 @@ impl Ember<'static> {
 			bail!("Cannot construct system event");
 		}
 
-		let mut it = kind.bytes().peekable();
-		if it.peek() == Some(&b'@') {
-			it.next(); // Skip `@` as it's a prefix for static messages
-		}
-		if !it.all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'z' | b'-')) {
+		// Skip `@`, the prefix for static messages.
+		if !kind.trim_prefix('@').kebab_cased() {
 			bail!("Kind `{kind}` must be in kebab-case");
 		}
 

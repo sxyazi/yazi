@@ -1,19 +1,11 @@
-use std::{io::{self, Write}, ops::Deref};
+use std::{io::{self, Write}, ops::Deref, process, sync::LazyLock};
 
 use base64::{Engine, engine::general_purpose};
 use yazi_ffi::shm::NamedSharedMemory;
-use yazi_shim::cell::SyncCell;
 
 pub(super) fn kgp_id() -> u32 {
-	static CACHE: SyncCell<Option<u32>> = SyncCell::new(None);
-	match CACHE.get() {
-		Some(n) => n,
-		None => {
-			let n = std::process::id() % (0xffffff + 1);
-			CACHE.set(Some(n));
-			n
-		}
-	}
+	static ID: LazyLock<u32> = LazyLock::new(|| process::id() % (0xffffff + 1));
+	*ID
 }
 
 // --- KgpPayload

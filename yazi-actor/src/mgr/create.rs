@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use futures::future::Either;
+use futures::{TryFutureExt, future::Either};
 use tokio_stream::{StreamExt, wrappers::UnboundedReceiverStream};
 use yazi_config::{YAZI, popup::ConfirmCfg};
 use yazi_core::Ctx;
@@ -8,6 +8,7 @@ use yazi_fs::{file::File, op::FilesOp};
 use yazi_macro::{log_if_err, ok_or_not_found, succ};
 use yazi_parser::mgr::CreateForm;
 use yazi_proxy::{ConfirmProxy, MgrProxy};
+use yazi_scheduler::NotifyProxy;
 use yazi_shared::{data::Data, id::Id, strand::StrandLike, url::{UrlBuf, UrlLike}};
 use yazi_shim::bytes::{AnyAsciiChar, BytePredictor};
 use yazi_vfs::{VfsFile, engine};
@@ -32,7 +33,7 @@ impl Actor for Create {
 			Either::Right(tokio_stream::iter([target]))
 		};
 
-		tokio::spawn(async move {
+		let fut = async move {
 			let Some(name) = target.next().await else { return Ok(()) };
 			if name.is_empty() {
 				return Ok(());
@@ -51,7 +52,11 @@ impl Actor for Create {
 
 			let end_sep = AnyAsciiChar::SEP.predicate(*name.encoded_bytes().last().unwrap());
 			Self::r#do(tab, new, dir || end_sep).await
-		});
+		};
+
+		tokio::spawn(
+			fut.unwrap_or_else(|e| NotifyProxy::push_error("Create failed", format!("{e:#}"))),
+		);
 		succ!();
 	}
 }

@@ -191,7 +191,7 @@ impl Trash {
 		fs::File::open(&info)?.read_exact(&mut buf)?;
 
 		let mut original = original.to_wide();
-		match u64::from_le_bytes(buf[..8].try_into().unwrap()) {
+		match u64::from_le_bytes(*buf.first_chunk().unwrap()) {
 			// Version 1 stores 260 UTF-16 code units including NUL terminator, pad with zeros.
 			1 if original.len() <= 260 => original.resize(260, 0),
 			// Reject paths that cannot fit in the fixed-size version 1 field.

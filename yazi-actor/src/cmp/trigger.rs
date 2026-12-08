@@ -44,6 +44,6 @@ impl Actor for Trigger {
 			Ok(())
 		}));
 
-		succ!(render!(mem::replace(&mut cx.cmp.visible, false)));
+		succ!(render!(mem::take(&mut cx.cmp.visible)));
 	}
 }

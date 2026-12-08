@@ -27,12 +27,12 @@ impl Args {
 
 		match task.to_str() {
 			Some("build") => {
-				ensure!(bin_dir.as_os_str().is_empty(), "--bin-dir is only valid for the install task");
+				ensure!(bin_dir.is_empty(), "--bin-dir is only valid for the install task");
 				Ok(Self::Build(target))
 			}
 			Some("dist") => {
 				ensure!(!target.is_empty(), "the dist task requires --target");
-				ensure!(bin_dir.as_os_str().is_empty(), "--bin-dir is only valid for the install task");
+				ensure!(bin_dir.is_empty(), "--bin-dir is only valid for the install task");
 				Ok(Self::Dest(target))
 			}
 			Some("install") => {

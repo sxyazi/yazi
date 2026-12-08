@@ -50,7 +50,7 @@ impl<T> Deref for RoCell<T> {
 		unsafe {
 			#[cfg(debug_assertions)]
 			assert!(*self.initialized.get());
-			(*self.inner.get()).assume_init_ref()
+			self.inner.as_ref_unchecked().assume_init_ref()
 		}
 	}
 }

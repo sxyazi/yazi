@@ -59,7 +59,7 @@ impl Scope {
 	}
 
 	pub fn cancellable(mut self) -> Self {
-		self.token.get_or_insert_with(CancellationToken::new);
+		self.token.get_or_insert_default();
 		self
 	}
 

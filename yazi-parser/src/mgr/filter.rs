@@ -7,6 +7,10 @@ pub struct FilterForm {
 	pub opt: FilterOpt,
 }
 
+impl From<bool> for FilterForm {
+	fn from(done: bool) -> Self { Self { opt: FilterOpt { done, ..Default::default() } } }
+}
+
 impl<C> FromAction<C> for FilterForm {
 	fn from_action(mut a: ActionCow, cx: &C) -> anyhow::Result<Self> {
 		Ok(Self {

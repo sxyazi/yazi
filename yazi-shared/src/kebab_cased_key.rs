@@ -1,7 +1,7 @@
 use std::{borrow::Borrow, ffi::OsStr, fmt::{Display, Formatter}, ops::Deref};
 
 use serde::{Deserialize, Deserializer, Serialize};
-use yazi_shim::{CompactString, bytes::BytesExt};
+use yazi_shim::{CompactString, StrExt};
 
 use crate::SnakeCasedKey;
 
@@ -12,7 +12,7 @@ pub struct KebabCasedKey(CompactString);
 impl KebabCasedKey {
 	pub fn new(s: impl Into<CompactString>) -> Option<Self> {
 		let s = s.into();
-		(!s.is_empty() && s.len() <= 20 && s.as_bytes().kebab_cased()).then_some(Self(s))
+		(!s.is_empty() && s.len() <= 20 && s.kebab_cased()).then_some(Self(s))
 	}
 
 	pub fn as_str(&self) -> &str { &self.0 }

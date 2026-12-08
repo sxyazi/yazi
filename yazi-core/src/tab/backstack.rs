@@ -84,7 +84,7 @@ impl Backstack {
 
 	fn dedup(&mut self) {
 		let Some(stack) = self.stack.get(..=self.cursor) else { return };
-		self.cursor -= stack.windows(2).filter(|w| w[0] == w[1]).count();
+		self.cursor -= stack.array_windows().filter(|[a, b]| a == b).count();
 		self.stack.dedup();
 	}
 }

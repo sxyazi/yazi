@@ -35,7 +35,7 @@ impl OsPathExt for Path {
 		!matches!(self.components().next(), Some(Component::Prefix(_) | Component::RootDir))
 	}
 
-	fn non_empty(&self) -> Option<&Path> { (!self.as_os_str().is_empty()).then_some(self) }
+	fn non_empty(&self) -> Option<&Path> { (!self.is_empty()).then_some(self) }
 
 	fn pair(&self) -> Option<(&Path, &OsStr)> { self.parent().zip(self.file_name()) }
 }

@@ -1,5 +1,3 @@
-use std::ops::ControlFlow;
-
 use ratatui_core::layout::{Constraint, Layout, Rect};
 use tokio::task::JoinHandle;
 
@@ -24,19 +22,18 @@ impl Notify {
 		}
 
 		let mut height = area.height as usize;
-		let flow = (0..self.messages.len().min(3)).try_fold(0, |acc, i| {
-			match height.checked_sub(self.messages[i].height(area.width) + NOTIFY_SPACING as usize) {
-				Some(h) => {
-					height = h;
-					ControlFlow::Continue(acc + 1)
-				}
-				None => ControlFlow::Break(acc),
-			}
-		});
+		self
+			.messages
+			.iter()
+			.take(3)
+			.take_while(|m| {
+				let cost = m.height(area.width) + NOTIFY_SPACING as usize;
+				let Some(remaining) = height.checked_sub(cost) else { return false };
 
-		1.max(match flow {
-			ControlFlow::Continue(i) => i,
-			ControlFlow::Break(i) => i,
-		})
+				height = remaining;
+				true
+			})
+			.count()
+			.max(1)
 	}
 }

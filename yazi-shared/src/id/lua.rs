@@ -1,3 +1,5 @@
+use std::fmt::NumBuffer;
+
 use mlua::{AnyUserData, ExternalError, ExternalResult, FromLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
 use yazi_shim::log::LOG_LEVEL;
 
@@ -30,11 +32,15 @@ impl UserData for Id {
 			match (lhs, rhs) {
 				(Value::String(lhs), Value::UserData(rhs)) => {
 					let rhs = rhs.borrow::<Self>()?;
-					lua.create_external_string([&lhs.as_bytes(), rhs.to_string().as_bytes()].concat())
+					lua.create_external_string(
+						[&lhs.as_bytes(), rhs.get().format_into(&mut NumBuffer::new()).as_bytes()].concat(),
+					)
 				}
 				(Value::UserData(lhs), Value::String(rhs)) => {
 					let lhs = lhs.borrow::<Self>()?;
-					lua.create_external_string([lhs.to_string().as_bytes(), &rhs.as_bytes()].concat())
+					lua.create_external_string(
+						[lhs.get().format_into(&mut NumBuffer::new()).as_bytes(), &rhs.as_bytes()].concat(),
+					)
 				}
 				_ => Err("only string can be concatenated with Id".into_lua_err()),
 			}
