@@ -85,20 +85,18 @@ impl Conn {
 
 	async fn connect(&self) -> Result<russh::Channel<russh::client::Msg>, russh::Error> {
 		let pref = Arc::new(russh::client::Config {
-			inactivity_timeout: Some(std::time::Duration::from_secs(60)),
-			keepalive_interval: Some(std::time::Duration::from_secs(10)),
+			inactivity_timeout: Some(Duration::from_mins(1)),
+			keepalive_interval: Some(Duration::from_secs(10)),
 			..Default::default()
 		});
 
 		let session = if self.config.password.is_some() {
 			self.connect_by_password(pref).await
-		} else if !self.config.key_file.as_os_str().is_empty()
-			&& !self.config.cert_file.as_os_str().is_empty()
-		{
+		} else if !self.config.key_file.is_empty() && !self.config.cert_file.is_empty() {
 			self.connect_by_key_and_cert(pref).await
-		} else if !self.config.key_file.as_os_str().is_empty() {
+		} else if !self.config.key_file.is_empty() {
 			self.connect_by_key(pref).await
-		} else if !self.config.identity_agent.as_os_str().is_empty() {
+		} else if !self.config.identity_agent.is_empty() {
 			self.connect_by_agent(pref).await
 		} else {
 			self.connect_by_none(pref).await

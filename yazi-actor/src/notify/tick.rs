@@ -41,19 +41,16 @@ impl Actor for Tick {
 
 		cx.notify.messages.retain(|m| m.percent > 0 || !m.timeout.is_zero());
 		let limit = cx.notify.limit(area);
-		let timeouts: Vec<_> = cx.notify.messages[..limit]
-			.iter()
-			.filter(|&m| m.percent == 100 && !m.timeout.is_zero())
-			.map(|m| m.timeout)
-			.collect();
-
-		let interval = if timeouts.len() != limit {
-			Duration::from_millis(50)
-		} else if let Some(min) = timeouts.iter().min() {
-			*min
-		} else {
+		if limit == 0 {
 			succ!(render!());
-		};
+		}
+
+		let interval = cx.notify.messages[..limit]
+			.iter()
+			.try_fold(Duration::MAX, |min, m| {
+				(m.percent == 100 && !m.timeout.is_zero()).then_some(m.timeout.min(min))
+			})
+			.unwrap_or(Duration::from_millis(50));
 
 		cx.notify.ticker = Some(tokio::spawn(async move {
 			tokio::time::sleep(interval).await;

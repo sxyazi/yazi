@@ -52,7 +52,7 @@ impl TabCache {
 	pub(super) fn file(&mut self, file: File) -> mlua::Result<AnyUserData> {
 		// Fast path: if the file is in a pane's visible window
 		if let Some(pane) = self.pane(&file) {
-			pane.files.resize_with(pane.window.len(), || None);
+			pane.files.resize(pane.window.len(), None);
 			return Self::userdata(&mut pane.files[file.idx - pane.window.start], file);
 		}
 

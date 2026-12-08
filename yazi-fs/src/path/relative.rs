@@ -1,4 +1,4 @@
-use std::path::PrefixComponent;
+use std::{iter, path::PrefixComponent};
 
 use anyhow::{Result, bail};
 use yazi_shared::path::{PathBufDyn, PathCow, PathDyn, PathLike};
@@ -38,8 +38,8 @@ fn path_relative_to_impl<'a>(from: PathCow<'_>, to: PathCow<'a>) -> Result<PathC
 		}
 	};
 
-	let dots = f_head.into_iter().chain(f_it).map(|_| ParentDir);
-	let rest = t_head.into_iter().chain(t_it);
+	let dots = iter::chain(f_head, f_it).map(|_| ParentDir);
+	let rest = iter::chain(t_head, t_it);
 
 	let buf = PathBufDyn::from_components(from.kind(), dots.chain(rest))?;
 	Ok(buf.into())

@@ -143,11 +143,11 @@ impl Parser {
 		debug_assert!(seq.ends_with(b"~"));
 
 		let s = str::from_utf8(&seq[2..seq.len() - 1])?;
-		let mut it = s.splitn(2, ';');
+		let (code, modifiers) = s.split_once(';').unwrap_or((s, ""));
 
 		// This CSI sequence can be a list of semicolon-separated numbers.
-		let first: u8 = parse_next(&mut it)?;
-		let (modifiers, kind, state) = parse_mks(it.next().unwrap_or_default())?;
+		let first: u8 = code.parse()?;
+		let (modifiers, kind, state) = parse_mks(modifiers)?;
 
 		let code = match first {
 			1 | 7 => KeyCode::Home,

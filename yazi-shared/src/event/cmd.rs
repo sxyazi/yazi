@@ -47,9 +47,8 @@ impl Cmd {
 					return (DataKey::Integer(i - 1), word.into());
 				};
 
-				let mut parts = arg.splitn(2, '=');
-				let key = parts.next().expect("at least one part");
-				let val = parts.next().map_or(Data::Boolean(true), Data::from);
+				let (key, val) =
+					arg.split_once('=').map_or((arg, Data::Boolean(true)), |(k, v)| (k, v.into()));
 
 				(key.to_owned().into(), val)
 			})

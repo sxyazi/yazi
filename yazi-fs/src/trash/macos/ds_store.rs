@@ -88,7 +88,7 @@ impl DsStore {
 		}
 
 		let top_path = Path::new("/").join(parent).join(name);
-		Ok(if rel.as_os_str().is_empty() { top_path } else { top_path.join(rel) })
+		Ok(if rel.is_empty() { top_path } else { top_path.join(rel) })
 	}
 
 	pub(super) fn is_internal(name: &OsStr) -> bool {

@@ -18,6 +18,10 @@ local function selected()
 	return list, drag
 end
 
+local function uri_list(data)
+	return ya.iter(data:gmatch("[^\r\n]+")):filter(function(uri) return uri:sub(1, 1) ~= "#" end)
+end
+
 --- Drag
 function M:drag_offer()
 	local list, drag = selected()
@@ -189,7 +193,7 @@ function M.drop_local(op, mime, data)
 		return
 	end
 
-	for uri in data:gmatch("[^\r\n]+") do
+	for uri in uri_list(data) do
 		if uri:sub(1, 7) == "file://" then
 			M.drop_local_uri(op, ya.percent_decode(uri:sub(8)))
 		elseif uri:match("^https?://") then
@@ -198,60 +202,6 @@ function M.drop_local(op, mime, data)
 			M.drop_local_data(uri)
 		end
 	end
-end
-
-function M.drop_remote(op, mime, data)
-	local cwd, partial = cx.tab.current.cwd
-
-	local function receive()
-		local uris = ya.iter(data:gmatch("[^\r\n]+")):filter(function(uri) return uri:sub(1, 1) ~= "#" end)
-		assert(uris:peek(), "No files were dropped")
-
-		for idx, uri in uris:enumerate() do
-			local name = fs.safename(ya.percent_decode(uri:match("^file://.*/([^/]+)$") or ""))
-			assert(name, "Invalid file URI")
-
-			local dst, file = cwd:join(name)
-			local ok, err = rt.term.read_drop(mime, idx, function(kind, batch)
-				if kind == "link" then
-					return assert(fs.unique_with(dst, function(u) return fs.symlink_file(u, batch) end))
-				elseif not file then
-					file = assert(fs.unique_file(dst))
-					partial = file.url
-				end
-				assert(file:write_all(batch))
-			end)
-
-			local file <close> = file
-			if file then
-				local ok2, err2 = file:shutdown()
-				ok, err = ok and ok2, err or err2
-			end
-
-			assert(ok, err)
-			partial = nil
-		end
-	end
-
-	ya.async(function()
-		local ok, err
-		local task = ya.task("custom", { pool = "plugin", scope = rt.scope() }):name("Drop files"):spawn()
-		if task:acquire() then
-			ok, err = pcall(receive)
-		end
-
-		if partial then
-			fs.remove_file(partial)
-		end
-		rt.tty:queue("FinishDrop", { type = ok and op or "reject" })
-		rt.tty:flush()
-
-		if ok then
-			task:succeed()
-		elseif ok == false then
-			task:fail(tostring(err))
-		end
-	end)
 end
 
 function M.drop_local_uri(op, path)
@@ -359,6 +309,77 @@ function M.drop_local_png(data)
 			task:fail(tostring(err))
 		end
 	end)
+end
+
+function M.drop_remote(op, mime, data)
+	local cwd = cx.tab.current.cwd
+
+	local function receive(task)
+		local urls = {}
+		for idx, uri in uri_list(data):enumerate() do
+			local name = fs.safename(ya.percent_decode(uri:match("^file://.*/([^/]+)$") or ""))
+			assert(name, "Invalid file URI")
+
+			urls[idx] = M.drop_remote_one(task, mime, idx, cwd:join(name))
+		end
+
+		assert(urls[1], "No files were dropped")
+		return urls
+	end
+
+	ya.async(function()
+		local ok, result
+		local task =
+			ya.task("custom", { pool = "plugin", scope = rt.scope():child(), track = true }):name("Drop files"):spawn()
+		if task:acquire() then
+			ok, result = pcall(receive, task)
+		end
+
+		rt.tty:queue("FinishDrop", { type = ok and op or "reject" })
+		rt.tty:flush()
+
+		if ok then
+			task:succeed(result)
+		elseif ok == false then
+			task:fail(tostring(result))
+		end
+	end)
+end
+
+function M.drop_remote_one(task, mime, idx, dst)
+	local file, link
+	local branch, ok, err = ya.select(task, function()
+		local ok, err = rt.term.read_drop(mime, idx, function(kind, batch)
+			if kind ~= "file" then
+				local symlink = kind == "link-dir" and fs.symlink_dir or fs.symlink_file
+				link = assert(fs.unique_with(dst, function(u) return symlink(u, batch) end))
+				return
+			elseif not file then
+				file = assert(fs.unique_file(dst))
+			end
+			assert(file:write_all(batch))
+		end)
+
+		if file then
+			local ok2, err2 = file:shutdown()
+			ok, err = ok and ok2, err or err2
+		end
+		return ok, err
+	end)
+
+	local url = file and file.url or link
+	if file then
+		local _ <close> = file
+	end
+
+	if branch == 1 then
+		error("Drop canceled", 0)
+	elseif not ok and file then
+		fs.remove_file(url)
+	end
+
+	assert(ok, err)
+	return assert(url, "No file was received")
 end
 
 return M

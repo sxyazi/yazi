@@ -19,7 +19,7 @@ impl TrashId {
 		let top = top.into();
 		let rel = rel.into();
 
-		if top.as_os_str().is_empty() || !rel.is_joinable() {
+		if top.is_empty() || !rel.is_joinable() {
 			return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid trash entry"));
 		}
 		if rel.has_parent_component() {
@@ -42,7 +42,7 @@ impl TrashId {
 		Self::new(&self.top, self.rel.join(name))
 	}
 
-	pub(super) fn has_rel(&self) -> bool { !self.rel.as_os_str().is_empty() }
+	pub(super) fn has_rel(&self) -> bool { !self.rel.is_empty() }
 }
 
 impl FromLua for TrashId {

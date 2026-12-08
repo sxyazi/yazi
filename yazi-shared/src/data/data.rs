@@ -136,8 +136,7 @@ impl<'a> TryFrom<Data> for Cow<'a, str> {
 
 	fn try_from(value: Data) -> Result<Self, Self::Error> {
 		match value {
-			Data::String(Cow::Borrowed(s)) => Ok(Cow::Borrowed(s)),
-			Data::String(Cow::Owned(s)) => Ok(Cow::Owned(s)),
+			Data::String(s) => Ok(s),
 			_ => bail!("not a string"),
 		}
 	}
@@ -166,7 +165,7 @@ impl TryFrom<Data> for String {
 	type Error = anyhow::Error;
 
 	fn try_from(value: Data) -> Result<Self, Self::Error> {
-		SStr::try_from(value).map(|s| s.into_owned())
+		SStr::try_from(value).map(Cow::into_owned)
 	}
 }
 

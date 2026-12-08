@@ -50,7 +50,7 @@ where
 	D: Deserializer<'de>,
 {
 	let path = PathBuf::deserialize(deserializer)?;
-	if path.as_os_str().is_empty() {
+	if path.is_empty() {
 		Ok(Xdg::temp_dir().to_owned())
 	} else {
 		sanitize_path(path)

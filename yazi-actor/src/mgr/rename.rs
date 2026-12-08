@@ -1,4 +1,5 @@
 use anyhow::{Result, bail};
+use futures::TryFutureExt;
 use yazi_config::{YAZI, popup::ConfirmCfg};
 use yazi_core::Ctx;
 use yazi_dds::Pubsub;
@@ -6,6 +7,7 @@ use yazi_fs::{file::File, op::FilesOp};
 use yazi_macro::{log_if_err, ok_or_not_found, succ};
 use yazi_parser::mgr::RenameForm;
 use yazi_proxy::{ConfirmProxy, MgrProxy};
+use yazi_scheduler::NotifyProxy;
 use yazi_shared::{data::Data, id::Id, url::{UrlBuf, UrlLike}};
 use yazi_vfs::{VfsFile, engine};
 use yazi_watcher::WATCHER;
@@ -46,7 +48,7 @@ impl Actor for Rename {
 		let mut input =
 			input!(cx, YAZI.input.rename(hovered.is_dir()).with_value(name).with_cursor(cursor))?;
 
-		tokio::spawn(async move {
+		let fut = async move {
 			let Some(InputEvent::Submit(name)) = input.recv().await else { return Ok(()) };
 			if name.is_empty() {
 				return Ok(());
@@ -60,7 +62,11 @@ impl Actor for Rename {
 				Self::r#do(tab, old, new).await?;
 			}
 			Ok::<(), anyhow::Error>(())
-		});
+		};
+
+		tokio::spawn(
+			fut.unwrap_or_else(|e| NotifyProxy::push_error("Rename failed", format!("{e:#}"))),
+		);
 		succ!();
 	}
 }

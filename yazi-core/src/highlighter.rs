@@ -172,7 +172,7 @@ impl Highlighter {
 		}
 
 		let mut remaining = false;
-		for b in buf.iter_mut() {
+		for b in buf {
 			if *b == b'\r' {
 				*b = b'\n';
 			} else {

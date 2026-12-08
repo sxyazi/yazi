@@ -82,6 +82,6 @@ impl Input {
 
 		let n = count_spaces(input.clone());
 		let n = n + count_characters(input.clone().skip(n));
-		input.take(n).fold(0, |acc, c| acc + c.len_utf8())
+		input.take(n).map(char::len_utf8).sum()
 	}
 }

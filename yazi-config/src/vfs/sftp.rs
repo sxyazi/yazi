@@ -37,7 +37,7 @@ where
 	D: Deserializer<'de>,
 {
 	let mut path = PathBuf::deserialize(deserializer)?;
-	if !path.as_os_str().is_empty() {
+	if !path.is_empty() {
 		path = sanitize_path(path)
 			.ok_or_else(|| de::Error::custom("path must be either empty or an absolute path"))?;
 	}
@@ -54,7 +54,7 @@ where
 	D: Deserializer<'de>,
 {
 	let path = PathBuf::deserialize(deserializer)?;
-	if path.as_os_str().is_empty() {
+	if path.is_empty() {
 		Ok(default_identity_agent())
 	} else {
 		sanitize_path(path)

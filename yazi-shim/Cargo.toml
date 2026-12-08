@@ -31,7 +31,7 @@ fdlimit              = "0.3.0"
 hashbrown            = { workspace = true }
 indexmap             = { workspace = true }
 libc                 = { workspace = true }
-memchr               = "2.8.3"
+memchr               = "2.8.4"
 mlua                 = { workspace = true }
 percent-encoding     = { workspace = true }
 ratatui-core         = { workspace = true }

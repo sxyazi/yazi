@@ -74,6 +74,7 @@ pub(crate) struct StateOsc72 {
 	pub(crate) y:        i32,
 	pub(crate) upper_x:  u32,
 	pub(crate) upper_y:  u32,
+	pub(crate) link_dir: Option<bool>,
 	pub(crate) payload:  Vec<u8>,
 	pub(crate) has_more: bool,
 }

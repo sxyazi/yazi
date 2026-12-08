@@ -22,7 +22,7 @@ impl Actor for Show {
 		}
 
 		if !cmp.refresh(opt) {
-			succ!(render!(mem::replace(&mut cmp.visible, false)));
+			succ!(render!(mem::take(&mut cmp.visible)));
 		}
 
 		cmp.offset = 0;

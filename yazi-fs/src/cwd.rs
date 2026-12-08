@@ -60,9 +60,7 @@ impl Cwd {
 
 		let latter = cache.strip_prefix(Xdg::temp_dir()).expect("under temp dir");
 		let mut it = latter.components().peekable();
-		while it.peek() == Some(&C::CurDir) {
-			it.next().unwrap();
-		}
+		while it.next_if_eq(&C::CurDir).is_some() {}
 
 		let mut count = 0;
 		for c in it {

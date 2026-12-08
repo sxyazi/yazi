@@ -62,7 +62,7 @@ impl TrashInfo {
 			let decoded: Cow<[u8]> = percent_decode(value).into();
 
 			let path = Path::new(OsStr::from_bytes(decoded.as_ref()));
-			if path.as_os_str().is_empty() || !path.is_absolute() && path.has_parent_component() {
+			if path.is_empty() || !path.is_absolute() && path.has_parent_component() {
 				return Err(io::Error::new(ErrorKind::InvalidData, "invalid original trash path"));
 			}
 

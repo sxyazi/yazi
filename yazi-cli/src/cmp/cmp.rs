@@ -1,4 +1,4 @@
-use std::ffi::OsString;
+use std::{ffi::OsString, iter};
 
 use clap::CommandFactory;
 use clap_complete::CompletionCandidate;
@@ -24,6 +24,6 @@ impl Cmp {
 	pub(crate) fn packages() -> Vec<CompletionCandidate> {
 		let pkg = Handle::current().block_on(Package::load()).unwrap_or_default();
 
-		pkg.plugins.into_iter().chain(pkg.flavors).map(|d| CompletionCandidate::new(d.r#use)).collect()
+		iter::chain(pkg.plugins, pkg.flavors).map(|d| CompletionCandidate::new(d.r#use)).collect()
 	}
 }

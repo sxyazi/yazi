@@ -5,17 +5,14 @@ pub fn env_exists(name: &str) -> bool { std::env::var_os(name).is_some_and(|s| !
 pub fn in_wsl() -> bool {
 	#[cfg(target_os = "linux")]
 	{
-		use yazi_shim::cell::SyncCell;
+		use std::sync::LazyLock;
 
-		static CACHE: SyncCell<Option<bool>> = SyncCell::new(None);
-		if let Some(value) = CACHE.get() {
-			return value;
-		}
+		static WSL: LazyLock<bool> = LazyLock::new(|| {
+			std::fs::read("/proc/sys/kernel/osrelease")
+				.is_ok_and(|b| b.windows(11).any(|w| w == b"-microsoft-"))
+		});
 
-		let value = std::fs::read("/proc/sys/kernel/osrelease")
-			.is_ok_and(|b| b.windows(11).any(|w| w == b"-microsoft-"));
-		CACHE.set(Some(value));
-		value
+		*WSL
 	}
 	#[cfg(not(target_os = "linux"))]
 	{

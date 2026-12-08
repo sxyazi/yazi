@@ -7,17 +7,22 @@ use super::{DROP_BATCH, DropBatch};
 use crate::parser::StateOsc72;
 
 pub(super) struct DropBuffer {
-	tx:   mpsc::Sender<io::Result<DropBatch>>,
-	data: Vec<u8>,
+	tx:       mpsc::Sender<io::Result<DropBatch>>,
+	data:     Vec<u8>,
+	link_dir: Option<bool>,
 }
 
 impl DropBuffer {
 	pub(super) fn new(tx: mpsc::Sender<io::Result<DropBatch>>) -> Self {
-		Self { tx, data: Vec::new() }
+		Self { tx, data: Vec::new(), link_dir: None }
 	}
 
 	pub(super) fn take(&mut self) -> Self {
-		Self { tx: self.tx.clone(), data: mem::take(&mut self.data) }
+		Self {
+			tx:       self.tx.clone(),
+			data:     mem::take(&mut self.data),
+			link_dir: self.link_dir.take(),
+		}
 	}
 
 	fn send(&self, result: io::Result<DropBatch>) -> io::Result<()> {
@@ -26,13 +31,22 @@ impl DropBuffer {
 
 	fn flush(&mut self, is_link: bool) -> io::Result<()> {
 		let data = mem::take(&mut self.data);
-		self.send(Ok(if is_link { DropBatch::Link(data) } else { DropBatch::File(data) }))
+		self.send(Ok(match (is_link, self.link_dir) {
+			(false, _) => DropBatch::File(data),
+			(true, None) => DropBatch::Link(data),
+			(true, Some(false)) => DropBatch::LinkFile(data),
+			(true, Some(true)) => DropBatch::LinkDir(data),
+		}))
 	}
 
 	pub(super) fn is_closed(&self) -> bool { self.tx.is_closed() }
 
 	pub(super) fn fill_frame(&mut self, state: &StateOsc72, payload: &[u8]) -> bool {
 		let is_link = state.upper_x == 1;
+		if is_link {
+			self.link_dir = state.link_dir.or(self.link_dir);
+		}
+
 		let result = if state.r#type == Some(b'R') {
 			Err(io::Error::other(String::from_utf8_lossy(payload)))
 		} else if state.upper_x > 1 || state.upper_y != 0 {

@@ -1,4 +1,4 @@
-use std::{io, time::Duration};
+use std::{io, iter, time::Duration};
 
 use crate::{Timeout, event::Event, source::EventSource};
 
@@ -38,5 +38,5 @@ impl<'a> EventSource<'a> {
 }
 
 pub(super) fn min_timeout(a: Option<Duration>, b: Option<Duration>) -> Option<Duration> {
-	a.into_iter().chain(b).min()
+	iter::chain(a, b).min()
 }

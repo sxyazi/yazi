@@ -1,4 +1,5 @@
 use base64::{Engine, engine::general_purpose::STANDARD_PAD_INDIFFERENT};
+use yazi_shim::bytes::BytesExt;
 
 use crate::{ParseError, Result, bail, dnd::DropState, parser::{Parser, State, strip_osc_terminator}};
 
@@ -7,9 +8,9 @@ impl Parser {
 		debug_assert!(self.seq.starts_with(b"\x1b]72;"));
 		debug_assert!(self.seq.ends_with(b"\x1b\\"));
 
-		let mut it = self.seq[5..self.seq.len() - 2].splitn(2, |&b| b == b';');
-		let meta = str::from_utf8(it.next().ok_or(ParseError::Invalid)?)?;
-		let payload = it.next().unwrap_or(&[]);
+		let seq = &self.seq[5..self.seq.len() - 2];
+		let (meta, payload) = seq.split_seq_once(b";").unwrap_or((seq, &[]));
+		let meta = str::from_utf8(meta)?;
 
 		let State::Osc72(state) = &mut self.state else { unreachable!() };
 		state.has_more = false; // reset has_more for this new sequence
@@ -22,6 +23,8 @@ impl Parser {
 				("y", v) => state.y = v.parse()?,
 				("X", v) => state.upper_x = v.parse()?,
 				("Y", v) => state.upper_y = v.parse()?,
+				("T", "1") => state.link_dir = Some(false),
+				("T", "2") => state.link_dir = Some(true),
 				("m", "1") => state.has_more = true,
 				_ => {}
 			}
@@ -52,9 +55,9 @@ impl Parser {
 		let seq = strip_osc_terminator(&self.seq)?;
 		debug_assert!(seq.starts_with(b"\x1b]5522;"));
 
-		let mut it = seq[7..].splitn(2, |&b| b == b';');
-		let meta = str::from_utf8(it.next().ok_or(ParseError::Invalid)?)?;
-		let payload = it.next().unwrap_or(&[]);
+		let seq = &seq[7..];
+		let (meta, payload) = seq.split_seq_once(b";").unwrap_or((seq, &[]));
+		let meta = str::from_utf8(meta)?;
 
 		let State::Osc5522(state) = &mut self.state else { unreachable!() };
 		state.status.clear(); // reset status for this new sequence
