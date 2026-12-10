@@ -29,7 +29,7 @@ impl Actor for BulkCreate {
 			succ!(NotifyProxy::push_warn("Bulk create", "No text opener found"));
 		};
 
-		let cwd = cx.cwd().clone();
+		let cwd = cx.cwd().to_owned();
 		tokio::spawn(async move {
 			let tmp = YAZI.preview.tmpfile("bulk-create");
 			let file = RwFile::create_new(&tmp).await?.into_file().await?;

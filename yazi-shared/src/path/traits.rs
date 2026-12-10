@@ -2,7 +2,16 @@ use std::hash::BuildHasher;
 
 use hashbrown::{HashMap, hash_map::EntryRef};
 
-use crate::path::{PathBufDyn, PathDyn};
+use crate::path::{DynPath, PathBufDyn, PathDyn};
+
+// --- PathOptionExt
+pub trait PathOptionExt {
+	fn as_dyn_path(&self) -> Option<PathDyn<'_>>;
+}
+
+impl PathOptionExt for Option<PathBufDyn> {
+	fn as_dyn_path(&self) -> Option<PathDyn<'_>> { self.as_ref().map(DynPath::dyn_path) }
+}
 
 // --- PathMapExt
 pub trait PathMapExt<V> {

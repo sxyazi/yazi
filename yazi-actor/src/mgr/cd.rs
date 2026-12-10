@@ -10,11 +10,11 @@ use yazi_fs::{op::FilesOp, path::{clean_url, expand_url}};
 use yazi_macro::{log_if_err, render, succ};
 use yazi_parser::mgr::CdForm;
 use yazi_proxy::{CmpProxy, MgrProxy};
-use yazi_shared::{Debounce, data::Data, url::{AsUrl, UrlBuf, UrlLike}};
+use yazi_shared::{Debounce, data::Data, url::{UrlBuf, UrlLike}};
 use yazi_vfs::engine;
 use yazi_widgets::input::InputEvent;
 
-use crate::{Actor, act, input};
+use crate::{Actor, act, input, mgr::Checkpoint};
 
 pub struct Cd;
 
@@ -27,11 +27,12 @@ impl Actor for Cd {
 		act!(mgr:escape_visual, cx)?;
 		if form.interactive {
 			return Self::cd_interactive(cx);
-		} else if form.target == *cx.cwd() {
+		} else if form.target == cx.cwd() {
 			succ!();
 		}
 
 		// Stash first so it's possible to access the original cwd in hooks
+		let cx = &mut *Checkpoint::new(cx);
 		act!(mgr:stash, cx, &form).ok();
 
 		// Take parent to history
@@ -54,6 +55,7 @@ impl Actor for Cd {
 		act!(mgr:displace, cx)?;
 		act!(mgr:hidden, cx).ok();
 		act!(mgr:sort, cx).ok();
+		act!(mgr:sync, cx)?;
 		act!(mgr:hover, cx)?;
 		act!(mgr:refresh, cx)?;
 		act!(app:title, cx).ok();
@@ -63,7 +65,7 @@ impl Actor for Cd {
 
 impl Cd {
 	fn cd_interactive(cx: &mut Ctx) -> Result<Data> {
-		let input = input!(cx, YAZI.input.cd(cx.cwd().as_url()))?;
+		let input = input!(cx, YAZI.input.cd(cx.cwd()))?;
 
 		tokio::spawn(async move {
 			let rx = Debounce::new(UnboundedReceiverStream::new(input), Duration::from_millis(50));

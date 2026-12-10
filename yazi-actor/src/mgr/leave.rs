@@ -2,7 +2,7 @@ use anyhow::Result;
 use yazi_core::{Ctx, mgr::CdSource};
 use yazi_macro::succ;
 use yazi_parser::{VoidForm, spark::SparkKind};
-use yazi_shared::{Source, data::Data, url::UrlLike};
+use yazi_shared::{Source, data::Data, url::Url};
 
 use crate::{Actor, act};
 
@@ -14,8 +14,8 @@ impl Actor for Leave {
 	const NAME: &str = "leave";
 
 	fn act(cx: &mut Ctx, _: Self::Form) -> Result<Data> {
-		let url =
-			cx.hovered().and_then(|h| h.parent()).filter(|u| u != cx.cwd()).or_else(|| cx.cwd().parent());
+		let cwd = cx.cwd();
+		let url = cx.hovered_url().and_then(Url::parent).filter(|&u| u != cwd).or(cwd.parent());
 
 		let Some(url) = url else { succ!() };
 		let url = url.physical().to_owned();

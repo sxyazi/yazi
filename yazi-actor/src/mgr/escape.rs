@@ -3,7 +3,7 @@ use yazi_core::{Ctx, mgr::CdSource};
 use yazi_macro::{render, render_and, succ};
 use yazi_parser::{VoidForm, mgr::EscapeForm};
 use yazi_scheduler::NotifyProxy;
-use yazi_shared::{data::Data, url::UrlLike};
+use yazi_shared::data::Data;
 
 use crate::{Actor, act};
 
@@ -103,7 +103,6 @@ impl Actor for EscapeFilter {
 		}
 
 		act!(mgr:filter_do, cx, true)?;
-		render!();
 		succ!(true);
 	}
 }

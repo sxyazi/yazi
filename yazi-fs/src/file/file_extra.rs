@@ -3,7 +3,7 @@ use std::{path::{Path, PathBuf}, sync::Arc};
 use mlua::{ExternalError, FromLua, Lua, Table, Value};
 use serde::{Deserialize, Serialize};
 use serde_with::{TryFromInto, serde_as};
-use yazi_shared::path::PathBufDyn;
+use yazi_shared::path::{PathBufDyn, PathDyn, PathOptionExt};
 
 use crate::stat::{Stat, StatKind};
 
@@ -36,7 +36,7 @@ impl FileExtra {
 	pub(super) fn lstat(&self) -> Option<Stat> { Some(self.as_ref()?.lstat) }
 
 	#[inline]
-	pub fn link_to(&self) -> Option<&PathBufDyn> { self.as_ref()?.link_to.as_ref() }
+	pub fn link_to(&self) -> Option<PathDyn<'_>> { self.as_ref()?.link_to.as_dyn_path() }
 
 	#[inline]
 	pub fn backing(&self) -> Option<&Path> { self.as_ref()?.backing.as_deref() }

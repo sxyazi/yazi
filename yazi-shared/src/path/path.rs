@@ -121,7 +121,7 @@ impl<'p> PathDyn<'p> {
 		}
 	}
 
-	pub(crate) fn is_absolute(self) -> bool {
+	pub fn is_absolute(self) -> bool {
 		match self {
 			Self::Os(p) => p.is_absolute(),
 			Self::Unix(p) => p.is_absolute(),

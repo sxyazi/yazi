@@ -2,7 +2,7 @@ use std::{mem, ops::{Deref, DerefMut}};
 
 use anyhow::{Result, anyhow};
 use yazi_fs::file::File;
-use yazi_shared::{Source, event::Action, id::Id, scope::{Scope, ScopeLike}, url::UrlBuf};
+use yazi_shared::{Source, event::Action, id::Id, path::PathDyn, scope::{Scope, ScopeLike}, url::Url};
 
 use crate::{Core, mgr::Tabs, spot::{Spot, SpotMut}, tab::{Folder, Preview, PreviewMut, Tab}};
 
@@ -110,7 +110,7 @@ impl<'a> Ctx<'a> {
 	pub fn tab_mut(&mut self) -> &mut Tab { &mut self.core.mgr.tabs[self.tab] }
 
 	#[inline]
-	pub fn cwd(&self) -> &UrlBuf { self.tab().cwd() }
+	pub fn cwd(&self) -> Url<'_> { self.tab().cwd() }
 
 	#[inline]
 	pub fn parent(&self) -> Option<&Folder> { self.tab().parent.as_ref() }
@@ -128,7 +128,10 @@ impl<'a> Ctx<'a> {
 	pub fn hovered(&self) -> Option<&File> { self.tab().hovered() }
 
 	#[inline]
-	pub fn hovered_url(&self) -> Option<&UrlBuf> { self.tab().hovered_url() }
+	pub fn hovered_key(&self) -> Option<PathDyn<'_>> { self.tab().hovered_key() }
+
+	#[inline]
+	pub fn hovered_url(&self) -> Option<Url<'_>> { self.tab().hovered_url() }
 
 	#[inline]
 	pub fn hovered_folder(&self) -> Option<&Folder> { self.tab().hovered_folder() }

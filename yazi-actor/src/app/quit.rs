@@ -25,7 +25,7 @@ impl Actor for Quit {
 		cx.mgr.shutdown();
 		yazi_plugin::shutdown();
 
-		let cwd = cx.mgr.cwd().clone();
+		let cwd = cx.mgr.cwd().to_owned();
 		task::spawn_local(async move {
 			_ = join!(
 				yazi_dds::shutdown(),

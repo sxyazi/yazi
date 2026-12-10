@@ -32,9 +32,10 @@ macro_rules! act {
 		let cx = &mut $cx;
 		$crate::act!($layer:$name, cx, $action)
 	}};
-	($layer:ident : $name:ident, $cx:ident) => {
-		$crate::act!($layer:$name, $cx, <<$crate::act!($layer:$name) as $crate::Actor>::Form as Default>::default())
-	};
+	($layer:ident : $name:ident, $cx:expr) => {{
+		let cx = &mut *$cx;
+		$crate::act!($layer:$name, cx, <<$crate::act!($layer:$name) as $crate::Actor>::Form as Default>::default())
+	}};
 	($layer:ident : $name:ident) => {
 		$crate::paste::paste! { $crate::$layer::[<$name:camel>] }
 	};

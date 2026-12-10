@@ -45,7 +45,7 @@ toml                 = { workspace = true }
 tracing-core         = { workspace = true }
 twox-hash            = { workspace = true }
 typed-path           = { workspace = true }
-unicode-segmentation = { version = "1.13.3" }
+unicode-segmentation = { version = "1.14.0" }
 unicode-width        = { workspace = true }
 
 [target."cfg(unix)".dependencies]

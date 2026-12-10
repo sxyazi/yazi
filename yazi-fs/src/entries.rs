@@ -4,15 +4,16 @@ use hashbrown::{HashMap, HashSet};
 use yazi_shared::{id::Id, path::{PathBufDyn, PathDyn, PathLike}};
 
 use super::{FilesSorter, Filter};
-use crate::{SortBy, file::File, files::Files, op::FILES_TICKET};
+use crate::{SortBy, file::File, files::Files, op::{FILES_TICKET, FilesCause}};
 
 #[derive(Default)]
 pub struct Entries {
 	hidden:       Files,
 	items:        Files,
 	ticket:       Id,
-	version:      u64,
+	pub version:  u64,
 	pub revision: u64,
+	pub cause:    FilesCause,
 
 	pub sizes: HashMap<PathBufDyn, u64>,
 	pub ranks: HashMap<PathBufDyn, i64>,
@@ -40,7 +41,7 @@ impl Entries {
 
 		let (hidden, items) = self.split_files(files);
 		if !(items.is_empty() && self.items.is_empty()) {
-			self.revision += 1;
+			self.bump_revision(1, FilesCause::Full);
 		}
 
 		(self.hidden, self.items) = (hidden, items);
@@ -54,7 +55,7 @@ impl Entries {
 
 			let (hidden, items) = self.split_files(files);
 			if !items.is_empty() {
-				self.revision += 1;
+				self.bump_revision(1, FilesCause::Part);
 			}
 
 			self.hidden.extend(hidden);
@@ -65,7 +66,7 @@ impl Entries {
 		self.ticket = ticket;
 		self.hidden.clear();
 		if !self.items.is_empty() {
-			self.revision += 1;
+			self.bump_revision(1, FilesCause::Part);
 			self.items.clear();
 		}
 	}
@@ -81,7 +82,7 @@ impl Entries {
 		}
 
 		if changed && self.sorter.by == SortBy::Size {
-			self.revision += 1;
+			self.bump_revision(1, FilesCause::Size);
 		}
 	}
 
@@ -106,13 +107,13 @@ impl Entries {
 		}
 
 		if changed && self.sorter.by == SortBy::Custom {
-			self.revision += 1;
+			self.bump_revision(1, FilesCause::Rank);
 		}
 	}
 
 	pub fn update_fail(&mut self) {
 		self.ticket = FILES_TICKET.next();
-		self.revision += self.items.is_empty().not() as u64;
+		self.bump_revision(self.items.is_empty().not() as u64, FilesCause::Fail);
 
 		self.hidden.clear();
 		self.items.clear();
@@ -132,7 +133,7 @@ impl Entries {
 					}
 				}
 				if !todo.is_empty() {
-					self.revision += $inc;
+					self.bump_revision($inc, FilesCause::Create);
 					$dst.extend(todo.into_values());
 				}
 			};
@@ -167,7 +168,7 @@ impl Entries {
 			self.hidden.retain(|f| !keys.remove(&f.key()));
 		}
 
-		self.revision += deleted.is_empty().not() as u64;
+		self.bump_revision(deleted.is_empty().not() as u64, FilesCause::Delete);
 		deleted
 	}
 
@@ -194,7 +195,7 @@ impl Entries {
 						}
 					}
 				}
-				self.revision += if b { 0 } else { $inc };
+				self.bump_revision(if b { 0 } else { $inc }, FilesCause::Update);
 			};
 		}
 
@@ -223,14 +224,19 @@ impl Entries {
 			return;
 		}
 
+		let revision = self.revision;
 		self.update_delete(
 			files.iter().filter(|&(k, f)| k != f.key()).map(|(_, f)| f.key().into()).collect(),
 		);
 
 		let (hidden, items) = self.update_existing(files);
+		if self.revision != revision {
+			self.cause = FilesCause::Upsert;
+		}
+
 		self.hidden.extend(hidden.into_values());
 		if !items.is_empty() {
-			self.revision += 1;
+			self.bump_revision(1, FilesCause::Upsert);
 			self.items.extend(items.into_values());
 		}
 	}
@@ -243,6 +249,13 @@ impl Entries {
 		self.version = self.revision;
 		self.sorter.sort(&mut self.items, &self.sizes, &self.ranks);
 		true
+	}
+
+	fn bump_revision(&mut self, delta: u64, cause: FilesCause) {
+		if delta != 0 {
+			self.revision += delta;
+			self.cause = cause;
+		}
 	}
 
 	fn split_files(&self, files: impl IntoIterator<Item = File>) -> (Files, Files) {
@@ -278,7 +291,7 @@ impl Entries {
 	pub fn set_sorter(&mut self, sorter: FilesSorter) {
 		if self.sorter != sorter {
 			self.sorter = sorter;
-			self.revision += 1;
+			self.bump_revision(1, FilesCause::Sort);
 		}
 	}
 
@@ -326,6 +339,8 @@ impl Entries {
 		let (hidden, items) = self.split_files(take);
 		self.hidden.extend(hidden);
 		self.items.extend(items);
-		self.revision += (self.items.len() != len) as u64;
+
+		let cause = if state { FilesCause::Reveal } else { FilesCause::Conceal };
+		self.bump_revision((self.items.len() != len) as u64, cause);
 	}
 }

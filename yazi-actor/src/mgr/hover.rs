@@ -3,7 +3,7 @@ use yazi_core::Ctx;
 use yazi_dds::Pubsub;
 use yazi_macro::{log_if_err, render, succ, tab};
 use yazi_parser::mgr::HoverForm;
-use yazi_shared::{data::Data, url::UrlLike};
+use yazi_shared::{data::Data, path::PathOptionExt, url::UrlLike};
 
 use crate::Actor;
 
@@ -23,15 +23,13 @@ impl Actor for Hover {
 		}
 
 		// Repos CWD
-		render!(tab.current.repos(form.key.as_ref().map(Into::into)));
+		render!(tab.current.repos(form.key.as_dyn_path()));
 
 		// Turn on tracing
-		if let (Some(h), Some(key)) = (tab.hovered(), form.key)
-			&& h.key() == key
-		{
+		if form.key.as_dyn_path().is_some_and(|k| tab.hovered_key() == Some(k)) {
 			// `hover(Some)` occurs after user actions, such as create, rename, reveal, etc.
 			// At this point, it's intuitive to track the entry regardless.
-			tab.current.trace = Some(key);
+			tab.current.trace = form.key;
 			cx.tasks.scheduler.behavior.reset();
 		}
 

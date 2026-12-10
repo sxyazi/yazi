@@ -14,7 +14,7 @@ impl Actor for UpdatePaged {
 	const NAME: &str = "update_paged";
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
-		if form.only_if.is_some_and(|u| u != *cx.cwd()) {
+		if form.only_if.is_some_and(|u| u != cx.cwd()) {
 			succ!();
 		}
 
