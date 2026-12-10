@@ -1,8 +1,9 @@
 use anyhow::Result;
 use yazi_core::{Ctx, tab::{Folder, Preference}};
 use yazi_macro::{render, render_and, succ};
+use yazi_shim::OptionExt;
 use yazi_parser::VoidForm;
-use yazi_shared::data::Data;
+use yazi_shared::{data::Data, path::DynPath};
 
 use crate::{Actor, act};
 
@@ -21,9 +22,17 @@ impl Actor for Sync {
 				return false;
 			}
 
+			// The sort can move the hovered entry; follow its key through the
+			// reorder instead of leaving the cursor on the old row. This also
+			// covers the parent pane while search results are shown.
+			let hovered = f.hovered_key().owned();
 			f.entries.set_show_hidden(show_hidden);
 			f.entries.set_sorter(sorter);
-			render_and!(f.entries.catchup_revision())
+			let changed = f.entries.catchup_revision();
+			if changed {
+				render!(f.repos(hovered.as_ref().map(|k| k.dyn_path())));
+			}
+			render_and!(changed)
 		};
 
 		// Apply to CWD and parent
