@@ -1,19 +1,20 @@
-use std::cmp::Ordering;
+use std::{borrow::Cow, cmp::Ordering};
 
 use hashbrown::HashMap;
 use rand::{Rng, make_rng, rngs::SmallRng};
+use unicode_normalization::UnicodeNormalization;
 use yazi_shared::{natsort, path::PathBufDyn, translit::Transliterator, url::UrlLike};
 
 use crate::{SortBy, SortFallback, file::File};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FilesSorter {
-	pub by:        SortBy,
+	pub by: SortBy,
 	pub sensitive: bool,
-	pub reverse:   bool,
+	pub reverse: bool,
 	pub dir_first: bool,
-	pub translit:  bool,
-	pub fallback:  SortFallback,
+	pub translit: bool,
+	pub fallback: SortFallback,
 }
 
 impl FilesSorter {
@@ -94,23 +95,25 @@ impl FilesSorter {
 
 	#[inline(always)]
 	fn sort_alphabetically(&self, a: &File, b: &File) -> Ordering {
+		let (aa, bb) = normalized(a.urn().encoded_bytes(), b.urn().encoded_bytes());
 		if self.sensitive {
-			self.cmp(a.urn().encoded_bytes(), b.urn().encoded_bytes())
+			self.cmp(aa.as_bytes(), bb.as_bytes())
 		} else {
-			self.cmp_insensitive(a.urn().encoded_bytes(), b.urn().encoded_bytes())
+			self.cmp_insensitive(aa.as_bytes(), bb.as_bytes())
 		}
 	}
 
 	#[inline(always)]
 	fn sort_naturally(&self, a: &File, b: &File) -> Ordering {
+		let (aa, bb) = normalized(a.urn().encoded_bytes(), b.urn().encoded_bytes());
 		let ordering = if self.translit {
 			natsort(
-				a.urn().encoded_bytes().transliterate().as_bytes(),
-				b.urn().encoded_bytes().transliterate().as_bytes(),
+				aa.as_bytes().transliterate().as_bytes(),
+				bb.as_bytes().transliterate().as_bytes(),
 				!self.sensitive,
 			)
 		} else {
-			natsort(a.urn().encoded_bytes(), b.urn().encoded_bytes(), !self.sensitive)
+			natsort(aa.as_bytes(), bb.as_bytes(), !self.sensitive)
 		};
 
 		if self.reverse { ordering.reverse() } else { ordering }
@@ -132,7 +135,9 @@ impl FilesSorter {
 	}
 
 	#[inline(always)]
-	fn cmp<T: Ord>(&self, a: T, b: T) -> Ordering { if self.reverse { b.cmp(&a) } else { a.cmp(&b) } }
+	fn cmp<T: Ord>(&self, a: T, b: T) -> Ordering {
+		if self.reverse { b.cmp(&a) } else { a.cmp(&b) }
+	}
 
 	#[inline(always)]
 	fn cmp_insensitive(&self, a: &[u8], b: &[u8]) -> Ordering {
@@ -147,5 +152,48 @@ impl FilesSorter {
 		}
 
 		if self.reverse { b.len().cmp(&a.len()) } else { a.len().cmp(&b.len()) }
+	}
+}
+
+/// Normalize both names to NFC so canonically equivalent filenames sort as one
+/// sequence instead of being split by their on-disk normalization.
+fn normalized<'a>(a: &'a [u8], b: &'a [u8]) -> (Cow<'a, str>, Cow<'a, str>) {
+	fn one(s: &[u8]) -> Cow<'_, str> {
+		if s.is_ascii() {
+			Cow::Borrowed(std::str::from_utf8(s).expect("ASCII is valid UTF-8"))
+		} else {
+			String::from_utf8_lossy(s).nfc().collect::<String>().into()
+		}
+	}
+	(one(a), one(b))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::file::File;
+
+	fn file(name: &str) -> File {
+		File::from_dummy(std::path::PathBuf::from(format!("/tmp/{name}")), None)
+	}
+
+	fn names(items: &[File]) -> Vec<String> {
+		items.iter().map(|f| f.name().unwrap().to_string_lossy().into_owned()).collect()
+	}
+
+	#[test]
+	fn sorts_canonically_equivalent_names_together() {
+		let mut items = vec![
+			file("e\u{301}a.txt"), // NFD: e + combining acute
+			file("f.txt"),
+			file("\u{e9}.txt"), // NFC
+		];
+		let sorter = FilesSorter { by: SortBy::Alphabetical, ..Default::default() };
+		sorter.sort(&mut items, &Default::default(), &Default::default());
+
+		let names = names(&items);
+		let nfc = names.iter().position(|n| n == "\u{e9}.txt").unwrap();
+		let nfd = names.iter().position(|n| n == "e\u{301}a.txt").unwrap();
+		assert_eq!(nfc.abs_diff(nfd), 1, "names: {names:?}");
 	}
 }
