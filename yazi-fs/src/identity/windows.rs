@@ -1,6 +1,6 @@
 use std::{fs::{File, OpenOptions}, io, os::windows::{fs::OpenOptionsExt, io::AsRawHandle}, path::Path};
 
-use windows_sys::Win32::{Foundation::HANDLE, Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_STANDARD_INFO, FileIdInfo, FileStandardInfo, GetFileInformationByHandleEx}};
+use windows_sys::Win32::{Foundation::{ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED, HANDLE}, Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_STANDARD_INFO, FileIdInfo, FileStandardInfo, GetFileInformationByHandle, GetFileInformationByHandleEx}};
 use yazi_macro::ok_or_not_found;
 use yazi_shim::bool_ok;
 
@@ -85,15 +85,32 @@ impl Identity {
 
 	fn file_id(file: &File) -> io::Result<(u64, u128)> {
 		let mut info = FILE_ID_INFO::default();
-		bool_ok(unsafe {
+
+		match bool_ok(unsafe {
 			GetFileInformationByHandleEx(
 				file.as_raw_handle() as HANDLE,
 				FileIdInfo,
 				(&raw mut info).cast(),
 				size_of::<FILE_ID_INFO>() as u32,
 			)
+		}) {
+			Ok(()) => Ok((info.VolumeSerialNumber, u128::from_le_bytes(info.FileId.Identifier))),
+			Err(e) if let Some(code) = e.raw_os_error() => match code as u32 {
+				// `FILE_ID_128` is unsupported on FAT32/exFAT; the 64-bit file index identifies the file there.
+				ERROR_INVALID_PARAMETER | ERROR_NOT_SUPPORTED => Self::file_id_fallback(file),
+				_ => Err(e),
+			},
+			Err(e) => Err(e),
+		}
+	}
+
+	fn file_id_fallback(file: &File) -> io::Result<(u64, u128)> {
+		let mut info = BY_HANDLE_FILE_INFORMATION::default();
+		bool_ok(unsafe {
+			GetFileInformationByHandle(file.as_raw_handle() as HANDLE, (&raw mut info).cast())
 		})?;
 
-		Ok((info.VolumeSerialNumber, u128::from_le_bytes(info.FileId.Identifier)))
+		let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+		Ok((u64::from(info.dwVolumeSerialNumber), u128::from(index)))
 	}
 }
