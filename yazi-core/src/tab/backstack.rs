@@ -42,24 +42,17 @@ impl Backstack {
 		}
 	}
 
-	pub fn current(&self) -> Option<&UrlBuf> { self.stack.get(self.cursor) }
+	pub fn current(&self) -> Option<Url<'_>> { self.stack.get(self.cursor).map(AsUrl::as_url) }
 
-	pub fn shift_backward(&mut self) -> Option<&UrlBuf> {
-		if self.cursor > 0 {
-			self.cursor -= 1;
-			Some(&self.stack[self.cursor])
-		} else {
-			None
-		}
+	pub fn shift_backward(&mut self) -> Option<Url<'_>> {
+		self.cursor = self.cursor.checked_sub(1)?;
+		self.current()
 	}
 
-	pub fn shift_forward(&mut self) -> Option<&UrlBuf> {
-		if self.cursor + 1 >= self.stack.len() {
-			None
-		} else {
-			self.cursor += 1;
-			Some(&self.stack[self.cursor])
-		}
+	pub fn shift_forward(&mut self) -> Option<Url<'_>> {
+		let next = self.stack.get(self.cursor + 1)?;
+		self.cursor += 1;
+		Some(next.as_url())
 	}
 
 	pub fn remove_keys(&mut self, trail: impl AsUrl, keys: &HashSet<PathBufDyn>) {

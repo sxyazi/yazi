@@ -4,8 +4,9 @@ use yazi_macro::{render, succ};
 use yazi_parser::mgr::TabCreateForm;
 use yazi_scheduler::NotifyProxy;
 use yazi_shared::{data::Data, url::UrlLike};
+use yazi_shim::OptionExt;
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Checkpoint};
 
 pub(crate) const MAX_TABS: usize = 9;
 
@@ -32,15 +33,16 @@ impl Actor for TabCreate {
 			(false, h.to_url())
 		} else if !cx.cwd().is_view() {
 			tab.pref = cx.tab().pref.clone();
-			(true, cx.cwd().clone())
-		} else if let Some(u) = tab.backstack.current().cloned() {
+			(true, cx.cwd().to_owned())
+		} else if let Some(u) = tab.backstack.current().owned() {
 			tab.pref = cx.tab().pref.clone();
 			(true, u)
 		} else {
 			tab.pref = cx.tab().pref.clone();
-			(true, tab.cwd().clone())
+			(true, tab.cwd().to_owned())
 		};
 
+		let cx = &mut *Checkpoint::new(cx);
 		let tabs = &mut cx.mgr.tabs;
 		tabs.items.insert(tabs.cursor + 1, tab);
 		tabs.set_idx(tabs.cursor + 1);
@@ -53,7 +55,6 @@ impl Actor for TabCreate {
 		}
 
 		act!(mgr:refresh, cx)?;
-		act!(mgr:peek, cx, true)?;
 		act!(app:title, cx).ok();
 		succ!(render!());
 	}

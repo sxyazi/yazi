@@ -18,7 +18,7 @@ impl Actor for UpdateSpotted {
 			succ!(cx.spot_mut().reset());
 		};
 
-		if form.lock.url != *hovered {
+		if form.lock.url != hovered {
 			succ!();
 		} else if cx.scope.is_cancelled() {
 			succ!();

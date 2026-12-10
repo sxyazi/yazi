@@ -14,6 +14,7 @@ use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
 use yazi_shared::{data::Data, path::PathDyn, strand::{AsStrand, AsStrandJoin, Strand, StrandBuf, StrandLike}, url::{AsUrl, UrlBuf, UrlLike}};
+use yazi_shim::IteratorExt;
 use yazi_term::YIELD_TO_SUBPROCESS;
 use yazi_tty::{TTY, sequence::EraseDisplay};
 use yazi_vfs::{engine, maybe_exists};
@@ -33,7 +34,7 @@ impl Actor for BulkRename {
 			succ!(NotifyProxy::push_warn("Bulk rename", "No text opener found"));
 		};
 
-		let selected: Vec<_> = cx.tab().selected_or_hovered_urls().cloned().collect();
+		let selected: Vec<_> = cx.tab().selected_or_hovered_urls().owned().collect();
 		if selected.is_empty() {
 			succ!(NotifyProxy::push_warn("Bulk rename", "No files selected"));
 		}
@@ -42,7 +43,7 @@ impl Actor for BulkRename {
 		let old: Vec<_> =
 			selected.iter().enumerate().map(|(i, u)| Tuple::new(i, skip_url(u, root))).collect();
 
-		let cwd = cx.cwd().clone();
+		let cwd = cx.cwd().to_owned();
 		let batcher = cx.core.mgr.batcher.clone();
 		tokio::spawn(async move {
 			let tmp = YAZI.preview.tmpfile("bulk-rename");

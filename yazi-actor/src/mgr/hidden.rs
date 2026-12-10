@@ -1,11 +1,10 @@
 use anyhow::Result;
-use yazi_core::{Ctx, tab::Folder};
-use yazi_macro::{render, render_and, succ};
+use yazi_core::Ctx;
+use yazi_macro::succ;
 use yazi_parser::{mgr::HiddenForm, spark::SparkKind};
 use yazi_shared::{Source, data::Data};
-use yazi_shim::OptionExt;
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Checkpoint};
 
 pub struct Hidden;
 
@@ -15,35 +14,11 @@ impl Actor for Hidden {
 	const NAME: &str = "hidden";
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
-		let state = form.state.bool(cx.tab().pref.show_hidden);
-		cx.tab_mut().pref.show_hidden = state;
+		let pref = &mut cx.tab_mut().pref;
+		pref.show_hidden = form.state.bool(pref.show_hidden);
 
-		let hovered = cx.hovered().map(|f| f.key()).owned();
-		let apply = |f: &mut Folder| {
-			if f.stage.is_loading() {
-				render!();
-				false
-			} else {
-				f.entries.set_show_hidden(state);
-				render_and!(f.entries.catchup_revision())
-			}
-		};
-
-		// Apply to CWD and parent
-		if apply(cx.current_mut()) | cx.parent_mut().is_some_and(apply) {
-			act!(mgr:hover, cx)?;
-			act!(mgr:update_paged, cx)?;
-		}
-
-		// Apply to hovered
-		if let Some(h) = cx.hovered_folder_mut()
-			&& apply(h)
-		{
-			render!(h.repos(None));
-			act!(mgr:peek, cx, true)?;
-		} else if cx.hovered().map(|f| f.key()) != hovered.as_ref().map(Into::into) {
-			act!(mgr:peek, cx)?;
-			act!(mgr:watch, cx).ok();
+		if cx.level == 1 {
+			act!(mgr:sync, Checkpoint::new(cx))?;
 		}
 
 		succ!()

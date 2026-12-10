@@ -21,7 +21,7 @@ impl Actor for UpdateSucceed {
 		if form.track
 			&& form.id == cx.tasks.scheduler.behavior.first_id()
 			&& let Some((trail, key)) = form.urls[0].pair()
-			&& trail == *cx.cwd()
+			&& trail == cx.cwd()
 		{
 			cx.current_mut().trace = Some(key.into());
 			act!(mgr:hover, cx)?;

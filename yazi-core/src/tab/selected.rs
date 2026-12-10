@@ -1,6 +1,6 @@
 use hashbrown::HashMap;
 use yazi_fs::file::{File, FileCov};
-use yazi_shared::{timestamp_us, url::{AsUrl, Url, UrlBuf, UrlBufCov, UrlCov, UrlCovMapExt, UrlLike, UrlMapExt}};
+use yazi_shared::{timestamp_us, url::{AsUrl, Url, UrlBufCov, UrlCov, UrlCovMapExt, UrlLike, UrlMapExt}};
 use yazi_shim::indexmap::{IndexMap, map::MutableKeys};
 
 #[derive(Default)]
@@ -20,7 +20,7 @@ impl Selected {
 
 	pub fn files(&self) -> impl Iterator<Item = &File> { self.inner.keys().map(|f| &f.0) }
 
-	pub(crate) fn urls(&self) -> impl Iterator<Item = &UrlBuf> { self.inner.keys().map(|f| &f.url) }
+	pub(crate) fn urls(&self) -> impl Iterator<Item = Url<'_>> { self.files().map(File::as_url) }
 
 	pub fn contains(&self, url: impl AsUrl) -> bool {
 		self.inner.contains_key(&UrlCov::new(url.as_url()))

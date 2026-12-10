@@ -5,6 +5,7 @@ use yazi_dds::Pubsub;
 use yazi_fs::{Entries, FolderStage, file::File, op::FilesOp, stat::{StatKind, StatType}};
 use yazi_macro::log_if_err;
 use yazi_shared::{id::Id, path::{DynPath, PathBufDyn, PathDyn}, url::{AsUrl, Url, UrlBuf, UrlLike}};
+use yazi_shim::OptionExt;
 use yazi_watcher::Op;
 use yazi_widgets::{Scrollable, Step};
 
@@ -140,7 +141,7 @@ impl Folder {
 	pub fn hover(&mut self, key: PathDyn) -> bool {
 		if key.is_empty() {
 			return self.arrow(0);
-		} else if self.hovered().map(|h| h.key()) == Some(key) {
+		} else if self.hovered_key() == Some(key) {
 			return self.arrow(0);
 		}
 
@@ -163,9 +164,7 @@ impl Folder {
 		}
 	}
 
-	pub fn retrace(&mut self) {
-		self.trace = self.hovered().map(|h| h.key().into()).or(self.trace.take());
-	}
+	pub fn retrace(&mut self) { self.trace = self.hovered_key().owned().or(self.trace.take()); }
 
 	#[inline]
 	pub(crate) fn invalidate(&mut self) { self.stale = true; }
@@ -226,7 +225,10 @@ impl Folder {
 	pub(crate) fn hovered_mut(&mut self) -> Option<&mut File> { self.entries.get_mut(self.cursor) }
 
 	#[inline]
-	pub(crate) fn hovered_url(&self) -> Option<&UrlBuf> { self.hovered().map(|f| &f.url) }
+	pub fn hovered_key(&self) -> Option<PathDyn<'_>> { self.hovered().map(File::key) }
+
+	#[inline]
+	pub(crate) fn hovered_url(&self) -> Option<Url<'_>> { self.hovered().map(File::as_url) }
 
 	pub fn paginate(&self, page: usize) -> &[File] {
 		let len = self.entries.len();

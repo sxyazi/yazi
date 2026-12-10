@@ -21,7 +21,7 @@ impl Actor for Download {
 	const NAME: &str = "download";
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
-		let cwd = cx.cwd().clone();
+		let cwd = form.open.then(|| cx.cwd().to_owned());
 		let scope = cx.tab().to_scope();
 		let scheduler = cx.tasks.scheduler.clone();
 
@@ -59,13 +59,8 @@ impl Actor for Download {
 			if futures::future::join_all(wg2).await.contains(&false) {
 				return;
 			}
-			if form.open && !urls.is_empty() {
-				MgrProxy::open(OpenOpt {
-					cwd:         Some(cwd),
-					targets:     urls,
-					interactive: false,
-					hovered:     false,
-				});
+			if cwd.is_some() && !urls.is_empty() {
+				MgrProxy::open(OpenOpt { cwd, targets: urls, interactive: false, hovered: false });
 			}
 		});
 

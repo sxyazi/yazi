@@ -4,7 +4,7 @@ use hashbrown::HashSet;
 use yazi_dds::Pubsub;
 use yazi_fs::file::{File, FileCov};
 use yazi_macro::log_if_err;
-use yazi_shared::url::{AsUrl, Url, UrlBuf, UrlCov, UrlLike};
+use yazi_shared::url::{AsUrl, Url, UrlCov, UrlLike};
 use yazi_shim::indexmap::IndexSet;
 
 #[derive(Debug, Default)]
@@ -29,7 +29,7 @@ impl Yanked {
 
 	pub(crate) fn files(&self) -> impl Iterator<Item = &File> { self.files.iter().map(|f| &f.0) }
 
-	pub fn urls(&self) -> impl Iterator<Item = &UrlBuf> { self.files.iter().map(|f| &f.url) }
+	pub fn urls(&self) -> impl Iterator<Item = Url<'_>> { self.files().map(File::as_url) }
 
 	pub fn remove_many<'a, I, T>(&mut self, urls: I)
 	where

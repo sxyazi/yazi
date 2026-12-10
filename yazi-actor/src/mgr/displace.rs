@@ -5,7 +5,7 @@ use yazi_core::{Ctx, mgr::DisplaceOpt};
 use yazi_macro::succ;
 use yazi_parser::VoidForm;
 use yazi_proxy::MgrProxy;
-use yazi_shared::{data::Data, scope::ScopeLike, url::UrlLike};
+use yazi_shared::{data::Data, scope::ScopeLike};
 use yazi_vfs::engine;
 
 use crate::Actor;

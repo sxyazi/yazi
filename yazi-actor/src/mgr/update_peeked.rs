@@ -18,7 +18,7 @@ impl Actor for UpdatePeeked {
 			succ!(cx.preview_mut().reset());
 		};
 
-		if form.lock.url == *hovered && !cx.scope.is_cancelled() {
+		if form.lock.url == hovered && !cx.scope.is_cancelled() {
 			cx.preview_mut().lock = Some(form.lock);
 			render!();
 		}

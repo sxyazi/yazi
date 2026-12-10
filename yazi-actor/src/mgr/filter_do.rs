@@ -4,9 +4,9 @@ use yazi_fs::Filter;
 use yazi_macro::{render, succ};
 use yazi_parser::mgr::FilterForm;
 use yazi_shared::data::Data;
-use yazi_shim::StrExt;
+use yazi_shim::{OptionExt, StrExt};
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Checkpoint};
 
 pub struct FilterDo;
 
@@ -18,13 +18,13 @@ impl Actor for FilterDo {
 	fn act(cx: &mut Ctx, Self::Form { opt }: Self::Form) -> Result<Data> {
 		let filter = opt.query.non_empty().map(|s| Filter::new(s, opt.case)).transpose()?;
 
-		let hovered = cx.hovered().map(|f| f.key().into());
+		let cx = &mut Checkpoint::new(cx);
 		cx.current_mut().entries.set_filter(filter);
 
-		if cx.hovered().map(|f| f.key()) != hovered.as_ref().map(Into::into) {
-			act!(mgr:hover, cx, hovered)?;
-			act!(mgr:peek, cx)?;
-			act!(mgr:watch, cx).ok();
+		let hovered = cx.saved_hovered_key();
+		if cx.hovered_key() != hovered {
+			act!(mgr:hover, cx, hovered.owned())?;
+			act!(mgr:sync, cx)?;
 		}
 
 		if opt.done {

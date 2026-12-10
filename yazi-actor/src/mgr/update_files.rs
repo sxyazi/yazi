@@ -5,10 +5,10 @@ use yazi_core::{Ctx, Invalidator, Reconciler};
 use yazi_fs::op::FilesOp;
 use yazi_macro::{render, succ};
 use yazi_parser::{mgr::UpdateFilesForm, spark::SparkKind};
-use yazi_shared::{Source, data::Data, url::UrlLike};
+use yazi_shared::{Source, data::Data, url::{AsUrl, UrlLike}};
 use yazi_watcher::local::LINKED;
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Checkpoint};
 
 pub struct UpdateFiles;
 
@@ -19,9 +19,9 @@ impl Actor for UpdateFiles {
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
 		let linked: Vec<_> = LINKED.read().from_dir(form.op.cwd()).map(|u| form.op.chdir(u)).collect();
-		let ops: Vec<_> = iter::once(form.op).chain(linked).collect();
+		let it = iter::once(&form.op).chain(&linked);
 
-		for op in &ops {
+		for op in it.clone() {
 			Invalidator::new(&mut cx.mgr).apply(op);
 			Reconciler::new(cx.tab, &mut cx.mgr).apply(op);
 		}
@@ -31,9 +31,9 @@ impl Actor for UpdateFiles {
 		let Some((&last, tabs)) = tabs.split_last() else { succ!() };
 
 		for &tab in tabs {
-			cx.with(tab, |cx| Self::update_tab(cx, ops.iter().cloned()))?;
+			cx.with(tab, |cx| Self::update_tab(cx, it.clone().cloned()))?;
 		}
-		cx.with(last, |cx| Self::update_tab(cx, ops))
+		cx.with(last, |cx| Self::update_tab(cx, iter::once(form.op).chain(linked)))
 	}
 
 	fn hook(cx: &Ctx, _: &Self::Form) -> Option<SparkKind> {
@@ -43,25 +43,19 @@ impl Actor for UpdateFiles {
 
 impl UpdateFiles {
 	fn update_tab(cx: &mut Ctx, ops: impl IntoIterator<Item = FilesOp>) -> Result<Data> {
-		let c_revision = cx.current().entries.revision;
-		let p_revision = cx.parent().map(|f| f.entries.revision);
-
+		let cx = &mut Checkpoint::new(cx);
 		for op in ops {
 			Self::update_pane(cx, op).ok();
 		}
 
 		act!(mgr:hidden, cx).ok();
 		act!(mgr:sort, cx).ok();
+		act!(mgr:sync, cx)?;
 
-		if c_revision != cx.current().entries.revision {
-			act!(mgr:hover, cx)?;
-			act!(mgr:peek, cx)?;
-			act!(mgr:watch, cx).ok();
-			act!(mgr:update_paged, cx)?;
-		} else if p_revision != cx.parent().map(|f| f.entries.revision) {
+		if cx.loading_changed() {
 			act!(mgr:hover, cx)?;
 		}
-		succ!();
+		succ!()
 	}
 
 	fn update_pane(cx: &mut Ctx, op: FilesOp) -> Result<Data> {
@@ -69,7 +63,7 @@ impl UpdateFiles {
 
 		if url == cx.cwd() {
 			Self::update_current(cx, op)
-		} else if matches!(cx.parent(), Some(p) if *url == p.url) {
+		} else if cx.parent().is_some_and(|p| p.url == url) {
 			Self::update_parent(cx, op)
 		} else if cx.hovered_url() == Some(url) {
 			Self::update_hovered(cx, op)
@@ -95,28 +89,17 @@ impl UpdateFiles {
 	}
 
 	fn update_current(cx: &mut Ctx, op: FilesOp) -> Result<Data> {
-		let calc = !matches!(op, FilesOp::Size(..) | FilesOp::Rank(..) | FilesOp::Delete(..));
+		let tab = cx.tab_mut();
 
-		let id = cx.tab().id;
-		if !cx.current_mut().update_pub(id, op) {
-			succ!();
-		}
-
-		if calc {
-			cx.tasks.prework_sorted(&cx.current().entries);
-		}
-		succ!();
+		render!(tab.current.update_pub(tab.id, op));
+		succ!()
 	}
 
 	fn update_hovered(cx: &mut Ctx, op: FilesOp) -> Result<Data> {
-		let (id, url) = (cx.tab().id, op.cwd());
-		let (folder, _) = cx.tab_mut().history.ensure(url);
+		let tab = cx.tab_mut();
 
-		if folder.update_pub(id, op) {
-			act!(mgr:sort, cx).ok();
-			act!(mgr:peek, cx, true)?;
-		}
-		succ!();
+		tab.history.ensure(op.cwd()).0.update_pub(tab.id, op);
+		succ!()
 	}
 
 	fn update_history(cx: &mut Ctx, op: FilesOp) -> Result<Data> {
@@ -128,7 +111,7 @@ impl UpdateFiles {
 		let (folder, evicted) = tab.history.ensure(op.cwd());
 		folder.update_pub(tab.id, op);
 
-		if let Some(evicted) = evicted.filter(|f| tab.hovered_url() == Some(&f.url)) {
+		if let Some(evicted) = evicted.filter(|f| tab.hovered_url() == Some(f.as_url())) {
 			tab.history.insert(evicted);
 		}
 

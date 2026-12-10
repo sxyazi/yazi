@@ -1,4 +1,4 @@
-use yazi_shared::{auth::Scheme, url::UrlBuf};
+use yazi_shared::{auth::Scheme, url::{AsUrl, Url, UrlBuf}};
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum CmpKey {
@@ -9,10 +9,12 @@ pub enum CmpKey {
 }
 
 impl CmpKey {
-	pub fn parent(&self) -> Option<&UrlBuf> {
+	pub fn parent(&self) -> Option<Url<'_>> {
 		match self {
 			Self::Authorities(_) => None,
-			Self::Directory(u) | Self::DirectoryWithSchemes(u) | Self::DirectoryWithUsers(u) => Some(u),
+			Self::Directory(u) | Self::DirectoryWithSchemes(u) | Self::DirectoryWithUsers(u) => {
+				Some(u.as_url())
+			}
 		}
 	}
 }

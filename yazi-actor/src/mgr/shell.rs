@@ -23,7 +23,7 @@ impl Actor for Shell {
 	fn act(cx: &mut Ctx, mut form: Self::Form) -> Result<Data> {
 		act!(mgr:escape_visual, cx)?;
 
-		let cwd = form.cwd.take().unwrap_or_else(|| cx.cwd().clone());
+		let cwd = form.cwd.take().unwrap_or_else(|| cx.cwd().to_owned());
 		let snap = MgrSnap::from(&cx.mgr);
 
 		let input = if form.interactive {

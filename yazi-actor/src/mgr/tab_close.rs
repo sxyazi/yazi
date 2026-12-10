@@ -4,7 +4,7 @@ use yazi_macro::{render, succ};
 use yazi_parser::mgr::TabCloseForm;
 use yazi_shared::data::Data;
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Checkpoint};
 
 pub struct TabClose;
 
@@ -19,18 +19,18 @@ impl Actor for TabClose {
 			succ!();
 		}
 
+		let cx = &mut *Checkpoint::new(cx);
 		let tabs = cx.tabs_mut();
 		tabs.remove(form.idx).shutdown();
 
-		if form.idx < tabs.cursor {
-			tabs.set_idx(tabs.cursor - 1);
+		tabs.set_idx(if form.idx < tabs.cursor {
+			tabs.cursor - 1
 		} else {
-			tabs.set_idx(tabs.cursor.min(tabs.len() - 1));
-		}
+			tabs.cursor.min(tabs.len() - 1)
+		});
 
 		let cx = &mut Ctx::renew(cx);
 		act!(mgr:refresh, cx)?;
-		act!(mgr:peek, cx, true)?;
 		act!(app:title, cx).ok();
 
 		succ!(render!());
