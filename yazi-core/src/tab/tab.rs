@@ -4,7 +4,7 @@ use ratatui_core::layout::Rect;
 use yazi_binding::position::{Origin, Position};
 use yazi_config::LAYOUT;
 use yazi_fs::file::File;
-use yazi_shared::{id::{Id, Ids}, scope::{Scope, ScopeLike}, url::{UrlBuf, UrlLike}};
+use yazi_shared::{id::{Id, Ids}, path::PathDyn, scope::{Scope, ScopeLike}, url::{AsUrl, Url, UrlLike}};
 use yazi_term::TERM;
 
 use super::{Backstack, Finder, Folder, History, Mode, Preference, Preview, PreviewMut};
@@ -64,7 +64,7 @@ impl Tab {
 impl Tab {
 	// --- Current
 	#[inline]
-	pub fn cwd(&self) -> &UrlBuf { &self.current.url }
+	pub fn cwd(&self) -> Url<'_> { self.current.as_url() }
 
 	pub fn name(&self) -> Cow<'_, str> {
 		let url = &self.current;
@@ -81,10 +81,13 @@ impl Tab {
 	pub fn hovered(&self) -> Option<&File> { self.current.hovered() }
 
 	#[inline]
-	pub fn hovered_url(&self) -> Option<&UrlBuf> { self.current.hovered_url() }
+	pub fn hovered_key(&self) -> Option<PathDyn<'_>> { self.current.hovered_key() }
+
+	#[inline]
+	pub fn hovered_url(&self) -> Option<Url<'_>> { self.current.hovered_url() }
 
 	fn hovered_rect(&self) -> Option<Rect> {
-		let y = self.current.entries.position(self.hovered()?.key())? - self.current.offset;
+		let y = self.current.entries.position(self.hovered_key()?)? - self.current.offset;
 
 		let mut rect = LAYOUT.get().current;
 		rect.y = rect.y.saturating_sub(1) + y as u16;
@@ -105,8 +108,8 @@ impl Tab {
 		self.selected.files().chain(self.hovered().filter(|_| self.selected.is_empty()))
 	}
 
-	pub fn selected_or_hovered_urls(&self) -> impl Iterator<Item = &UrlBuf> {
-		self.selected_or_hovered_files().map(|f| &f.url)
+	pub fn selected_or_hovered_urls(&self) -> impl Iterator<Item = Url<'_>> {
+		self.selected_or_hovered_files().map(File::as_url)
 	}
 
 	// --- History

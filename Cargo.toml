@@ -42,7 +42,7 @@ anyhow                 = "1.0.105"
 arc-swap               = { version = "1.9.5", features = [ "serde" ] }
 base64                 = "0.23.1"
 bitflags               = { version = "2.13.2", features = [ "serde" ] }
-chrono                 = { version = "0.4.45", features = [ "serde" ] }
+chrono                 = { version = "0.4.46", features = [ "serde" ] }
 clap                   = { version = "4.6.10", features = [ "derive" ] }
 clap_complete          = { version = "4.6.12", features = [ "unstable-dynamic" ] }
 compact_str            = { version = "0.10.0", features = [ "serde" ] }
@@ -72,7 +72,7 @@ parking_lot            = "0.13.0"
 paste                  = "1.0.15"
 percent-encoding       = "2.3.2"
 pin-project            = "1.2.0"
-rand                   = { version = "0.10.4", default-features = false, features = [ "std", "sys_rng" ] }
+rand                   = { version = "0.10.5", default-features = false, features = [ "std", "sys_rng" ] }
 ratatui-core           = { version = "0.1.2", default-features = false, features = [ "std", "layout-cache", "serde", "underline-color" ] }
 ratatui-widgets        = { version = "0.3.2", default-features = false, features = [ "std", "unstable-rendered-line-info" ] }
 regex                  = "1.13.2"
@@ -81,7 +81,7 @@ reqwest                = { version = "0.13.5", default-features = false, feature
 rustls                 = { version = "0.23.48", default-features = false, features = [ "ring", "std" ] }
 rustix                 = { version = "1.1.6", default-features = false, features = [ "std", "fs", "mm", "shm", "stdio", "termios", "event", "process", "system", "net" ] }
 russh                  = { version = "0.66.1", default-features = false, features = [ "ring", "rsa" ] }
-serde                  = { version = "1.0.229", features = [ "derive" ] }
+serde                  = { version = "1.0.230", features = [ "derive" ] }
 serde_json             = "1.0.157"
 serde_with             = "3.25.0"
 strum                  = { version = "0.28.0", features = [ "derive" ] }

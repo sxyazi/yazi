@@ -5,7 +5,7 @@ use mlua::{UserData, UserDataFields};
 use strum::IntoStaticStr;
 use yazi_codegen::FromLuaOwned;
 use yazi_macro::{impl_data_any, relay};
-use yazi_shared::{id::{Id, Ids}, path::PathBufDyn, url::{UrlBuf, UrlLike, UrlMapExt}};
+use yazi_shared::{id::{Id, Ids}, path::PathBufDyn, url::{AsUrl, Url, UrlBuf, UrlLike, UrlMapExt}};
 use yazi_shim::{mlua::UserDataFieldsExt, strum::IntoStr};
 
 use crate::{file::File, files::Files};
@@ -31,19 +31,17 @@ pub enum FilesOp {
 impl_data_any!(FilesOp, from_into_lua = inherit);
 
 impl FilesOp {
-	pub fn cwd(&self) -> &UrlBuf {
+	pub fn cwd(&self) -> Url<'_> {
 		match self {
-			Self::Full(f, ..) => &f.url,
-			Self::Part(u, ..) => u,
-			Self::Done(f, ..) => &f.url,
-			Self::Size(u, _) => u,
-			Self::Rank(u, _) => u,
-			Self::Fail(u, _) => u,
-
-			Self::Create(u, _) => u,
-			Self::Delete(u, _) => u,
-			Self::Update(u, _) => u,
-			Self::Upsert(u, _) => u,
+			Self::Full(f, ..) | Self::Done(f, ..) => f.as_url(),
+			Self::Part(u, ..)
+			| Self::Size(u, ..)
+			| Self::Rank(u, ..)
+			| Self::Fail(u, ..)
+			| Self::Create(u, ..)
+			| Self::Delete(u, ..)
+			| Self::Update(u, ..)
+			| Self::Upsert(u, ..) => u.as_url(),
 		}
 	}
 

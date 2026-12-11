@@ -1,6 +1,6 @@
 use ratatui_core::layout::Rect;
 use yazi_binding::position::{Origin, Position};
-use yazi_shared::url::UrlBuf;
+use yazi_shared::url::Url;
 use yazi_term::TERM;
 use yazi_watcher::Watcher;
 
@@ -44,7 +44,7 @@ impl Mgr {
 
 impl Mgr {
 	#[inline]
-	pub fn cwd(&self) -> &UrlBuf { self.active().cwd() }
+	pub fn cwd(&self) -> Url<'_> { self.active().cwd() }
 
 	#[inline]
 	pub(crate) fn active(&self) -> &Tab { self.tabs.active() }

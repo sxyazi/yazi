@@ -154,7 +154,7 @@ impl<'a> Engine for Sftp<'a> {
 		};
 
 		// OpenSSH rejects an empty OPENDIR path
-		let path = if loc.is_empty() { UnixPath::new(".") } else { loc.as_inner() };
+		let path = if loc.is_empty() { UnixPath::new(".") } else { *loc };
 		let config: Arc<ServiceSftp> = VFS.service(auth)?;
 		let pool = Conn::pool(config.clone());
 		Ok(Self::Me { url, path, config, pool })

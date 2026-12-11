@@ -8,6 +8,7 @@ use yazi_macro::succ;
 use yazi_parser::mgr::OpenForm;
 use yazi_proxy::MgrProxy;
 use yazi_shared::{data::Data, scope::ScopeLike};
+use yazi_shim::{IteratorExt, OptionExt};
 use yazi_vfs::engine;
 
 use crate::{Actor, act, mgr::Quit};
@@ -33,10 +34,10 @@ impl Actor for Open {
 
 		if opt.targets.is_empty() {
 			opt.targets = if opt.hovered {
-				cx.hovered_url().cloned().into_iter().collect()
+				cx.hovered_url().owned().into_iter().collect()
 			} else {
 				act!(mgr:escape_visual, cx)?;
-				cx.tab().selected_or_hovered_urls().cloned().collect()
+				cx.tab().selected_or_hovered_urls().owned().collect()
 			};
 		}
 		if opt.targets.is_empty() {
@@ -51,7 +52,7 @@ impl Actor for Open {
 			.map(|(i, _)| i)
 			.collect();
 
-		let cwd = opt.cwd.unwrap_or_else(|| cx.cwd().clone());
+		let cwd = opt.cwd.unwrap_or_else(|| cx.cwd().to_owned());
 		let scope = cx.tab().to_scope();
 		let scheduler = cx.tasks.scheduler.clone();
 		tokio::spawn(async move {

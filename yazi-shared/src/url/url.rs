@@ -3,6 +3,7 @@ use std::{borrow::Cow, ffi::OsStr, path::Path};
 use anyhow::Result;
 use hashbrown::Equivalent;
 use serde::Serialize;
+use yazi_shim::OptionExt;
 
 use crate::{auth::{AuthArc, AuthKind}, loc::{Loc, LocBuf}, path::{DynPath, DynPathRef, EndsWithError, JoinError, PathBufDyn, PathDyn, PathDynError, PathLike, StartsWithError, StripPrefixError}, spec::{Encode as EncodeSpec, ParsedSpec, Spec}, strand::{AsStrand, Strand}, url::{AsUrl, Components, UrlBuf, UrlCow}};
 
@@ -18,6 +19,10 @@ impl PartialEq<UrlBuf> for Url<'_> {
 
 impl Equivalent<UrlBuf> for Url<'_> {
 	fn equivalent(&self, key: &UrlBuf) -> bool { self == key }
+}
+
+impl OptionExt<UrlBuf> for Option<Url<'_>> {
+	fn owned(self) -> Option<UrlBuf> { self.map(Url::to_owned) }
 }
 
 impl Serialize for Url<'_> {
@@ -117,10 +122,11 @@ impl<'a> Url<'a> {
 
 	#[inline]
 	pub(crate) fn key(self) -> PathDyn<'a> {
-		if self.kind().is_hub() {
-			PathDyn::Unix(typed_path::UnixPath::new(&self.auth().domain))
-		} else {
-			self.urn()
+		match (self.kind(), self) {
+			(AuthKind::Mount, Self::Os { loc, .. }) if self.uri().is_empty() => Self::regular(*loc).urn(),
+			(AuthKind::Hub, _) => PathDyn::Unix(typed_path::UnixPath::new(&self.auth().domain)),
+			(AuthKind::View, _) if self.uri().is_empty() => self.physical().urn(),
+			_ => self.urn(),
 		}
 	}
 
@@ -187,8 +193,8 @@ impl<'a> Url<'a> {
 		let Some(auth) = self.auth().view.auth() else { return self };
 
 		match self {
-			Self::Os { loc, .. } => Self::Os { loc: Loc::bare(loc.as_inner()), auth },
-			Self::Unix { loc, .. } => Self::Unix { loc: Loc::bare(loc.as_inner()), auth },
+			Self::Os { loc, .. } => Self::Os { loc: Loc::bare(*loc), auth },
+			Self::Unix { loc, .. } => Self::Unix { loc: Loc::bare(*loc), auth },
 		}
 	}
 
@@ -217,11 +223,8 @@ impl<'a> Url<'a> {
 
 		match self {
 			// View portal
-			Self::Os { loc, .. } if kind.is_view() && uri.is_empty() => {
-				Self::Os { loc: Loc::zeroed(loc.trail()), auth }
-			}
-			Self::Unix { loc, .. } if kind.is_view() && uri.is_empty() => {
-				Self::Unix { loc: Loc::zeroed(loc.trail()), auth }
+			Self::Os { .. } | Self::Unix { .. } if kind.is_view() && uri.is_empty() => {
+				self.physical().trail()
 			}
 
 			// View item
@@ -233,9 +236,7 @@ impl<'a> Url<'a> {
 			}
 
 			// Mount portal
-			Self::Os { loc, .. } if kind.is_mount() && uri.is_empty() => {
-				Self::Os { loc: Loc::zeroed(loc.trail()), auth }
-			}
+			Self::Os { loc, .. } if kind.is_mount() && uri.is_empty() => Self::regular(*loc).trail(),
 
 			// Mount item
 			Self::Os { loc, .. } if kind.is_mount() => {

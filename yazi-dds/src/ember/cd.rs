@@ -1,6 +1,6 @@
 use mlua::{IntoLua, Lua, Value};
 use serde::{Deserialize, Serialize};
-use yazi_shared::{id::Id, url::{UrlBuf, UrlCow}};
+use yazi_shared::{id::Id, url::{Url, UrlCow}};
 
 use super::Ember;
 
@@ -11,14 +11,14 @@ pub struct EmberCd<'a> {
 }
 
 impl<'a> EmberCd<'a> {
-	pub(crate) fn borrowed(tab: Id, url: &'a UrlBuf) -> Ember<'a> {
+	pub(crate) fn borrowed(tab: Id, url: Url<'a>) -> Ember<'a> {
 		Self { tab, url: url.into() }.into()
 	}
 }
 
 impl EmberCd<'static> {
-	pub(crate) fn owned(tab: Id, url: &UrlBuf) -> Ember<'static> {
-		Self { tab, url: url.clone().into() }.into()
+	pub(crate) fn owned(tab: Id, url: Url<'_>) -> Ember<'static> {
+		Self { tab, url: url.to_owned().into() }.into()
 	}
 }
 

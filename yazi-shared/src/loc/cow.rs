@@ -71,7 +71,7 @@ impl<'a> LocCow<'a> {
 
 	pub fn into_inner(self) -> Cow<'a, std::path::Path> {
 		match self {
-			Self::Borrowed(loc) => Cow::Borrowed(loc.as_inner()),
+			Self::Borrowed(loc) => Cow::Borrowed(*loc),
 			Self::Owned(loc) => Cow::Owned(loc.into_inner()),
 		}
 	}
@@ -103,7 +103,7 @@ where
 
 	pub(crate) fn with_ports(self, uri: usize, urn: usize) -> Result<Self> {
 		Ok(match self {
-			Self::Borrowed(loc) => Self::Borrowed(Loc::with(loc.as_inner(), uri, urn)?),
+			Self::Borrowed(loc) => Self::Borrowed(Loc::with(*loc, uri, urn)?),
 			Self::Owned(loc) => Self::Owned(LocBuf::with(loc.into_inner(), uri, urn)?),
 		})
 	}

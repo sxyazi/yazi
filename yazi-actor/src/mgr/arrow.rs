@@ -29,6 +29,7 @@ impl Actor for Arrow {
 		}
 
 		act!(mgr:hover, cx)?;
+		act!(mgr:sync, cx)?;
 		act!(mgr:peek, cx)?;
 		act!(mgr:watch, cx).ok();
 

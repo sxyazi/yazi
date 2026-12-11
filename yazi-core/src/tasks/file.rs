@@ -1,6 +1,6 @@
 use yazi_macro::debug;
 use yazi_scheduler::file::{FileInCopy, FileInLink, FileInMove};
-use yazi_shared::url::{AsUrl, UrlBuf, UrlLike};
+use yazi_shared::url::{AsUrl, UrlBuf};
 
 use super::Tasks;
 use crate::mgr::Yanked;
@@ -15,7 +15,7 @@ impl Tasks {
 				debug!("file_move: cannot join {u} with {dest}");
 				continue;
 			};
-			self.scheduler.file_move(FileInMove::new(u.clone(), to, force));
+			self.scheduler.file_move(FileInMove::new(u.to_owned(), to, force));
 		}
 	}
 
@@ -28,7 +28,7 @@ impl Tasks {
 				debug!("file_copy: cannot join {u} with {dest}");
 				continue;
 			};
-			self.scheduler.file_copy(FileInCopy::new(u.clone(), to, follow, force));
+			self.scheduler.file_copy(FileInCopy::new(u.to_owned(), to, follow, force));
 		}
 	}
 
@@ -48,7 +48,7 @@ impl Tasks {
 				debug!("file_link: cannot join {u} with {dest}");
 				continue;
 			};
-			self.scheduler.file_link(FileInLink::new(u.clone(), to, relative, follow, force));
+			self.scheduler.file_link(FileInLink::new(u.to_owned(), to, relative, follow, force));
 		}
 	}
 
@@ -61,7 +61,7 @@ impl Tasks {
 				debug!("file_hardlink: cannot join {u} with {dest}");
 				continue;
 			};
-			self.scheduler.file_hardlink(u.clone(), to, follow, force);
+			self.scheduler.file_hardlink(u.to_owned(), to, follow, force);
 		}
 	}
 

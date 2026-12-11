@@ -246,7 +246,7 @@ mod tests {
 				url:   "test-view://fx/@Ds2kw0A//root/Documents/reports",
 				urn:   "",
 				uri:   "",
-				trail: "test-view://fx/@Ds2kw0A//root/Documents/reports",
+				trail: "/root/Documents/",
 				base:  "test-view://fx/@Ds2kw0A//root/Documents/reports",
 			},
 			// View item
@@ -262,7 +262,7 @@ mod tests {
 				url:   "test-mount://7z//root/Downloads/images.zip",
 				urn:   "",
 				uri:   "",
-				trail: "test-mount://7z//root/Downloads/images.zip",
+				trail: "/root/Downloads/",
 				base:  "test-mount://7z//root/Downloads/images.zip",
 			},
 			// Mount item

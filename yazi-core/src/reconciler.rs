@@ -2,7 +2,8 @@ use std::iter;
 
 use hashbrown::{HashMap, HashSet};
 use yazi_fs::{file::File, op::FilesOp};
-use yazi_shared::{path::{PathBufDyn, PathDyn}, url::{AsUrl, Url, UrlBuf, UrlLike}};
+use yazi_shared::{path::{PathBufDyn, PathDyn}, url::{Url, UrlBuf}};
+use yazi_shim::IteratorExt;
 
 use crate::{mgr::{Mgr, Yanked}, tab::{Folder, History, Selected, Tab}};
 
@@ -23,7 +24,7 @@ impl<'a> Reconciler<'a> {
 	}
 
 	pub fn apply(&mut self, op: &FilesOp) {
-		let cwd = op.cwd().as_url();
+		let cwd = op.cwd();
 
 		match op {
 			FilesOp::Full(_, files) => self.scan(cwd, files, true),
@@ -47,8 +48,8 @@ impl<'a> Reconciler<'a> {
 			.selected
 			.urls()
 			.chain(self.yanked.urls())
-			.filter(|u| is_child(u, cwd))
-			.map(|url| (url.key(), None))
+			.filter_map(|u| child_key(u, cwd))
+			.map(|k| (k, None))
 			.collect();
 
 		if tracked.is_empty() {
@@ -100,20 +101,21 @@ struct Patch<'a> {
 
 impl<'a> Patch<'a> {
 	fn from_scan<'u>(
-		urls: impl Iterator<Item = &'u UrlBuf>,
+		urls: impl Iterator<Item = Url<'u>>,
 		cwd: Url,
 		tracked: &HashMap<PathDyn<'u>, Option<&'a File>>,
 		authoritative: bool,
 	) -> Self {
 		let mut me = Self::default();
-		for url in urls.filter(|u| is_child(u, cwd)) {
-			match tracked.get(&url.key()).copied().flatten() {
-				Some(file) if file.url == *url => me.files.push(file),
+		for url in urls {
+			let Some(key) = child_key(url, cwd) else { continue };
+			match tracked.get(&key).copied().flatten() {
+				Some(file) if file.url == url => me.files.push(file),
 				Some(file) if authoritative => {
-					me.removal.push(url.clone());
+					me.removal.push(url.to_owned());
 					me.files.push(file);
 				}
-				None if authoritative => me.removal.push(url.clone()),
+				None if authoritative => me.removal.push(url.to_owned()),
 				_ => {}
 			}
 		}
@@ -121,33 +123,33 @@ impl<'a> Patch<'a> {
 	}
 
 	fn from_delete<'u>(
-		urls: impl Iterator<Item = &'u UrlBuf>,
+		urls: impl Iterator<Item = Url<'u>>,
 		cwd: Url,
 		keys: &HashSet<PathBufDyn>,
 	) -> Self {
 		Self {
 			removal: urls
-				.filter(|u| is_child(u, cwd))
-				.filter(|u| keys.contains(&u.key()))
-				.cloned()
+				.filter(|&u| child_key(u, cwd).is_some_and(|k| keys.contains(&k)))
+				.owned()
 				.collect(),
 			files:   vec![],
 		}
 	}
 
 	fn from_update<'u>(
-		urls: impl Iterator<Item = &'u UrlBuf>,
+		urls: impl Iterator<Item = Url<'u>>,
 		cwd: Url,
 		files: &'a HashMap<PathBufDyn, File>,
 	) -> Self {
 		let mut me = Self::default();
-		for url in urls.filter(|u| is_child(u, cwd)) {
-			let Some(file) = files.get(&url.key()).filter(|f| !f.key().is_empty()) else {
+		for url in urls {
+			let Some(key) = child_key(url, cwd) else { continue };
+			let Some(file) = files.get(&key).filter(|f| !f.key().is_empty()) else {
 				continue;
 			};
 
-			if file.url != *url {
-				me.removal.push(url.clone());
+			if file.url != url {
+				me.removal.push(url.to_owned());
 			}
 			me.files.push(file);
 		}
@@ -170,6 +172,7 @@ impl<'a> Patch<'a> {
 }
 
 #[inline]
-fn is_child(url: impl AsUrl, cwd: Url) -> bool {
-	url.as_url().pair().is_some_and(|(trail, _)| trail == cwd)
+fn child_key<'a>(url: Url<'a>, cwd: Url) -> Option<PathDyn<'a>> {
+	let (trail, key) = url.pair()?;
+	(trail == cwd).then_some(key)
 }

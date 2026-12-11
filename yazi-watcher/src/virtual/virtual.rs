@@ -46,7 +46,9 @@ impl Virtual {
 					VirtualReport::Url(url) => _ = urls.entry(url).or_insert(false),
 					VirtualReport::Cache(dir, key) if let Ok(file) = Stamp::resolve(&dir, &key).await => {
 						urls.insert(file, true);
-						urls.entry(dir).or_insert(false);
+						if Reporter::reportable(dir.as_url()) {
+							urls.entry(dir).or_insert(false);
+						}
 					}
 					VirtualReport::Cache(..) => {}
 				}

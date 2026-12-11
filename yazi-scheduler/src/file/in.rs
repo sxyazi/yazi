@@ -5,7 +5,7 @@ use mlua::{FromLua, Lua, Table, Value};
 use tokio::sync::mpsc;
 use yazi_fs::{file::File, path::path_relative_to, stat::Stat};
 use yazi_macro::ok_or_not_found;
-use yazi_shared::{id::Id, path::{PathCow, PathLike}, scope::Scope, url::{UrlBuf, UrlLike}};
+use yazi_shared::{id::Id, path::PathCow, scope::Scope, url::{UrlBuf, UrlLike}};
 use yazi_vfs::{VfsStat, engine};
 
 use crate::{TaskIn, custom::CustomIn, file::{FileProgCopy, FileProgDelete, FileProgDownload, FileProgHardlink, FileProgLink, FileProgMove, FileProgTrash, FileProgUpload, Traverse}};

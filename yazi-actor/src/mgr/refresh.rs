@@ -6,7 +6,7 @@ use yazi_parser::VoidForm;
 use yazi_shared::{data::Data, url::UrlLike};
 use yazi_watcher::MgrProxy;
 
-use crate::{Actor, act};
+use crate::Actor;
 
 pub struct Refresh;
 
@@ -27,12 +27,7 @@ impl Actor for Refresh {
 				.map(|f| f.take_refresh()),
 		);
 
-		act!(mgr:peek, cx)?;
-		act!(mgr:watch, cx).ok();
-		act!(mgr:update_paged, cx)?;
-
-		cx.tasks.prework_sorted(&cx.current().entries);
-		succ!();
+		succ!()
 	}
 }
 

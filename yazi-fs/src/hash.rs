@@ -2,7 +2,7 @@ use std::hash::{BuildHasher, Hash};
 
 use data_encoding::BASE32_NOPAD;
 use mlua::UserDataMethods;
-use yazi_shared::{domain::Domain, id::Id, url::{AsUrl, Url, UrlBuf, UrlBufInventory}};
+use yazi_shared::{domain::Domain, id::Id, path::{PathBufDyn, PathDyn}, url::{AsUrl, Url, UrlBuf, UrlBufInventory}};
 use yazi_shim::Twox128;
 
 use crate::{file::FileSig, stat::Stat};
@@ -17,9 +17,13 @@ pub trait FsHash64: Hash {
 	}
 }
 
-impl FsHash64 for UrlBuf {
-	fn hash_u64(&self) -> u64 { foldhash::fast::FixedState::default().hash_one(self.as_url()) }
-}
+impl FsHash64 for PathDyn<'_> {}
+
+impl FsHash64 for PathBufDyn {}
+
+impl FsHash64 for Url<'_> {}
+
+impl FsHash64 for UrlBuf {}
 
 impl FsHash64 for FileSig<'_> {}
 

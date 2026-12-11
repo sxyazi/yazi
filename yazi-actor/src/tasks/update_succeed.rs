@@ -4,7 +4,7 @@ use yazi_macro::succ;
 use yazi_parser::tasks::UpdateSucceedForm;
 use yazi_shared::{data::Data, url::UrlLike};
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Checkpoint};
 
 pub struct UpdateSucceed;
 
@@ -21,10 +21,10 @@ impl Actor for UpdateSucceed {
 		if form.track
 			&& form.id == cx.tasks.scheduler.behavior.first_id()
 			&& let Some((trail, key)) = form.urls[0].pair()
-			&& trail == *cx.cwd()
+			&& trail == cx.cwd()
 		{
 			cx.current_mut().trace = Some(key.into());
-			act!(mgr:hover, cx)?;
+			act!(mgr:hover, Checkpoint::new(cx))?;
 		}
 
 		let mut invalidator = Invalidator::new(&mut cx.mgr);

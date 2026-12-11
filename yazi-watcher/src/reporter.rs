@@ -40,7 +40,9 @@ impl Reporter {
 		for trail in [trail].into_iter().chain(linked) {
 			if watched.contains_url(trail) {
 				self.local_tx.send(url.to_owned()).ok();
-				self.local_tx.send(trail.to_owned()).ok();
+				if Self::reportable(trail) {
+					self.local_tx.send(trail.to_owned()).ok();
+				}
 			}
 
 			if url.urn().ext().is_some_and(|e| e == "yazitmp") {
@@ -56,11 +58,17 @@ impl Reporter {
 
 	fn report_virtual(&self, url: UrlCow) {
 		let Some((trail, _)) = url.pair() else { return };
-		if !WATCHED.read().contains_url(trail) {
+		if !Self::reportable(url.as_url()) || !WATCHED.read().contains_url(trail) {
 			return;
 		}
 
-		self.virtual_tx.send(VirtualReport::Url(trail.to_owned())).ok();
+		if Self::reportable(trail) {
+			self.virtual_tx.send(VirtualReport::Url(trail.to_owned())).ok();
+		}
 		self.virtual_tx.send(VirtualReport::Url(url.into_owned())).ok();
+	}
+
+	pub(super) fn reportable(url: Url<'_>) -> bool {
+		url.parent().is_some_and(|parent| url.auth().same_namespace(parent.auth()))
 	}
 }

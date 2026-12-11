@@ -116,13 +116,13 @@ impl Pubsub {
 impl Pubsub {
 	pub_after!(tab(idx: Id), (idx));
 
-	pub_after!(cd(tab: Id, url: &UrlBuf), (tab, url));
+	pub_after!(cd(tab: Id, url: Url<'_>), (tab, url));
 
 	pub_after!(load(tab: Id, url: &UrlBuf, stage: &FolderStage), (tab, url, stage));
 
 	pub_after!(patch(tab: Id, op: &FilesOp), (tab, op));
 
-	pub_after!(hover(tab: Id, url: Option<&UrlBuf>), (tab, url));
+	pub_after!(hover(tab: Id, url: Option<Url<'_>>), (tab, url));
 
 	pub_after!(create(tab: Id, url: &UrlBuf), (tab, url));
 

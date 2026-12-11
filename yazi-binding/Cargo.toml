@@ -33,7 +33,7 @@ futures          = { workspace = true }
 hashbrown        = { workspace = true }
 http-body-util   = "0.1.5"
 hyper            = { version = "1.13.1", features = [ "client", "http1" ] }
-hyper-util       = { version = "0.1.21", features = [ "tokio" ] }
+hyper-util       = { version = "0.1.22", features = [ "tokio" ] }
 image            = { workspace = true }
 inventory        = { workspace = true }
 mlua             = { workspace = true }
