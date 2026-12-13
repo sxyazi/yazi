@@ -30,6 +30,7 @@ impl Default for Preference {
 				dir_first: YAZI.mgr.sort_dir_first.get(),
 				translit:  YAZI.mgr.sort_translit.get(),
 				fallback:  YAZI.mgr.sort_fallback.get(),
+				stamp:     Default::default(),
 			},
 		}
 	}

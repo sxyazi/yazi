@@ -87,7 +87,8 @@ impl Tab {
 	pub fn hovered_url(&self) -> Option<Url<'_>> { self.current.hovered_url() }
 
 	fn hovered_rect(&self) -> Option<Rect> {
-		let y = self.current.entries.position(self.hovered_key()?)? - self.current.offset;
+		self.hovered()?;
+		let y = self.current.cursor - self.current.offset;
 
 		let mut rect = LAYOUT.get().current;
 		rect.y = rect.y.saturating_sub(1) + y as u16;

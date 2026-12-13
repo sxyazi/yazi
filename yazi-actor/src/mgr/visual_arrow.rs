@@ -31,6 +31,7 @@ impl Actor for VisualArrow {
 		tab.current.retrace();
 
 		act!(mgr:hover, cx)?;
+		act!(mgr:sort, cx).ok();
 		act!(mgr:sync, cx)?;
 		act!(mgr:peek, cx)?;
 		act!(mgr:watch, cx).ok();

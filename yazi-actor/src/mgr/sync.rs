@@ -21,21 +21,20 @@ impl Actor for Sync {
 				return false;
 			}
 
-			f.entries.set_show_hidden(show_hidden);
+			f.entries.set_hidden(show_hidden);
 			f.entries.set_sorter(sorter);
 			render_and!(f.entries.catchup_revision())
 		};
 
-		// Apply to CWD and parent
-		if apply(cx.current_mut()) | cx.parent_mut().is_some_and(apply) {
-			act!(mgr:hover, cx)?;
-		}
-
-		// Apply to hovered
+		// Sync the preview first, as `mgr:hover` may change it.
 		if let Some(h) = cx.hovered_folder_mut()
 			&& apply(h)
 		{
 			h.repos(None);
+		}
+
+		if apply(cx.current_mut()) | cx.parent_mut().is_some_and(apply) {
+			act!(mgr:hover, cx)?;
 		}
 
 		succ!();

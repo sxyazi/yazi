@@ -87,7 +87,7 @@ impl Folder {
 			_ => {}
 		}
 
-		let mut deleted = vec![];
+		let mut deleted = 0;
 		match op {
 			FilesOp::Full(_, files) => self.entries.update_full(files),
 			FilesOp::Part(_, files, ticket) => self.entries.update_part(files, ticket),
@@ -97,13 +97,13 @@ impl Folder {
 			FilesOp::Fail(..) => self.entries.update_fail(),
 
 			FilesOp::Create(_, files) => self.entries.update_create(files),
-			FilesOp::Delete(_, urns) => deleted = self.entries.update_delete(urns),
+			FilesOp::Delete(_, keys) => deleted = self.entries.update_delete(keys, self.cursor),
 			FilesOp::Update(_, files) => _ = self.entries.update_existing(files),
 			FilesOp::Upsert(_, files) => self.entries.update_upsert(files),
 		};
 
 		self.trace.take_if(|_| self.entries.is_empty() && !self.stage.is_loading());
-		self.arrow(-(deleted.into_iter().filter(|&i| i < self.cursor).count() as isize));
+		self.arrow(-(deleted as isize));
 
 		(&stage, revision) != (&self.stage, self.entries.revision)
 	}
@@ -169,10 +169,14 @@ impl Folder {
 	#[inline]
 	pub(crate) fn invalidate(&mut self) { self.stale = true; }
 
-	pub fn take_refresh(&mut self) -> Op {
-		let file = self.file.clone();
+	pub fn take_refresh(&mut self, requested: bool) -> Option<Op> {
+		let stale = mem::take(&mut self.stale);
+		if !stale && !requested {
+			return None;
+		}
 
-		if mem::take(&mut self.stale) {
+		let file = self.file.clone();
+		Some(if stale {
 			// The directory changed while loading: rebuild it completely.
 			Op::Refresh { file, force: true }
 		} else if self.stage.is_loaded() {
@@ -184,7 +188,7 @@ impl Folder {
 		} else {
 			// This is the first load: read the directory in parts.
 			Op::Load(file)
-		}
+		})
 	}
 
 	pub fn sync_page(&mut self, force: bool) {

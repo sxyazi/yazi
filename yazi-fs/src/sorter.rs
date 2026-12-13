@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 
 use hashbrown::HashMap;
 use rand::{Rng, make_rng, rngs::SmallRng};
-use yazi_shared::{natsort, path::PathBufDyn, translit::Transliterator, url::UrlLike};
+use yazi_shared::{id::{Id, Ids}, natsort, path::PathBufDyn, translit::Transliterator, url::UrlLike};
 
 use crate::{SortBy, SortFallback, file::File};
 
@@ -14,6 +14,7 @@ pub struct FilesSorter {
 	pub dir_first: bool,
 	pub translit:  bool,
 	pub fallback:  SortFallback,
+	pub stamp:     Id,
 }
 
 impl FilesSorter {
@@ -90,6 +91,22 @@ impl FilesSorter {
 				self.fallback(a, b, self.cmp(aa, bb))
 			}),
 		}
+	}
+
+	pub(super) fn update(&mut self, sorter: Self) -> bool {
+		if sorter.stamp < self.stamp {
+			return false;
+		}
+
+		let changed = *self != Self { stamp: self.stamp, ..sorter };
+		*self = sorter;
+		changed
+	}
+
+	pub fn next_stamp() -> Id {
+		static IDS: Ids = Ids::new();
+
+		IDS.next()
 	}
 
 	#[inline(always)]

@@ -201,10 +201,6 @@ pub enum Op {
 	Done(Entry, io::Result<RefreshResponse>),
 }
 
-impl Op {
-	pub fn is_force(&self) -> bool { matches!(self, Self::Refresh { force: true, .. }) }
-}
-
 // --- Response
 pub enum RefreshResponse {
 	Full(Files),

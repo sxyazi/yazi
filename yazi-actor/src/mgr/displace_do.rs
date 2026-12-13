@@ -43,6 +43,7 @@ impl Actor for DisplaceDo {
 		if let Some(Ok(trace)) = trace {
 			cx.current_mut().trace = Some(trace);
 			act!(mgr:hover, cx)?;
+			act!(mgr:sort, cx).ok();
 			act!(mgr:sync, cx)?;
 			act!(mgr:peek, cx)?;
 			act!(mgr:watch, cx).ok();

@@ -24,6 +24,9 @@ pub enum SparkKind {
 	// mgr:sort
 	KeySort,
 	IndSort,
+	// mgr:sort_pane
+	KeySortPane,
+	IndSortPane,
 	// mgr:stash
 	IndStash,
 	RelayStash,

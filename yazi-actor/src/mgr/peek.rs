@@ -48,8 +48,7 @@ impl Actor for Peek {
 
 		let unlocked = cx.preview().folder_lock.is_none();
 		if let Some(folder) = cx.hovered_folder_mut() {
-			let op = folder.take_refresh();
-			if unlocked || op.is_force() {
+			if let Some(op) = folder.take_refresh(unlocked) {
 				cx.preview_mut().folder_lock = Some(folder.to_url());
 				cx.core.mgr.watcher.refresher.request([op]);
 			}

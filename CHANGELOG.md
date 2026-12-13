@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Autocomplete VFS URLs and package IDs ([#4464], [#4535])
 - Custom border shape ([#4439])
 - Support copy/move/rename/create/symlink/etc. capabilities for the trash VFS ([#4514])
+- Per-directory sorting
 - Custom sorting ([#4363])
 - Windows drives view ([#4412])
 - Experimental `ya.iter()` iterator ([#4483])
