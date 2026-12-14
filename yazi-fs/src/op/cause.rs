@@ -16,10 +16,16 @@ pub enum FilesCause {
 
 	Sort,
 	Reveal,
-	Conceal,
+	Conceal {
+		prework: bool,
+	},
 }
 
 impl FilesCause {
+	pub(crate) fn conceal(self, pending: bool) -> Self {
+		Self::Conceal { prework: pending && self.affects_prework() }
+	}
+
 	pub fn affects_prework(self) -> bool {
 		matches!(
 			self,
@@ -30,6 +36,7 @@ impl FilesCause {
 				| Self::Upsert
 				| Self::Sort
 				| Self::Reveal
+				| Self::Conceal { prework: true }
 		)
 	}
 }

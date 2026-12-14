@@ -5,7 +5,7 @@ use yazi_macro::{log_if_err, render, succ, tab};
 use yazi_parser::mgr::HoverForm;
 use yazi_shared::{data::Data, path::PathOptionExt, url::UrlLike};
 
-use crate::Actor;
+use crate::{Actor, act};
 
 pub struct Hover;
 
@@ -37,5 +37,15 @@ impl Actor for Hover {
 		let tab = tab!(cx);
 		log_if_err!(Pubsub::pub_after_hover(tab.id, tab.hovered_url()));
 		succ!();
+	}
+}
+
+impl Hover {
+	pub(super) fn refresh(cx: &mut Ctx) -> Result<()> {
+		act!(mgr:hover, cx)?;
+		act!(mgr:sync, cx)?;
+		act!(mgr:peek, cx)?;
+		act!(mgr:watch, cx).ok();
+		Ok(())
 	}
 }

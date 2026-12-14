@@ -49,7 +49,6 @@ impl UpdateFiles {
 		}
 
 		act!(mgr:hidden, cx).ok();
-		act!(mgr:sort, cx).ok();
 		act!(mgr:sync, cx)?;
 
 		if cx.loading_changed() {

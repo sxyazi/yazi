@@ -1,7 +1,7 @@
 use anyhow::Result;
 use yazi_core::Ctx;
 use yazi_macro::succ;
-use yazi_parser::{mgr::SortForm, spark::SparkKind};
+use yazi_parser::{mgr::{SortForm, SortFormFor}, spark::SparkKind};
 use yazi_shared::{Source, data::Data};
 
 use crate::{Actor, act, mgr::Checkpoint};
@@ -14,13 +14,13 @@ impl Actor for Sort {
 	const NAME: &str = "sort";
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
-		let pref = &mut cx.tab_mut().pref;
-		pref.sorter = form.apply(pref.sorter);
-
 		if cx.level == 1 {
-			act!(mgr:sync, Checkpoint::new(cx))?;
+			let cx = &mut Checkpoint::new(cx);
+			Self::apply(cx, form);
+			return act!(mgr:sync, cx);
 		}
 
+		Self::apply(cx, form);
 		succ!()
 	}
 
@@ -29,6 +29,18 @@ impl Actor for Sort {
 			Source::Ind => Some(SparkKind::IndSort),
 			Source::Key => Some(SparkKind::KeySort),
 			_ => None,
+		}
+	}
+}
+
+impl Sort {
+	fn apply(cx: &mut Ctx, form: SortForm) {
+		let Some(sorter) = form.propose(cx.tab().pref.sorter) else { return };
+
+		if form.r#for == SortFormFor::Tab {
+			cx.tab_mut().pref.sorter = sorter;
+		} else if let Some(folder) = form.r#for.folder_mut(cx) {
+			folder.entries.set_sorter(sorter);
 		}
 	}
 }

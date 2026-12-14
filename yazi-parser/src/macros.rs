@@ -1,13 +1,13 @@
 #[macro_export]
 macro_rules! spark {
-	(mgr: $name:ident, $body:expr) => {
+	(mgr: $name:ident, $form:expr) => {
 		$crate::paste::paste! {
-			$crate::spark::Spark::[<$name:camel>]($body)
+			$crate::spark::Spark::[<$name:camel>]($form)
 		}
 	};
-	($layer:ident : $name:ident, $body:expr) => {
+	($layer:ident : $name:ident, $form:expr) => {
 		$crate::paste::paste! {
-			$crate::spark::Spark::[<$layer:camel $name:camel>]($body.into())
+			$crate::spark::Spark::[<$layer:camel $name:camel>]($form.into())
 		}
 	};
 }

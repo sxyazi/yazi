@@ -24,7 +24,7 @@ impl Actor for Refresh {
 				.into_iter()
 				.flatten()
 				.filter(|f| f.is_absolute() || !f.auth().is_local())
-				.map(|f| f.take_refresh()),
+				.filter_map(|f| f.take_refresh(true)),
 		);
 
 		succ!()

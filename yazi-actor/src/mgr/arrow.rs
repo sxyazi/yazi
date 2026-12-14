@@ -4,7 +4,7 @@ use yazi_macro::{render, succ};
 use yazi_parser::ArrowForm;
 use yazi_shared::data::Data;
 
-use crate::{Actor, act};
+use crate::{Actor, mgr::Hover};
 
 pub struct Arrow;
 
@@ -28,10 +28,8 @@ impl Actor for Arrow {
 			visual.arrow(form.step, old, tab.current.cursor);
 		}
 
-		act!(mgr:hover, cx)?;
-		act!(mgr:sync, cx)?;
-		act!(mgr:peek, cx)?;
-		act!(mgr:watch, cx).ok();
+		// Refresh hover state
+		Hover::refresh(cx)?;
 
 		cx.tasks.scheduler.behavior.reset();
 		succ!(render!());

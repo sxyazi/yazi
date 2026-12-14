@@ -4,7 +4,7 @@ use anyhow::Result;
 use yazi_core::{Ctx, tab::PreviewSig};
 use yazi_fs::{FolderStage, FsHash64, stat::Stat};
 use yazi_macro::render;
-use yazi_shared::{id::Id, path::PathDyn, url::UrlBuf};
+use yazi_shared::{id::Id, url::UrlBuf};
 
 use crate::act;
 
@@ -16,15 +16,12 @@ pub(crate) struct Checkpoint<'a, 'core> {
 	cwd:              UrlBuf,
 	parent_stage:     Option<FolderStage>,
 	parent_revision:  Option<u64>,
-	parent_version:   Option<u64>,
 	current_stage:    FolderStage,
 	current_revision: u64,
 	current_version:  u64,
-	current_len:      usize,
 	preview_stage:    Option<FolderStage>,
 	preview_revision: u64,
 	hovered_url:      Option<Id>,
-	hovered_key:      Option<Id>,
 	preview_sig:      Option<Id>,
 	hovered_stat:     Stat,
 }
@@ -55,24 +52,17 @@ impl<'a, 'core> Checkpoint<'a, 'core> {
 			cwd: cx.cwd().to_owned(),
 			parent_stage: parent.map(|f| f.stage.clone()),
 			parent_revision: parent.map(|f| f.entries.revision),
-			parent_version: parent.map(|f| f.entries.version),
 			current_stage: current.stage.clone(),
 			current_revision: current.entries.revision,
 			current_version: current.entries.version,
-			current_len: current.entries.len(),
 			preview_stage: preview.map(|f| f.stage.clone()),
 			preview_revision: preview.map_or(0, |f| f.entries.revision),
 			hovered_url: cx.hovered_url().map(|u| u.hash_id()),
-			hovered_key: cx.hovered_key().map(|k| k.hash_id()),
 			preview_sig: Self::preview_sig(cx),
 			hovered_stat: cx.hovered().map(|f| f.stat).unwrap_or_default(),
 
 			cx,
 		}
-	}
-
-	pub(super) fn hovered_key_matches(&self, key: Option<PathDyn<'_>>) -> bool {
-		self.hovered_key == key.map(|k| k.hash_id())
 	}
 
 	fn tabs_changed(&self) -> bool {
@@ -102,15 +92,11 @@ impl<'a, 'core> Checkpoint<'a, 'core> {
 
 	fn hover_changed(&self) -> bool { self.hovered_url != self.cx.hovered_url().map(|u| u.hash_id()) }
 
-	fn version_changed(&self) -> bool {
-		self.current_version != self.cx.current().entries.version
-			|| self.parent_version != self.cx.parent().map(|f| f.entries.version)
-	}
+	fn version_changed(&self) -> bool { self.current_version != self.current().entries.version }
 
 	fn prework_changed(&self) -> bool {
 		let entries = &self.current().entries;
-		self.current_len < entries.len()
-			|| (self.current_revision != entries.revision && entries.cause.affects_prework())
+		self.current_revision != entries.revision && entries.cause.affects_prework()
 	}
 
 	pub(super) fn loading_changed(&self) -> bool {
@@ -146,13 +132,18 @@ impl<'a, 'core> Checkpoint<'a, 'core> {
 	}
 
 	fn refresh_incremental(&mut self) -> Result<()> {
-		let navigated = self.cwd_changed();
 		let moved = self.hover_changed();
+		let sorted = self.version_changed();
+		if moved || sorted {
+			act!(mgr:sync, self.cx)?;
+		}
+
+		let navigated = self.cwd_changed();
 		let force = !moved && self.preview_changed();
 		let watch = navigated || self.watched_dirs_changed();
 		let peek = navigated || moved || force || self.preview_sig_changed();
 		let revised = self.current_changed();
-		let paged = revised || navigated || self.version_changed();
+		let paged = revised || navigated || sorted;
 		let prework = navigated || self.prework_changed();
 
 		if peek {

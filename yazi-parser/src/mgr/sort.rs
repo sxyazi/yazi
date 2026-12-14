@@ -1,37 +1,29 @@
+use std::ops::Deref;
+
 use mlua::{FromLua, IntoLua, Lua, LuaSerdeExt, Value};
 use serde::{Deserialize, Serialize};
-use yazi_fs::{FilesSorter, SortBy, SortFallback};
-use yazi_shared::event::{ActionCow, FromAction};
+use yazi_core::{Ctx, tab::Folder};
+use yazi_fs::sorter::SortOptions;
+use yazi_shared::{data::Data, event::{ActionCow, FromAction}};
 use yazi_shim::mlua::SER_OPT;
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct SortForm {
-	#[serde(alias = "0")]
-	pub by:        Option<SortBy>,
 	#[serde(default)]
-	pub r#for:     SortFormFor,
-	pub reverse:   Option<bool>,
-	#[serde(alias = "dir-first")]
-	pub dir_first: Option<bool>,
-	pub sensitive: Option<bool>,
-	pub translit:  Option<bool>,
-	pub fallback:  Option<SortFallback>,
+	pub r#for: SortFormFor,
+	#[serde(flatten)]
+	pub opts:  SortOptions,
+}
+
+impl Deref for SortForm {
+	type Target = SortOptions;
+
+	fn deref(&self) -> &Self::Target { &self.opts }
 }
 
 impl<C> FromAction<C> for SortForm {
-	fn from_action(a: ActionCow, _: &C) -> anyhow::Result<Self> { Ok(a.deserialize()?) }
-}
-
-impl SortForm {
-	pub fn apply(&self, sorter: FilesSorter) -> FilesSorter {
-		FilesSorter {
-			by:        self.by.unwrap_or(sorter.by),
-			sensitive: self.sensitive.unwrap_or(sorter.sensitive),
-			reverse:   self.reverse.unwrap_or(sorter.reverse),
-			dir_first: self.dir_first.unwrap_or(sorter.dir_first),
-			translit:  self.translit.unwrap_or(sorter.translit),
-			fallback:  self.fallback.unwrap_or(sorter.fallback),
-		}
+	fn from_action(a: ActionCow, _: &C) -> anyhow::Result<Self> {
+		Ok(Self { r#for: a.opt("for")?.unwrap_or_default(), opts: a.deserialize()? })
 	}
 }
 
@@ -44,7 +36,7 @@ impl IntoLua for SortForm {
 }
 
 // --- For
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SortFormFor {
 	#[default]
@@ -52,4 +44,21 @@ pub enum SortFormFor {
 	Parent,
 	Current,
 	Preview,
+}
+
+impl TryFrom<&Data> for SortFormFor {
+	type Error = serde::de::value::Error;
+
+	fn try_from(value: &Data) -> Result<Self, Self::Error> { Self::deserialize(value) }
+}
+
+impl SortFormFor {
+	pub fn folder_mut<'a>(self, cx: &'a mut Ctx) -> Option<&'a mut Folder> {
+		match self {
+			Self::Tab => None,
+			Self::Current => Some(cx.current_mut()),
+			Self::Parent => cx.parent_mut(),
+			Self::Preview => cx.hovered_folder_mut(),
+		}
+	}
 }

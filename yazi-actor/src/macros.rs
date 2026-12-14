@@ -1,32 +1,12 @@
 #[macro_export]
 macro_rules! act {
-	(@pre $layer:ident : $name:ident, $cx:ident, $opt:ident) => {
-		if let Some(hook) = <$crate::act!($layer:$name) as $crate::Actor>::hook($cx, &$opt) {
-			<$crate::act!(core:preflight)>::act($cx, (hook, $crate::yazi_parser::spark!($layer:$name, $opt))).map(|spark| spark.try_into().unwrap())
-		} else {
-			Ok($opt)
-		}
-	};
-	(@impl $layer:ident : $name:ident, $cx:ident, $opt:ident) => {{
-		$cx.level += 1;
-		#[cfg(debug_assertions)]
-		$cx.backtrace.push(concat!(stringify!($layer), ":", stringify!($name)));
-
-		let result = match $crate::act!(@pre $layer:$name, $cx, $opt) {
-			Ok(opt) => <$crate::act!($layer:$name) as $crate::Actor>::act($cx, opt),
-			Err(e) => Err(e),
-		};
-
-		$cx.level -= 1;
-		#[cfg(debug_assertions)]
-		$cx.backtrace.pop();
-
-		result
-	}};
-
 	($layer:ident : $name:ident, $cx:ident, $action:expr) => {
-		<<$crate::act!($layer:$name) as $crate::Actor>::Form as yazi_shared::event::FromAction<_, _>>::from_action($action, &*$cx)
-			.and_then(|opt| $crate::act!(@impl $layer:$name, $cx, opt))
+		$crate::delegate!(@form $cx, $action).and_then(|form| {
+			$cx.level += 1;
+			let result = $crate::delegate!(@run $layer:$name, $cx, form);
+			$cx.level -= 1;
+			result
+		})
 	};
 	($layer:ident : $name:ident, $cx:expr, $action:expr) => {{
 		let cx = &mut $cx;
@@ -34,17 +14,49 @@ macro_rules! act {
 	}};
 	($layer:ident : $name:ident, $cx:expr) => {{
 		let cx = &mut *$cx;
-		$crate::act!($layer:$name, cx, <<$crate::act!($layer:$name) as $crate::Actor>::Form as Default>::default())
+		$crate::act!($layer:$name, cx, <$crate::act!($layer:$name) as $crate::Actor>::Form::default())
 	}};
 	($layer:ident : $name:ident) => {
 		$crate::paste::paste! { $crate::$layer::[<$name:camel>] }
 	};
 
 	($name:ident, $cx:expr, $action:expr) => {
-		yazi_shared::event::FromAction::from_action($action, &*$cx).and_then(|opt| $cx.$name(opt))
+		$crate::delegate!(@form $cx, $action).and_then(|opt| $cx.$name(opt))
 	};
 	($name:ident, $cx:expr) => {
 		$cx.$name(Default::default())
+	};
+}
+
+/// Run another actor at the caller's level, preserving its source.
+#[macro_export]
+macro_rules! delegate {
+	($layer:ident : $name:ident, $cx:ident, $action:expr) => {
+		$crate::delegate!(@form $cx, $action)
+			.and_then(|form| $crate::delegate!(@run $layer:$name, $cx, form))
+	};
+
+	(@run $layer:ident : $name:ident, $cx:ident, $form:ident) => {{
+		type Actor = $crate::act!($layer:$name);
+
+		#[cfg(debug_assertions)]
+		$cx.backtrace.push(concat!(stringify!($layer), ":", stringify!($name)));
+
+		let kind = <Actor as $crate::Actor>::hook($cx, &$form);
+		let result = if let Some(hook) = kind.and_then($crate::core::Preflight::new) {
+			hook.run($crate::yazi_parser::spark!($layer:$name, $form), $cx)
+		} else {
+			Ok($form)
+		}
+		.and_then(|form| <Actor as $crate::Actor>::act($cx, form));
+
+		#[cfg(debug_assertions)]
+		$cx.backtrace.pop();
+
+		result
+	}};
+	(@form $cx:expr, $action:expr) => {
+		yazi_shared::event::FromAction::from_action($action, &*$cx)
 	};
 }
 
@@ -52,10 +64,8 @@ macro_rules! act {
 macro_rules! confirm {
 	($cx:ident, $cfg:expr) => {{
 		let token = yazi_shared::CompletionToken::default();
-		match $crate::act!(confirm:show, $cx, $crate::yazi_parser::confirm::ShowForm { cfg: $cfg, token: token.clone() }) {
-			Ok(_) => Ok(token),
-			Err(e) => Err(e)
-		}
+		let form = $crate::yazi_parser::confirm::ShowForm { cfg: $cfg, token: token.clone() };
+		$crate::act!(confirm:show, $cx, form).map(|_| token)
 	}};
 }
 
@@ -71,9 +81,6 @@ macro_rules! input {
 			tx.send(event).ok();
 		});
 
-		match $crate::act!(input:show, $cx, opt) {
-			Ok(_) => Ok(rx),
-			Err(e) => Err(e)
-		}
+		$crate::act!(input:show, $cx, opt).map(|_| rx)
 	}};
 }

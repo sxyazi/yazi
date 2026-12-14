@@ -177,7 +177,7 @@ impl Env {
 		std::fs::File::create_new(&p).map(|mut f| f.write_all(b"Hello, World!")).ok();
 
 		let program = env::var_os("YAZI_FILE_ONE").unwrap_or("file".into());
-		match Command::new(program).args(["-bL", "--mime-type"]).arg(&p).output() {
+		match Command::new(program).args(["-bL", "--mime-type", "--"]).arg(&p).output() {
 			Ok(out) => {
 				String::from_utf8_lossy(&out.stdout).trim().lines().next().unwrap_or_default().to_owned()
 			}

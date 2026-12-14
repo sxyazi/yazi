@@ -5,7 +5,7 @@ use yazi_macro::succ;
 use yazi_parser::mgr::DisplaceDoForm;
 use yazi_shared::{data::Data, path::PathLike, url::UrlLike};
 
-use crate::{Actor, act};
+use crate::{Actor, act, mgr::Hover};
 
 pub struct DisplaceDo;
 
@@ -42,10 +42,7 @@ impl Actor for DisplaceDo {
 
 		if let Some(Ok(trace)) = trace {
 			cx.current_mut().trace = Some(trace);
-			act!(mgr:hover, cx)?;
-			act!(mgr:sync, cx)?;
-			act!(mgr:peek, cx)?;
-			act!(mgr:watch, cx).ok();
+			Hover::refresh(cx)?;
 		}
 		succ!();
 	}

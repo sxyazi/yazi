@@ -30,12 +30,9 @@ impl Actor for Reveal {
 		if !form.no_dummy && tab.hovered_key() != Some(key) {
 			let op = FilesOp::Create(trail.into(), File::from_dummy(&form.target, None).into());
 			tab.current.update_pub(tab.id, op);
-			act!(mgr:sort, cx).ok();
-			act!(mgr:sync, cx)?;
 		}
 
 		// Now, we can safely hover over the target
-		act!(mgr:hover, cx, Some(key.into()))?;
-		act!(mgr:sync, cx)
+		act!(mgr:hover, cx, Some(key.into()))
 	}
 }

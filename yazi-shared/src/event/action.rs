@@ -122,6 +122,14 @@ impl Action {
 
 	pub fn bool(&self, name: impl Into<DataKey>) -> bool { self.get(name).unwrap_or(false) }
 
+	pub fn opt<'a, T>(&'a self, name: impl Into<DataKey>) -> Result<Option<T>>
+	where
+		T: TryFrom<&'a Data>,
+		T::Error: Into<anyhow::Error>,
+	{
+		self.args.get(&name.into()).map(T::try_from).transpose().map_err(Into::into)
+	}
+
 	fn any<T: 'static>(&self, name: impl Into<DataKey>) -> Option<&T> {
 		self.args.get(&name.into())?.as_any()
 	}

@@ -57,7 +57,7 @@ fn clone_repo(tmp: &Path, rev: Option<&str>) -> Result<()> {
 		cmd.args(["--branch", rev]);
 	}
 
-	run_streamed(cmd.arg("https://github.com/sxyazi/yazi.git").arg(tmp))
+	run_streamed(cmd.args(["--", "https://github.com/sxyazi/yazi.git"]).arg(tmp))
 }
 
 fn install_repo(tmp: &Path, bin_dir: &Path) -> Result<()> {

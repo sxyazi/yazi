@@ -4,6 +4,8 @@ pub trait VecExt<T> {
 	fn index_at(&self, index: isize) -> Result<usize, IndexAtError>;
 
 	fn insert_at(&mut self, index: isize, value: T) -> Result<(), IndexAtError>;
+
+	fn non_empty(self) -> Option<Vec<T>>;
 }
 
 impl<T> VecExt<T> for Vec<T> {
@@ -24,4 +26,6 @@ impl<T> VecExt<T> for Vec<T> {
 		self.insert(self.index_at(index)?, value);
 		Ok(())
 	}
+
+	fn non_empty(self) -> Option<Self> { (!self.is_empty()).then_some(self) }
 }

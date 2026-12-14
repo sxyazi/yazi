@@ -2,7 +2,7 @@ use anyhow::Result;
 use arc_swap::ArcSwap;
 use serde::{Deserialize, Deserializer, de};
 use yazi_codegen::{DeserializeOver, DeserializeOver2};
-use yazi_fs::{SortBy, SortFallback};
+use yazi_fs::sorter::{SortBy, SortFallback};
 use yazi_shim::{arc_swap::IntoPointee, cell::SyncCell};
 
 use super::{MgrRatio, MouseEvents};

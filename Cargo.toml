@@ -57,7 +57,7 @@ futures                = "0.3.34"
 globset                = "0.4.22"
 hashbrown              = { version = "0.17.2", features = [ "serde" ] }
 image                  = { version = "0.25.10", default-features = false, features = [ "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp" ] }
-indexmap               = { version = "2.14.2", features = [ "serde" ] }
+indexmap               = { version = "2.15.0", features = [ "serde" ] }
 inventory              = "0.3.25"
 libc                   = "0.2.191"
 log                    = { version = "0.4.35", features = [ "release_max_level_off" ] }
@@ -78,7 +78,7 @@ ratatui-widgets        = { version = "0.3.2", default-features = false, features
 regex                  = "1.13.2"
 regex-syntax           = "0.8.12"
 reqwest                = { version = "0.13.5", default-features = false, features = [ "rustls-no-provider", "stream", "multipart" ] }
-rustls                 = { version = "0.23.48", default-features = false, features = [ "ring", "std" ] }
+rustls                 = { version = "0.23.49", default-features = false, features = [ "ring", "std" ] }
 rustix                 = { version = "1.1.6", default-features = false, features = [ "std", "fs", "mm", "shm", "stdio", "termios", "event", "process", "system", "net" ] }
 russh                  = { version = "0.66.1", default-features = false, features = [ "ring", "rsa" ] }
 serde                  = { version = "1.0.230", features = [ "derive" ] }
@@ -87,12 +87,12 @@ serde_with             = "3.25.0"
 strum                  = { version = "0.28.0", features = [ "derive" ] }
 syntect                = { version = "5.3.0", default-features = false, features = [ "parsing", "plist-load", "regex-onig" ] }
 thiserror              = "2.0.21"
-tokio                  = { version = "1.54.1", features = [ "full" ] }
+tokio                  = { version = "1.54.2", features = [ "full" ] }
 tokio-stream           = "0.1.19"
 tokio-util             = "0.7.20"
 toml                   = { version = "1.2.3" }
 tracing                = { version = "0.1.44", features = [ "max_level_debug", "release_max_level_off" ] }
-tracing-core           = "0.1.36"
+tracing-core           = "0.1.37"
 twox-hash              = { version = "2.1.5", default-features = false, features = [ "std", "random", "xxhash3_128" ] }
 typed-path             = "0.13.0"
 unicode-normalization  = "0.1.26"
