@@ -3,6 +3,9 @@ use strum::{Display, IntoStaticStr};
 #[derive(Clone, Copy, Debug, Display, Eq, IntoStaticStr, PartialEq)]
 #[strum(serialize_all = "kebab-case")]
 pub enum SparkKind {
+	// app:press
+	KeyAppPress,
+
 	// app:title
 	IndAppTitle,
 

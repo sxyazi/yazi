@@ -5,7 +5,7 @@ use yazi_macro::{emit, warn};
 use yazi_shared::event::{ActionCow, Event};
 use yazi_term::event::{ClipboardEvent, DndEvent, Event as TermEvent, KeyEvent, MouseEvent};
 
-use crate::{Executor, Router, app::App};
+use crate::{Executor, app::App};
 
 pub(super) struct Dispatcher<'a> {
 	app: &'a mut App,
@@ -46,7 +46,7 @@ impl<'a> Dispatcher<'a> {
 		}
 	}
 
-	pub(super) fn dispatch_seq(&mut self, mut actions: Vec<ActionCow>) {
+	fn dispatch_seq(&mut self, mut actions: Vec<ActionCow>) {
 		if let Some(last) = actions.pop() {
 			self.dispatch_call(last);
 		}
@@ -56,7 +56,12 @@ impl<'a> Dispatcher<'a> {
 	}
 
 	fn dispatch_key(&mut self, key: KeyEvent) -> Result<()> {
-		Router::new(self.app).route(key)?;
+		let cx = &mut Ctx::active(&mut self.app.core);
+		let Ok(data) = act!(app:press, cx, key) else { return Ok(()) };
+
+		if let Some(actions) = data.into_any() {
+			self.dispatch_seq(actions);
+		}
 		Ok(())
 	}
 

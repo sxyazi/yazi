@@ -1,10 +1,10 @@
 use bitflags::bitflags;
 use mlua::{IntoLua, Lua, Value};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use yazi_shim::CompactString;
 
 bitflags! {
-	#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize)]
+	#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 	pub struct Modifiers: u8 {
 		const SHIFT   = 1;
 		const ALT     = 2;
