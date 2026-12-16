@@ -1,3 +1,5 @@
+use std::{char, str::FromStr};
+
 use bitflags::bitflags;
 use serde::{Deserialize, Serialize};
 use strum::EnumIs;
@@ -127,6 +129,12 @@ pub enum KeyCode {
 	Fn(u8),
 	Modifier(ModifierKeyCode),
 	Media(MediaKeyCode),
+}
+
+impl FromStr for KeyCode {
+	type Err = char::ParseCharError;
+
+	fn from_str(value: &str) -> Result<Self, Self::Err> { value.parse().map(Self::Char) }
 }
 
 impl KeyCode {
