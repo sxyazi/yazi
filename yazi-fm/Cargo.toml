@@ -53,8 +53,8 @@ ratatui-widgets    = { workspace = true }
 tokio              = { workspace = true }
 tokio-stream       = { workspace = true }
 tracing            = { workspace = true }
-tracing-appender   = "0.2.5"
-tracing-subscriber = { version = "0.3.23", features = [ "env-filter" ] }
+tracing-appender   = "0.2.6"
+tracing-subscriber = { version = "0.3.24", features = [ "env-filter" ] }
 
 [target."cfg(unix)".dependencies]
 rustix            = { workspace = true }

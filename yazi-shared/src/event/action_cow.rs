@@ -6,7 +6,7 @@ use serde::de::DeserializeOwned;
 use super::{Action, FromAction};
 use crate::{data::{Data, DataKey}, event::Replier};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum ActionCow {
 	Owned(Action),
 	Borrowed(&'static Action),

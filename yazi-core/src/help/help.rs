@@ -26,12 +26,12 @@ pub struct Help {
 
 impl Help {
 	pub fn r#type(&mut self, key: &KeyEvent) -> Result<bool> {
-		if !self.input.r#type(key)? {
-			return Ok(false);
+		if self.visible && self.input.r#type(key)? {
+			self.filter_apply();
+			Ok(true)
+		} else {
+			Ok(false)
 		}
-
-		self.filter_apply();
-		Ok(true)
 	}
 
 	pub fn filter_apply(&mut self) {

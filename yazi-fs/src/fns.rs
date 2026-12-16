@@ -1,4 +1,4 @@
-use std::{ffi::OsString, fs, io, path::{Path, PathBuf}};
+use std::{ffi::OsString, fs, io::{self, ErrorKind}, path::{Path, PathBuf}};
 
 use yazi_shared::url::{Component, UrlBuf, UrlLike};
 use yazi_shim::OptionExt;
@@ -7,7 +7,7 @@ use yazi_shim::OptionExt;
 pub fn ok_or_not_found<T: Default>(result: io::Result<T>) -> io::Result<T> {
 	match result {
 		Ok(t) => Ok(t),
-		Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(T::default()),
+		Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
 		Err(_) => result,
 	}
 }
@@ -15,12 +15,12 @@ pub fn ok_or_not_found<T: Default>(result: io::Result<T>) -> io::Result<T> {
 pub fn unique_dir(mut path: PathBuf) -> io::Result<PathBuf> {
 	let mut err = match fs::create_dir(&path) {
 		Ok(()) => return Ok(path),
-		Err(e) if e.kind() == io::ErrorKind::AlreadyExists => e,
+		Err(e) if e.kind() == ErrorKind::AlreadyExists => e,
 		Err(e) => return Err(e),
 	};
 
 	let Some(name) = path.file_name().owned() else {
-		return Err(io::Error::new(io::ErrorKind::InvalidInput, "empty directory name"));
+		return Err(io::Error::new(ErrorKind::InvalidInput, "empty directory name"));
 	};
 
 	let mut buf = OsString::with_capacity(name.len() + 5);
@@ -32,7 +32,7 @@ pub fn unique_dir(mut path: PathBuf) -> io::Result<PathBuf> {
 		path.set_file_name(&buf);
 		match fs::create_dir(&path) {
 			Ok(()) => return Ok(path),
-			Err(e) if e.kind() == io::ErrorKind::AlreadyExists => err = e,
+			Err(e) if e.kind() == ErrorKind::AlreadyExists => err = e,
 			Err(e) => return Err(e),
 		}
 	}
@@ -47,12 +47,12 @@ pub fn unique_file(
 	let mut options = options.clone();
 	let mut err = match options.create_new(true).open(&path) {
 		Ok(file) => return Ok((path, file)),
-		Err(e) if e.kind() == io::ErrorKind::AlreadyExists => e,
+		Err(e) if e.kind() == ErrorKind::AlreadyExists => e,
 		Err(e) => return Err(e),
 	};
 
 	let Some(stem) = path.file_stem().owned() else {
-		return Err(io::Error::new(io::ErrorKind::InvalidInput, "empty file stem"));
+		return Err(io::Error::new(ErrorKind::InvalidInput, "empty file stem"));
 	};
 
 	let ext = path.extension().owned();
@@ -71,7 +71,7 @@ pub fn unique_file(
 		path.set_file_name(&buf);
 		match options.open(&path) {
 			Ok(file) => return Ok((path, file)),
-			Err(e) if e.kind() == io::ErrorKind::AlreadyExists => err = e,
+			Err(e) if e.kind() == ErrorKind::AlreadyExists => err = e,
 			Err(e) => return Err(e),
 		}
 	}
@@ -176,7 +176,7 @@ pub fn create_owned_dir_blocking(p: &Path) -> io::Result<()> {
 		let uid = yazi_shim::Uzers::uid();
 		if stat.st_uid != uid {
 			return Err(io::Error::new(
-				io::ErrorKind::PermissionDenied,
+				ErrorKind::PermissionDenied,
 				format!("directory {p:?} is owned by uid {} but current uid is {uid}", stat.st_uid),
 			));
 		}
@@ -187,5 +187,45 @@ pub fn create_owned_dir_blocking(p: &Path) -> io::Result<()> {
 	#[cfg(not(unix))]
 	{
 		std::fs::DirBuilder::new().recursive(true).create(p)
+	}
+}
+
+/// Create or truncate a file.
+/// On Unix, require a regular file owned by the current user and enforce mode `0o600`.
+pub fn create_owned_file(p: &Path) -> io::Result<fs::File> {
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+
+		use rustix::fs::OFlags;
+
+		let file = fs::OpenOptions::new()
+			.write(true)
+			.create(true)
+			.mode(0o600)
+			.custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as _)
+			.open(p)?;
+
+		let meta = file.metadata()?;
+		if !meta.is_file() {
+			return Err(io::Error::new(ErrorKind::InvalidInput, format!("{p:?} is not a regular file")));
+		}
+
+		let (owner, uid) = (meta.uid(), yazi_shim::Uzers::uid());
+		if owner != uid {
+			return Err(io::Error::new(
+				ErrorKind::PermissionDenied,
+				format!("file {p:?} is owned by uid {owner} but current uid is {uid}"),
+			));
+		}
+
+		if meta.mode() & 0o7777 != 0o600 {
+			file.set_permissions(fs::Permissions::from_mode(0o600))?;
+		}
+		file.set_len(0).map(|()| file)
+	}
+	#[cfg(not(unix))]
+	{
+		fs::File::create(p)
 	}
 }

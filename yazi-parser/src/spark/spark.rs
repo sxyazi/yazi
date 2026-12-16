@@ -19,6 +19,7 @@ pub enum Spark<'a> {
 	AppPlugin(crate::app::PluginForm),
 	AppPluginDo(crate::app::PluginDoForm),
 	AppPassthrough(crate::app::PassthroughForm),
+	AppPress(crate::app::PressForm),
 	AppQuit(crate::app::QuitForm),
 	AppReport(yazi_term::event::Report),
 	AppReflow(crate::app::ReflowForm),
@@ -170,6 +171,8 @@ impl<'a> Spark<'a> {
 		use SparkKind::*;
 
 		Ok(match kind {
+			// app:press
+			KeyAppPress => Self::AppPress(<_>::from_lua(value, lua)?),
 			// app:title
 			IndAppTitle => Self::AppTitle(<_>::from_lua(value, lua)?),
 
@@ -224,6 +227,7 @@ impl<'a> IntoLua for Spark<'a> {
 			Self::AppPlugin(b) => b.into_lua(lua),
 			Self::AppPluginDo(b) => b.into_lua(lua),
 			Self::AppPassthrough(b) => b.into_lua(lua),
+			Self::AppPress(b) => b.into_lua(lua),
 			Self::AppQuit(b) => b.into_lua(lua),
 			Self::AppReport(b) => b.into_lua(lua),
 			Self::AppReflow(b) => b.into_lua(lua),
@@ -410,6 +414,7 @@ try_from_spark!(crate::app::QuitForm, app:quit, mgr:quit);
 try_from_spark!(yazi_term::event::Report, app:report);
 try_from_spark!(crate::app::ReflowForm, app:reflow, app:resize, app:resume);
 try_from_spark!(crate::app::StopForm, app:stop);
+try_from_spark!(crate::app::PressForm, app:press);
 try_from_spark!(crate::app::TitleForm, app:title);
 try_from_spark!(crate::app::UpdateProgressForm, app:update_progress);
 try_from_spark!(crate::cmp::CloseForm, cmp:close);

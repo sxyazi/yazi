@@ -10,6 +10,7 @@ yazi_macro::mod_flat!(
 	passthrough
 	plugin
 	plugin_do
+	press
 	quit
 	reflow
 	report

@@ -1,10 +1,10 @@
-use std::{fs::File, io};
+use std::io;
 
 use anyhow::Context;
 use ratatui_core::style::Color;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::EnvFilter;
-use yazi_fs::Xdg;
+use yazi_fs::{Xdg, create_owned_file};
 use yazi_macro::writef;
 use yazi_shim::log::LOG_LEVEL;
 use yazi_tty::sequence::{SetFg, SetSgr};
@@ -26,7 +26,7 @@ impl Logs {
 			.with_context(|| format!("failed to create state directory: {state_dir:?}"))?;
 
 		let log_path = state_dir.join("yazi.log");
-		let log_file = File::create(&log_path)
+		let log_file = create_owned_file(&log_path)
 			.with_context(|| format!("failed to create log file: {log_path:?}"))?;
 
 		let (non_blocking, guard) = tracing_appender::non_blocking(log_file);
