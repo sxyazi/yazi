@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Server-side file copies over SFTP ([#4531])
 - Expand and complete `~username` paths on Unix and Windows ([#4530])
 - New `fs.move()` API ([#4521])
+- New `key-app-press` DDS event to remap or cancel keypresses ([#4566])
 - Dynamic virtual filesystem Lua API ([#4338])
 - `update` methods to dynamic Lua APIs ([#4389])
 - Respect user locale date format ([#4395])
@@ -1952,3 +1953,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4543]: https://github.com/sxyazi/yazi/pull/4543
 [#4547]: https://github.com/sxyazi/yazi/pull/4547
 [#4562]: https://github.com/sxyazi/yazi/pull/4562
+[#4566]: https://github.com/sxyazi/yazi/pull/4566
