@@ -1,7 +1,8 @@
-use std::cmp::Ordering;
+use std::{borrow::Cow, cmp::Ordering};
 
 use hashbrown::HashMap;
 use rand::{Rng, make_rng, rngs::SmallRng};
+use unicode_normalization::UnicodeNormalization;
 use yazi_shared::{id::{Id, Ids}, natsort, path::PathBufDyn, translit::Transliterator, url::UrlLike};
 
 use super::{SortBy, SortFallback};
@@ -16,6 +17,40 @@ pub struct FilesSorter {
 	pub translit:  bool,
 	pub fallback:  SortFallback,
 	pub stamp:     Id,
+}
+
+/// NFC-normalize a name before comparing it, so canonically equivalent names
+/// ("é" as one code point vs "e" + combining accent) sort next to each other
+/// instead of by their bytes, which is what the old comparison did.
+fn nfc(bytes: &[u8]) -> Cow<'_, [u8]> {
+	let Ok(s) = std::str::from_utf8(bytes) else { return Cow::Borrowed(bytes) };
+	let nfc: String = s.nfc().collect();
+	if nfc.as_bytes() == bytes { Cow::Borrowed(bytes) } else { Cow::Owned(nfc.into_bytes()) }
+}
+
+fn compare_names(a: &[u8], b: &[u8], sensitive: bool, reverse: bool) -> Ordering {
+	if reverse {
+		return compare_names(b, a, sensitive, false);
+	}
+
+	let a = nfc(a);
+	let b = nfc(b);
+
+	if sensitive { a.as_ref().cmp(b.as_ref()) } else { cmp_insensitive(&a, &b) }
+}
+
+#[inline(always)]
+fn cmp_insensitive(a: &[u8], b: &[u8]) -> Ordering {
+	let l = a.len().min(b.len());
+
+	for i in 0..l {
+		match a[i].to_ascii_lowercase().cmp(&b[i].to_ascii_lowercase()) {
+			Ordering::Equal => {}
+			not_eq => return not_eq,
+		}
+	}
+
+	a.len().cmp(&b.len())
 }
 
 impl FilesSorter {
@@ -112,23 +147,21 @@ impl FilesSorter {
 
 	#[inline(always)]
 	fn sort_alphabetically(&self, a: &File, b: &File) -> Ordering {
-		if self.sensitive {
-			self.cmp(a.urn().encoded_bytes(), b.urn().encoded_bytes())
-		} else {
-			self.cmp_insensitive(a.urn().encoded_bytes(), b.urn().encoded_bytes())
-		}
+		compare_names(a.urn().encoded_bytes(), b.urn().encoded_bytes(), self.sensitive, self.reverse)
 	}
 
 	#[inline(always)]
 	fn sort_naturally(&self, a: &File, b: &File) -> Ordering {
+		let a = nfc(a.urn().encoded_bytes());
+		let b = nfc(b.urn().encoded_bytes());
 		let ordering = if self.translit {
 			natsort(
-				a.urn().encoded_bytes().transliterate().as_bytes(),
-				b.urn().encoded_bytes().transliterate().as_bytes(),
+				a.as_ref().transliterate().as_bytes(),
+				b.as_ref().transliterate().as_bytes(),
 				!self.sensitive,
 			)
 		} else {
-			natsort(a.urn().encoded_bytes(), b.urn().encoded_bytes(), !self.sensitive)
+			natsort(&a, &b, !self.sensitive)
 		};
 
 		if self.reverse { ordering.reverse() } else { ordering }
@@ -141,14 +174,24 @@ impl FilesSorter {
 		}
 
 		match self.fallback {
-			SortFallback::Alphabetical => self.cmp(a.urn().encoded_bytes(), b.urn().encoded_bytes()),
+			SortFallback::Alphabetical => compare_names(
+				a.urn().encoded_bytes(),
+				b.urn().encoded_bytes(),
+				self.sensitive,
+				self.reverse,
+			),
 			SortFallback::Natural => {
-				let ord = natsort(a.urn().encoded_bytes(), b.urn().encoded_bytes(), false);
+				let a = nfc(a.urn().encoded_bytes());
+				let b = nfc(b.urn().encoded_bytes());
+				let ord = natsort(&a, &b, false);
 				if self.reverse { ord.reverse() } else { ord }
 			}
 		}
 	}
 
+	/// NFC-normalize a name before comparing it, so canonically equivalent names
+	/// ("é" as one code point vs "e" + combining accent) sort next to each other
+	/// instead of by their bytes, which is what the old comparison did.
 	#[inline(always)]
 	fn cmp<T: Ord>(&self, a: T, b: T) -> Ordering { if self.reverse { b.cmp(&a) } else { a.cmp(&b) } }
 
@@ -165,5 +208,66 @@ impl FilesSorter {
 		}
 
 		if self.reverse { b.len().cmp(&a.len()) } else { a.len().cmp(&b.len()) }
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn canonically_equivalent_names_compare_equal() {
+		let nfc = "\u{e9}";
+		let nfd = "e\u{301}";
+
+		assert_eq!(compare_names(nfc.as_bytes(), nfd.as_bytes(), false, false), Ordering::Equal);
+		assert_eq!(compare_names(nfd.as_bytes(), nfc.as_bytes(), true, false), Ordering::Equal);
+	}
+
+	#[test]
+	fn decomposed_names_sort_next_to_their_composed_ones() {
+		// Repro from #4539: "éa.txt" is NFD while "é.txt" is NFC, and the old
+		// byte comparison put them far apart (éa before f, before é).
+		let nfc_e = "\u{e9}";
+		let nfd_e = "e\u{301}";
+		let nfc_ga = "\u{ac00}";
+		let nfd_ga = "\u{1100}\u{1161}";
+		let nfd_da = "\u{1102}\u{1161}";
+
+		let mut files = vec![
+			format!("{nfd_e}a.txt"),
+			"f.txt".to_string(),
+			format!("{nfc_e}.txt"),
+			format!("{nfd_ga}a.txt"),
+			format!("{nfd_da}.txt"),
+			format!("{nfc_ga}.txt"),
+		];
+		files.sort_by(|a, b| compare_names(a.as_bytes(), b.as_bytes(), false, false));
+
+		assert_eq!(
+			files,
+			vec![
+				"f.txt".to_string(),
+				format!("{nfc_e}.txt"),
+				format!("{nfd_e}a.txt"),
+				format!("{nfc_ga}.txt"),
+				format!("{nfd_ga}a.txt"),
+				format!("{nfd_da}.txt"),
+			],
+			"each decomposed name must land next to its composed one"
+		);
+	}
+
+	#[test]
+	fn reverse_sorts_the_opposite_way() {
+		let names = ["b.txt", "a.txt", "c.txt", "d.txt"];
+
+		let mut asc = names.to_vec();
+		asc.sort_by(|a, b| compare_names(a.as_bytes(), b.as_bytes(), false, false));
+
+		let mut desc = names.to_vec();
+		desc.sort_by(|a, b| compare_names(a.as_bytes(), b.as_bytes(), false, true));
+
+		assert_eq!(desc, asc.into_iter().rev().collect::<Vec<_>>());
 	}
 }
