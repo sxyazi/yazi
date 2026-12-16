@@ -32,29 +32,24 @@ impl Key {
 }
 
 impl TryFrom<KeyEvent> for Key {
-	type Error = ();
+	type Error = anyhow::Error;
 
 	fn try_from(value: KeyEvent) -> Result<Self, Self::Error> {
 		if value.modifiers.intersects(Modifiers::HYPER | Modifiers::META) {
-			return Err(());
+			bail!("unsupported modifiers: Hyper or Meta");
 		}
 
-		let mut code = value.shifted_code();
-		let mut shift = value.modifiers.contains(Modifiers::SHIFT);
-		if value.modifiers.is_literal() && !value.text.is_empty() {
-			// `a` -> `text = "a"`; `Shift+A` -> `text = "A"`.
-			// Kitty's associated text is the char actually produced, so prefer it over `code`.
-			code = KeyCode::Char(value.text.parse().map_err(|_| ())?);
-			shift = code.implies_shift();
-		} else if shift && value.shifted.is_some() {
-			// `Shift+1` -> `shifted = Some('!')`, so `shifted_code()` already returns `!`.
-			// Recompute `shift` from the resolved shifted code, otherwise `Shift+1` would become `<S-!>` instead of `!`.
-			shift = code.implies_shift();
-		}
+		let use_text = value.modifiers.is_literal() && !value.text.is_empty();
+		let code = if use_text { value.text.parse()? } else { value.shifted_code() };
 
-		if code == KeyCode::Null {
-			return Err(());
-		}
+		let shift = value.modifiers.contains(Modifiers::SHIFT);
+		let shift = match code {
+			KeyCode::Null => bail!("unsupported key: {value:?}"),
+			// Keep the reported Shift even when `text` or `shifted` is a space.
+			KeyCode::Char(' ') => shift,
+			_ if use_text || shift && value.shifted.is_some() => code.implies_shift(),
+			_ => shift,
+		};
 
 		Ok(Self {
 			code,
