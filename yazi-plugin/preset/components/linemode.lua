@@ -5,8 +5,9 @@ Linemode = {
 		{ "padding", id = 2, order = 2000 },
 	},
 }
+Linemode.__index = Linemode
 
-function Linemode:new(file) return setmetatable({ _file = file }, { __index = self }) end
+function Linemode:new(file) return setmetatable({ _file = file }, self) end
 
 function Linemode:solo()
 	if not self._file.in_current then

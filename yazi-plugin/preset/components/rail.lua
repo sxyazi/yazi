@@ -1,11 +1,13 @@
 Rail = {}
 
+Rail.__index = Rail
+
 function Rail:new(id, area, chunks)
 	return setmetatable({
 		_id = id,
 		_area = area,
 		_chunks = chunks,
-	}, { __index = self })
+	}, self)
 end
 
 function Rail:reflow() return { self } end

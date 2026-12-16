@@ -8,6 +8,8 @@ Dnd = {
 	_dropping = false,
 }
 
+Dnd.__index = Dnd
+
 local function centered(area, height)
 	return ui.Layout()
 		:direction(ui.Layout.VERTICAL)
@@ -16,7 +18,7 @@ local function centered(area, height)
 end
 
 function Dnd:new(area)
-	local me = setmetatable({ _area = area }, { __index = self })
+	local me = setmetatable({ _area = area }, self)
 	me:layout()
 	me:build()
 	return me

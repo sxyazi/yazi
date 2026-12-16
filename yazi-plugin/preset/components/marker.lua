@@ -2,11 +2,13 @@ Marker = {
 	_id = "marker",
 }
 
+Marker.__index = Marker
+
 function Marker:new(area, folder)
 	return setmetatable({
 		_area = area,
 		_folder = folder,
-	}, { __index = self })
+	}, self)
 end
 
 function Marker:redraw()

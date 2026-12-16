@@ -4,8 +4,10 @@ Root = {
 	_dropping = nil,
 }
 
+Root.__index = Root
+
 function Root:new(area)
-	local me = setmetatable({ _area = area }, { __index = self })
+	local me = setmetatable({ _area = area }, self)
 	me:layout()
 	me:build()
 	return me

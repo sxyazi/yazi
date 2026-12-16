@@ -5,7 +5,9 @@ Modal = {
 	_children = {},
 }
 
-function Modal:new(area) return setmetatable({ _area = area }, { __index = self }) end
+Modal.__index = Modal
+
+function Modal:new(area) return setmetatable({ _area = area }, self) end
 
 function Modal:reflow()
 	local components = {}

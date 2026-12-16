@@ -17,12 +17,14 @@ Status = {
 	},
 }
 
+Status.__index = Status
+
 function Status:new(area, tab)
 	return setmetatable({
 		_area = area,
 		_tab = tab,
 		_current = tab.current,
-	}, { __index = self })
+	}, self)
 end
 
 function Status:style()

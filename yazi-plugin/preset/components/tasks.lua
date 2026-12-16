@@ -2,8 +2,10 @@ Tasks = {
 	_id = "tasks",
 }
 
+Tasks.__index = Tasks
+
 function Tasks:new(area)
-	local me = setmetatable({ _area = area }, { __index = self })
+	local me = setmetatable({ _area = area }, self)
 	me:layout()
 	return me
 end

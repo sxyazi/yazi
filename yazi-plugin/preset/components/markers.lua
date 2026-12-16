@@ -2,8 +2,10 @@ Markers = {
 	_id = "markers",
 }
 
+Markers.__index = Markers
+
 function Markers:new(chunks, tab)
-	local me = setmetatable({ _chunks = chunks, _tab = tab }, { __index = self })
+	local me = setmetatable({ _chunks = chunks, _tab = tab }, self)
 	me:build()
 	return me
 end

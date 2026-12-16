@@ -2,7 +2,7 @@ use std::{borrow::Cow, iter};
 
 use ansi_to_tui::IntoText;
 use mlua::{AnyUserData, BorrowedBytes, ExternalError, ExternalResult, IntoLua, Lua, LuaString, ObjectLike, Table, Value};
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 use yazi_binding::{Permit, PermitRef, elements::{Line, Rect, Span, Wrap}, runtime};
 use yazi_config::LAYOUT;
 use yazi_macro::error;
@@ -121,63 +121,6 @@ pub(super) fn render(lua: &Lua) -> mlua::Result<Value> {
 	f.into_lua(lua)
 }
 
-pub(super) fn truncate(lua: &Lua) -> mlua::Result<Value> {
-	fn traverse(it: impl Iterator<Item = (usize, char)>, max: usize) -> (Option<usize>, usize, bool) {
-		let (mut adv, mut last) = (0, 0);
-		let idx = it
-			.take_while(|&(_, c)| {
-				(last, adv) = (adv, adv + c.width().unwrap_or(0));
-				adv <= max
-			})
-			.map(|(i, _)| i)
-			.last();
-		(idx, last, adv > max)
-	}
-
-	let f = lua.create_function(|lua, (s, t): (LuaString, Table)| {
-		let b = s.as_bytes();
-		if b.is_empty() {
-			return Ok(s);
-		}
-
-		let max = t.raw_get("max")?;
-		if b.len() <= max {
-			return Ok(s);
-		} else if max < 1 {
-			return lua.create_string("");
-		}
-
-		let lossy = String::from_utf8_lossy(&b);
-		let rtl = t.raw_get("rtl")?;
-		let (idx, width, remain) = if rtl {
-			traverse(lossy.char_indices().rev(), max)
-		} else {
-			traverse(lossy.char_indices(), max)
-		};
-
-		let Some(idx) = idx else { return lua.create_string("…") };
-		if !remain {
-			return Ok(s);
-		}
-
-		let result: Vec<_> = match (rtl, width == max) {
-			(false, false) => {
-				let len = lossy[idx..].chars().next().map_or(0, |c| c.len_utf8());
-				lossy[..idx + len].bytes().chain("…".bytes()).collect()
-			}
-			(false, true) => lossy[..idx].bytes().chain("…".bytes()).collect(),
-			(true, false) => "…".bytes().chain(lossy[idx..].bytes()).collect(),
-			(true, true) => {
-				let len = lossy[idx..].chars().next().map_or(0, |c| c.len_utf8());
-				"…".bytes().chain(lossy[idx + len..].bytes()).collect()
-			}
-		};
-		lua.create_external_string(result)
-	})?;
-
-	f.into_lua(lua)
-}
-
 pub(super) fn width(lua: &Lua) -> mlua::Result<Value> {
 	let f = lua.create_function(|_, v: Value| match v {
 		Value::String(s) => {
@@ -211,11 +154,11 @@ mod tests {
 
 	fn truncate(s: &str, max: usize, rtl: bool) -> String {
 		let lua = Lua::new();
-		let f = super::truncate(&lua).unwrap();
+		let f = yazi_binding::elements::Truncate::compose(&lua).unwrap();
 
 		lua
 			.load(chunk! {
-				return $f($s, { max = $max, rtl = $rtl })
+				return $f($s, $max, $rtl and "start" or "end")
 			})
 			.call(())
 			.unwrap()
