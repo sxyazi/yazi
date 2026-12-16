@@ -4,13 +4,15 @@ Entity = {
 		{ "padding", id = 1, order = 1000 },
 		{ "icon", id = 2, order = 2000 },
 		{ "prefix", id = 3, order = 3000 },
-		{ "highlights", id = 4, order = 4000 },
+		{ "highlights", id = 4, order = 4000, truncate = "middle" },
 		{ "found", id = 5, order = 5000 },
 		{ "symlink", id = 6, order = 6000 },
 	},
 }
 
-function Entity:new(file) return setmetatable({ _file = file }, { __index = self }) end
+Entity.__index = Entity
+
+function Entity:new(file) return setmetatable({ _file = file }, self) end
 
 function Entity:padding()
 	if not self._file.is_hovered then
@@ -87,11 +89,13 @@ function Entity:symlink()
 	return to and ui.Span(string.format(" -> %s", to)):style(th.mgr.symlink_target) or ""
 end
 
-function Entity:redraw()
+function Entity:redraw(max)
 	local lines = {}
 	for _, c in ipairs(self._children) do
 		local line = (type(c[1]) == "string" and self[c[1]] or c[1])(self)
-		c.width, lines[#lines + 1] = ui.width(line), line
+		if line ~= "" then
+			lines[#lines + 1], max = ui.truncate(line, max, c.truncate)
+		end
 	end
 	return ui.Line(lines):style(self:style())
 end
@@ -118,18 +122,6 @@ function Entity:style_rev()
 		return ui.Style():fg(bg):bg(App.bg()):reverse(true)
 	elseif s:raw().reversed then
 		return ui.Style():bg(App.bg()):reverse(true)
-	end
-end
-
-function Entity:ellipsis(max)
-	local adv, f = 0, self._file
-	for _, child in ipairs(self._children) do
-		adv = adv + child.width
-		if adv >= max then
-			return not f.stat.is_dir and f.url.ext and "…." .. f.url.ext or nil
-		elseif child.id == 4 then
-			break
-		end
 	end
 end
 

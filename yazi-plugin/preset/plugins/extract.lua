@@ -2,6 +2,8 @@ local function fail(s, ...) error(string.format(s, ...)) end
 
 local M = {}
 
+M.__index = M
+
 function M:new(from, to, noisy)
 	if not from then
 		fail("No URL provided")
@@ -14,7 +16,7 @@ function M:new(from, to, noisy)
 		to = to,
 		noisy = noisy,
 		shared = self.shared or { tmps = {} },
-	}, { __index = M })
+	}, M)
 end
 
 function M:setup()

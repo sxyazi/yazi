@@ -94,8 +94,8 @@ impl UserData for Child {
 				len: usize,
 			) -> Option<io::Result<Vec<u8>>> {
 				let mut r = r?;
-				let mut buf = vec![0; len];
-				match r.read(&mut buf).await {
+				let mut buf = vec![0; len.saturating_add(1)]; // Leave room for the terminator added by create_external_string.
+				match r.read(&mut buf[..len]).await {
 					Ok(0) => return None,
 					Ok(n) => buf.truncate(n),
 					Err(e) => return Some(Err(e)),

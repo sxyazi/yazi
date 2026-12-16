@@ -2,12 +2,14 @@ Preview = {
 	_id = "preview",
 }
 
+Preview.__index = Preview
+
 function Preview:new(area, tab)
 	return setmetatable({
 		_area = area,
 		_tab = tab,
 		_folder = tab.preview.folder,
-	}, { __index = self })
+	}, self)
 end
 
 function Preview:reflow() return { self } end

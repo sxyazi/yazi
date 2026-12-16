@@ -225,8 +225,8 @@ impl UserData for RwFile {
 			Ok(me.stat().await.map_err(Error::from))
 		});
 		methods.add_async_method_mut("read", |lua, mut me, len: usize| async move {
-			let mut buf = vec![0; len];
-			Ok(match me.read(&mut buf).await {
+			let mut buf = vec![0; len.saturating_add(1)]; // Leave room for the terminator added by create_external_string.
+			Ok(match me.read(&mut buf[..len]).await {
 				Ok(n) => {
 					buf.truncate(n);
 					Ok(lua.create_external_string(buf)?)

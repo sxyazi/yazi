@@ -2,13 +2,15 @@ Progress = {
 	_id = "progress",
 }
 
+Progress.__index = Progress
+
 function Progress:new(area, offset)
-	local me = setmetatable({ _area = area, _offset = offset }, { __index = self })
+	local me = setmetatable({ _area = area, _offset = offset }, self)
 	me:layout()
 	return me
 end
 
-function Progress:use(area) return setmetatable({ _area = area }, { __index = self }) end
+function Progress:use(area) return setmetatable({ _area = area }, self) end
 
 function Progress:layout()
 	self._area = ui.Rect {

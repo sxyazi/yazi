@@ -2,12 +2,14 @@ Parent = {
 	_id = "parent",
 }
 
+Parent.__index = Parent
+
 function Parent:new(area, tab)
 	return setmetatable({
 		_area = area,
 		_tab = tab,
 		_folder = tab.parent,
-	}, { __index = self })
+	}, self)
 end
 
 function Parent:reflow() return { self } end
@@ -19,11 +21,8 @@ function Parent:redraw()
 
 	local left, right = {}, {}
 	for _, f in ipairs(self._folder.window) do
-		local entity = Entity:new(f)
-		left[#left + 1], right[#right + 1] = entity:redraw(), Linemode:new(f):redraw()
-
-		local max = math.max(0, self._area.w - right[#right]:width())
-		left[#left]:truncate { max = max, ellipsis = entity:ellipsis(max) }
+		right[#right + 1] = Linemode:new(f):redraw()
+		left[#left + 1] = Entity:new(f):redraw(math.max(0, self._area.w - right[#right]:width()))
 	end
 
 	return {

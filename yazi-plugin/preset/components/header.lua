@@ -13,12 +13,14 @@ Header = {
 	},
 }
 
+Header.__index = Header
+
 function Header:new(area, tab)
 	return setmetatable({
 		_area = area,
 		_tab = tab,
 		_current = tab.current,
-	}, { __index = self })
+	}, self)
 end
 
 function Header:cwd()
@@ -28,7 +30,7 @@ function Header:cwd()
 	end
 
 	local s = ya.readable_path(tostring(self._current.cwd)) .. self:flags()
-	return ui.Span(ui.truncate(s, { max = max, rtl = true })):style(th.mgr.cwd)
+	return ui.Span(ui.truncate(s, max, "start")):style(th.mgr.cwd)
 end
 
 function Header:flags()

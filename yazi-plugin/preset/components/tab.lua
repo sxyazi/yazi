@@ -2,8 +2,10 @@ Tab = {
 	_id = "tab",
 }
 
+Tab.__index = Tab
+
 function Tab:new(area, tab)
-	local me = setmetatable({ _area = area, _tab = tab }, { __index = self })
+	local me = setmetatable({ _area = area, _tab = tab }, self)
 	me:layout()
 	me:build()
 	return me

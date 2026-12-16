@@ -23,11 +23,8 @@ function M:peek(job)
 
 	local left, right = {}, {}
 	for _, f in ipairs(folder.window) do
-		local entity = Entity:new(f)
-		left[#left + 1], right[#right + 1] = entity:redraw(), Linemode:new(f):redraw()
-
-		local max = math.max(0, job.area.w - right[#right]:width())
-		left[#left]:truncate { max = max, ellipsis = entity:ellipsis(max) }
+		right[#right + 1] = Linemode:new(f):redraw()
+		left[#left + 1] = Entity:new(f):redraw(math.max(0, job.area.w - right[#right]:width()))
 	end
 
 	local marker_area = job.area { x = math.max(0, job.area.x - 1) }

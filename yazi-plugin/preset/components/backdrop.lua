@@ -2,7 +2,9 @@ Backdrop = {
 	_id = "backdrop",
 }
 
-function Backdrop:new(area) return setmetatable({ _area = area }, { __index = self }) end
+Backdrop.__index = Backdrop
+
+function Backdrop:new(area) return setmetatable({ _area = area }, self) end
 
 function Backdrop:reflow() return {} end
 
