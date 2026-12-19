@@ -59,7 +59,9 @@ impl Equivalent<File> for UrlBuf {
 impl File {
 	#[inline]
 	pub fn hits(&self, other: &Self) -> bool {
-		self.stat.hits(other.stat) && self.lstat().hits(other.lstat())
+		self.stat.hits(other.stat)
+			&& self.lstat().hits(other.lstat())
+			&& self.extra.added_at() == other.extra.added_at()
 	}
 
 	#[inline]

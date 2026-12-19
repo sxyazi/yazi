@@ -2,6 +2,7 @@ use std::{env, ffi::OsStr, fs::{self, DirBuilder, OpenOptions}, hash::Hash, io::
 
 use percent_encoding::percent_encode;
 use trash::os_limited;
+use yazi_binding::time::Time;
 use yazi_macro::ok_or_not_found;
 use yazi_shim::{OsStrExt2, Twox128, Uzers, path::OsPathExt};
 
@@ -101,14 +102,17 @@ impl Trash {
 			let (info, mut file) = unique_file(info.clone(), OpenOptions::new().write(true).mode(0o600))?;
 			let backing = root.join("files").join(info.file_stem().unwrap());
 
-			let entry = TrashEntry::top(info, backing, Some(original.into()))?;
+			let now = chrono::Local::now();
+			let added_at = Time::try_from(now.timestamp()).ok();
+
+			let entry = TrashEntry::top(info, backing, Some(original.into()), added_at)?;
 			let entry = DropGuard::new(entry, |ent| _ = fs::remove_file(ent.top()));
 
 			writeln!(
 				file,
 				"[Trash Info]\nPath={}\nDeletionDate={}",
 				percent_encode(stored.as_os_str().as_bytes(), ENCODE),
-				chrono::Local::now().format("%Y-%m-%dT%H:%M:%S")
+				now.format("%Y-%m-%dT%H:%M:%S")
 			)?;
 
 			match if stat.is_dir() {
@@ -150,12 +154,12 @@ impl Trash {
 			return Err(io::Error::new(ErrorKind::InvalidInput, "trash item is not a directory"));
 		}
 
-		let (backing, original) = if id.has_rel() {
-			(info.backing.join(id.rel()), info.original.join(id.rel()))
+		let (backing, original, added_at) = if id.has_rel() {
+			(info.backing.join(id.rel()), info.original.join(id.rel()), None)
 		} else {
-			(info.backing, info.original)
+			(info.backing, info.original, info.added_at)
 		};
-		TrashEntry::new(id.clone(), backing, Some(original))
+		TrashEntry::new(id.clone(), backing, Some(original), added_at)
 	}
 
 	pub(crate) fn revalidate(
@@ -249,7 +253,7 @@ impl Trash {
 				let dent = dent?;
 				let info = dent.path();
 				if let Ok(parsed) = TrashInfo::parse(&info) {
-					tops.push(TrashEntry::top(info, parsed.backing, Some(parsed.original))?);
+					tops.push(TrashEntry::top(info, parsed.backing, Some(parsed.original), parsed.added_at)?);
 				}
 			}
 		}

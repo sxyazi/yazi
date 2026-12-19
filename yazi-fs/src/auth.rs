@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use yazi_shared::{auth::Auth, path::PathBufDyn, spec::SpecInventory};
+use yazi_shared::{auth::Auth, path::PathOpt, spec::SpecInventory};
 use yazi_shim::{mlua::UserDataFieldsExt, strum::IntoStr};
 
 use crate::{FsHash128, Xdg};
@@ -35,8 +35,8 @@ impl FsAuth for Auth {
 inventory::submit! {
 	SpecInventory {
 		register: |registry| {
-			registry.add_cached_field("cache", |_, me| Ok(me.cache_root().map(PathBufDyn::from)));
-			registry.add_cached_field("stamp", |_, me| Ok(me.stamp_root().map(PathBufDyn::from)));
+			registry.add_cached_field("cache", |_, me| Ok(me.cache_root().into_dyn_path()));
+			registry.add_cached_field("stamp", |_, me| Ok(me.stamp_root().into_dyn_path()));
 		}
 	}
 }

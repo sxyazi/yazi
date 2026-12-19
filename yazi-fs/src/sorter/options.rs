@@ -43,9 +43,10 @@ pub enum SortBy {
 	None,
 	Mtime,
 	Btime,
-	Extension,
-	Alphabetical,
+	Added,
+	Lexical,
 	Natural,
+	Extension,
 	Size,
 	Random,
 	Custom,
@@ -58,6 +59,6 @@ pub enum SortBy {
 #[strum(serialize_all = "kebab-case")]
 pub enum SortFallback {
 	#[default]
-	Alphabetical,
+	Lexical,
 	Natural,
 }

@@ -106,7 +106,7 @@ pub trait Engine: Sized + AsUrl {
 			Ok(File {
 				url:   self.as_url().to_owned(),
 				stat:  lstat.follow(followed),
-				extra: FileExtra::new(lstat, link_to, None),
+				extra: FileExtra::new(lstat).with_link_to(link_to),
 			})
 		}
 	}

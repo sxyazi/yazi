@@ -5,6 +5,7 @@ Linemode = {
 		{ "padding", id = 2, order = 2000 },
 	},
 }
+
 Linemode.__index = Linemode
 
 function Linemode:new(file) return setmetatable({ _file = file }, self) end
@@ -31,13 +32,14 @@ function Linemode:solo()
 	return line:visible() and ui.Line { " ", line } or line
 end
 
-function Linemode:size()
-	local size = self._file:size()
-	if size then
-		return ya.readable_size(size)
+function Linemode:mtime()
+	local mtime = self._file.stat.mtime
+	if not mtime then
+		return ""
+	elseif mtime.year == ya.time().year then
+		return mtime:format { month = "2-digit", day = "2-digit", hour24 = "2-digit", minute = "2-digit" }
 	else
-		local folder = cx.tab:history(self._file.url)
-		return folder and tostring(#folder.files) or ""
+		return mtime:format { month = "2-digit", day = "2-digit" } .. "  " .. mtime.year
 	end
 end
 
@@ -52,14 +54,24 @@ function Linemode:btime()
 	end
 end
 
-function Linemode:mtime()
-	local mtime = self._file.stat.mtime
-	if not mtime then
+function Linemode:added()
+	local added = self._file.added_at
+	if not added then
 		return ""
-	elseif mtime.year == ya.time().year then
-		return mtime:format { month = "2-digit", day = "2-digit", hour24 = "2-digit", minute = "2-digit" }
+	elseif added.year == ya.time().year then
+		return added:format { month = "2-digit", day = "2-digit", hour24 = "2-digit", minute = "2-digit" }
 	else
-		return mtime:format { month = "2-digit", day = "2-digit" } .. "  " .. mtime.year
+		return added:format { month = "2-digit", day = "2-digit" } .. "  " .. added.year
+	end
+end
+
+function Linemode:size()
+	local size = self._file:size()
+	if size then
+		return ya.readable_size(size)
+	else
+		local folder = cx.tab:history(self._file.url)
+		return folder and tostring(#folder.files) or ""
 	end
 end
 

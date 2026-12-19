@@ -24,6 +24,6 @@ impl TrashStat for Stat {
 		} else {
 			lstat
 		};
-		Ok((lstat, stat))
+		Ok((stat, lstat))
 	}
 }

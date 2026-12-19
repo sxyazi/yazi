@@ -22,7 +22,7 @@ function Parent:redraw()
 	local left, right = {}, {}
 	for _, f in ipairs(self._folder.window) do
 		right[#right + 1] = Linemode:new(f):redraw()
-		left[#left + 1] = Entity:new(f):redraw(math.max(0, self._area.w - right[#right]:width()))
+		left[#left + 1] = Entity:new(f):redraw(self._area.w - right[#right]:width())
 	end
 
 	return {

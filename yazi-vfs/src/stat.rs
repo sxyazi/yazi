@@ -17,7 +17,7 @@ pub trait VfsStat: Sized {
 	where
 		U: AsUrl;
 
-	fn from_follow<U>(url: U, stat: Self) -> impl Future<Output = io::Result<Self>>
+	fn from_follow<U>(url: U, lstat: Self) -> impl Future<Output = io::Result<Self>>
 	where
 		U: AsUrl;
 }
@@ -36,14 +36,14 @@ impl VfsStat for Stat {
 		if follow { Self::from_follow(url, lstat).await } else { Ok(lstat) }
 	}
 
-	async fn from_follow<U>(url: U, stat: Self) -> io::Result<Self>
+	async fn from_follow<U>(url: U, lstat: Self) -> io::Result<Self>
 	where
 		U: AsUrl,
 	{
 		let url = url.as_url();
 		let followed =
-			if stat.is_link() { ok_or_not_found!(engine::stat(url).await.map(Some)) } else { None };
+			if lstat.is_link() { ok_or_not_found!(engine::stat(url).await.map(Some)) } else { None };
 
-		Ok(stat.follow(followed))
+		Ok(lstat.follow(followed))
 	}
 }

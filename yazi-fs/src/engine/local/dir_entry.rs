@@ -16,10 +16,14 @@ impl FileHolder for DirEntry {
 			let path = url.as_local().expect("local entry path");
 			let name = path.file_name().unwrap_or_default();
 			followed = tokio::fs::metadata(path).await.ok().map(|m| Stat::new(name, m));
-			link_to = tokio::fs::read_link(path).await.ok().map(Into::into);
+			link_to = tokio::fs::read_link(path).await.ok();
 		}
 
-		Ok(File { url, stat: lstat.follow(followed), extra: FileExtra::new(lstat, link_to, None) })
+		Ok(File {
+			url,
+			stat: lstat.follow(followed),
+			extra: FileExtra::new(lstat).with_link_to(link_to),
+		})
 	}
 
 	async fn file_type(&self) -> io::Result<StatType> { self.0.file_type().await.map(Into::into) }

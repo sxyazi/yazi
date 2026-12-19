@@ -1,7 +1,9 @@
 use std::{borrow::Cow, ffi::OsStr, fs::{self, File}, io::{self, BufRead, BufReader, ErrorKind}, os::unix::ffi::OsStrExt, path::{Path, PathBuf}};
 
+use chrono::{Local, NaiveDateTime};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode, percent_encode};
 use regex::bytes::regex;
+use yazi_binding::time::Time;
 use yazi_shim::{OsStrExt2, Uzers, path::OsPathExt};
 
 pub(super) const ENCODE: &AsciiSet = &NON_ALPHANUMERIC.remove(b'/');
@@ -10,6 +12,7 @@ pub(super) struct TrashInfo {
 	pub(super) root:     PathBuf,
 	pub(super) backing:  PathBuf,
 	pub(super) original: PathBuf,
+	pub(super) added_at: Option<Time>,
 }
 
 impl TrashInfo {
@@ -33,15 +36,15 @@ impl TrashInfo {
 			.filter(|stem| stem.is_filename())
 			.ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "invalid trash info path"))?;
 
-		let original = Self::parse_original(info, root)?;
+		let (original, added_at) = Self::parse_fields(info, root)?;
 		if original.file_name().is_none() {
 			return Err(io::Error::new(ErrorKind::InvalidData, "invalid original trash path"));
 		}
 
-		Ok(Self { root: root.to_owned(), backing: root.join("files").join(stem), original })
+		Ok(Self { root: root.to_owned(), backing: root.join("files").join(stem), original, added_at })
 	}
 
-	fn parse_original(info: &Path, root: &Path) -> io::Result<PathBuf> {
+	fn parse_fields(info: &Path, root: &Path) -> io::Result<(PathBuf, Option<Time>)> {
 		let mut reader = BufReader::new(File::open(info)?);
 		let mut line = Vec::new();
 
@@ -51,27 +54,43 @@ impl TrashInfo {
 			return Err(io::Error::new(ErrorKind::InvalidData, "invalid trash info header"));
 		}
 
-		loop {
+		let (mut original, mut added_at) = (None, None);
+		while original.is_none() || added_at.is_none() {
 			line.clear();
 			if reader.read_until(b'\n', &mut line)? == 0 {
-				return Err(io::Error::new(ErrorKind::InvalidData, "trash info has no Path"));
+				break;
 			}
 
 			Self::trim_line(&mut line);
-			let Some(value) = line.strip_prefix(b"Path=") else { continue };
-			let decoded: Cow<[u8]> = percent_decode(value).into();
-
-			let path = Path::new(OsStr::from_bytes(decoded.as_ref()));
-			if path.is_empty() || !path.is_absolute() && path.has_parent_component() {
-				return Err(io::Error::new(ErrorKind::InvalidData, "invalid original trash path"));
+			if original.is_none()
+				&& let Some(value) = line.strip_prefix(b"Path=")
+			{
+				original = Some(Self::parse_original(value, root)?);
+			} else if let Some(value) = line.strip_prefix(b"DeletionDate=") {
+				added_at.get_or_insert_with(|| Self::parse_time(value));
 			}
-
-			return Ok(if path.is_absolute() {
-				path.to_owned()
-			} else {
-				Self::mount_point(root)?.join(path)
-			});
 		}
+
+		let original =
+			original.ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "trash info has no Path"))?;
+		Ok((original, added_at.flatten()))
+	}
+
+	fn parse_time(value: &[u8]) -> Option<Time> {
+		let date =
+			NaiveDateTime::parse_from_str(str::from_utf8(value).ok()?, "%Y-%m-%dT%H:%M:%S").ok()?;
+		Time::try_from(date.and_local_timezone(Local).earliest()?.timestamp()).ok()
+	}
+
+	fn parse_original(value: &[u8], root: &Path) -> io::Result<PathBuf> {
+		let decoded: Cow<[u8]> = percent_decode(value).into();
+
+		let path = Path::new(OsStr::from_bytes(decoded.as_ref()));
+		if path.is_empty() || !path.is_absolute() && path.has_parent_component() {
+			return Err(io::Error::new(ErrorKind::InvalidData, "invalid original trash path"));
+		}
+
+		Ok(if path.is_absolute() { path.to_owned() } else { Self::mount_point(root)?.join(path) })
 	}
 
 	pub(super) fn set_original(info: &Path, mut original: &Path) -> io::Result<()> {

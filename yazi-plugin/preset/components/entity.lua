@@ -92,6 +92,10 @@ end
 function Entity:redraw(max)
 	local lines = {}
 	for _, c in ipairs(self._children) do
+		if max <= 0 then
+			break
+		end
+
 		local line = (type(c[1]) == "string" and self[c[1]] or c[1])(self)
 		if line ~= "" then
 			lines[#lines + 1], max = ui.truncate(line, max, c.truncate)
