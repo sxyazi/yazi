@@ -18,6 +18,10 @@ impl Deref for Time {
 	fn deref(&self) -> &Self::Target { &self.0 }
 }
 
+impl From<DateTime<Utc>> for Time {
+	fn from(time: DateTime<Utc>) -> Self { Self(time) }
+}
+
 impl From<u32> for Time {
 	fn from(secs: u32) -> Self {
 		Self(DateTime::from_timestamp_nanos(i64::from(secs) * 1_000_000_000))

@@ -62,7 +62,7 @@ impl ShellItem {
 		if let Ok(backing) = self.display_name(SIGDN_FILESYSPATH).map(PathBuf::from) {
 			let name = backing.file_name().unwrap_or_default();
 			match Stat::from_trash(&backing, name) {
-				Ok((_, stat)) => return Ok(stat),
+				Ok((stat, _)) => return Ok(stat),
 				Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(e),
 				Err(_) => {}
 			}
@@ -90,7 +90,15 @@ impl ShellItem {
 
 	pub(super) fn entry(&self, id: TrashId, original: Option<PathBuf>) -> io::Result<TrashEntry> {
 		let backing: PathBuf = self.display_name(SIGDN_FILESYSPATH)?.into();
-		Ok(TrashEntry { id, original, backing })
+		let added_at = if id.has_rel() {
+			None
+		} else {
+			let key = PROPERTYKEY { fmtid: PSGUID_DISPLACED, pid: PID_DISPLACED_DATE };
+			let item: windows::core::Result<IShellItem2> = self.0.cast();
+			item.and_then(|item| unsafe { item.GetFileTime(&key) }).ok().and_then(time)
+		};
+
+		Ok(TrashEntry { id, original, backing, added_at })
 	}
 
 	pub(super) fn delete(&self) -> io::Result<()> {

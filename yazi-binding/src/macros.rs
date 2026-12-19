@@ -211,14 +211,15 @@ macro_rules! impl_style_shorthands {
 #[macro_export]
 macro_rules! impl_file_fields {
 	($fields:ident) => {
-		use yazi_shared::url::UrlLike as _;
+		use yazi_shared::{path::PathOpt as _, url::UrlLike as _};
 		use yazi_shim::{OptionExt as _, mlua::UserDataFieldsExt};
 
 		$fields.add_cached_field("cha", |_, me| Ok(me.stat)); // TODO: remove
+		$fields.add_cached_field("url", |_, me| Ok(me.to_url()));
 		$fields.add_cached_field("stat", |_, me| Ok(me.stat));
 		$fields.add_cached_field("lstat", |_, me| Ok(me.lstat()));
-		$fields.add_cached_field("url", |_, me| Ok(me.to_url()));
 		$fields.add_cached_field("link_to", |_, me| Ok(me.extra.link_to().owned()));
+		$fields.add_cached_field("added_at", |_, me| Ok(me.extra.added_at()));
 
 		$fields.add_cached_field("name", |lua, me| {
 			me.name().map(|s| lua.create_string(s.encoded_bytes())).transpose()
@@ -227,10 +228,7 @@ macro_rules! impl_file_fields {
 			use yazi_shared::path::PathBufDyn;
 			Ok(PathBufDyn::from(me.content_path()))
 		});
-		$fields.add_cached_field("cache", |_, me| {
-			use yazi_shared::path::PathBufDyn;
-			Ok(me.cache().map(PathBufDyn::from))
-		});
+		$fields.add_cached_field("cache", |_, me| Ok(me.cache().into_dyn_path()));
 	};
 }
 

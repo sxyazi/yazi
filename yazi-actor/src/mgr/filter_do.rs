@@ -3,7 +3,7 @@ use yazi_core::Ctx;
 use yazi_fs::Filter;
 use yazi_macro::{render, succ};
 use yazi_parser::mgr::FilterForm;
-use yazi_shared::{data::Data, path::PathOptionExt};
+use yazi_shared::{data::Data, path::PathOpt};
 use yazi_shim::{OptionExt, StrExt};
 
 use crate::{Actor, act, mgr::Checkpoint};

@@ -280,7 +280,7 @@ mod tests {
 		let file = File {
 			url:   Path::new("/logical/file").into(),
 			stat:  Default::default(),
-			extra: FileExtra::new(Default::default(), None, Some("/real/file".into())),
+			extra: FileExtra::from_backing(Default::default(), "/real/file"),
 		};
 
 		let s = Splatter::new(&[file]).splat(OsStr::new("%s %S %d %D")).unwrap();

@@ -50,6 +50,18 @@ impl FilesSorter {
 				promote!(a, b);
 				self.fallback(a, b, self.cmp(a.btime, b.btime))
 			}),
+			SortBy::Added => items.sort_unstable_by(|a, b| {
+				promote!(a, b);
+				self.fallback(a, b, self.cmp(a.extra.added_at(), b.extra.added_at()))
+			}),
+			SortBy::Lexical => items.sort_unstable_by(|a, b| {
+				promote!(a, b);
+				self.fallback(a, b, self.sort_lexically(a, b))
+			}),
+			SortBy::Natural => items.sort_unstable_by(|a, b| {
+				promote!(a, b);
+				self.fallback(a, b, self.sort_naturally(a, b))
+			}),
 			SortBy::Extension => items.sort_unstable_by(|a, b| {
 				promote!(a, b);
 				let aa = a.ext().filter(|_| a.is_file());
@@ -63,14 +75,6 @@ impl FilesSorter {
 					)
 				};
 				self.fallback(a, b, ord)
-			}),
-			SortBy::Alphabetical => items.sort_unstable_by(|a, b| {
-				promote!(a, b);
-				self.fallback(a, b, self.sort_alphabetically(a, b))
-			}),
-			SortBy::Natural => items.sort_unstable_by(|a, b| {
-				promote!(a, b);
-				self.fallback(a, b, self.sort_naturally(a, b))
 			}),
 			SortBy::Size => items.sort_unstable_by(|a, b| {
 				promote!(a, b);
@@ -111,7 +115,7 @@ impl FilesSorter {
 	}
 
 	#[inline(always)]
-	fn sort_alphabetically(&self, a: &File, b: &File) -> Ordering {
+	fn sort_lexically(&self, a: &File, b: &File) -> Ordering {
 		if self.sensitive {
 			self.cmp(a.urn().encoded_bytes(), b.urn().encoded_bytes())
 		} else {
@@ -141,7 +145,7 @@ impl FilesSorter {
 		}
 
 		match self.fallback {
-			SortFallback::Alphabetical => self.cmp(a.urn().encoded_bytes(), b.urn().encoded_bytes()),
+			SortFallback::Lexical => self.cmp(a.urn().encoded_bytes(), b.urn().encoded_bytes()),
 			SortFallback::Natural => {
 				let ord = natsort(a.urn().encoded_bytes(), b.urn().encoded_bytes(), false);
 				if self.reverse { ord.reverse() } else { ord }

@@ -3,7 +3,7 @@ use yazi_core::Ctx;
 use yazi_dds::Pubsub;
 use yazi_macro::{log_if_err, render, succ, tab};
 use yazi_parser::mgr::HoverForm;
-use yazi_shared::{data::Data, path::PathOptionExt, url::UrlLike};
+use yazi_shared::{data::Data, path::PathOpt, url::UrlLike};
 
 use crate::{Actor, act};
 

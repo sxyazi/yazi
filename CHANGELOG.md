@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Drag and drop over SSH ([#4543])
 - Autocomplete VFS URLs and package IDs ([#4464], [#4535])
 - Custom border shape ([#4439])
+- Sort trash items by deletion time ([#4574])
 - Support copy/move/rename/create/symlink/etc. capabilities for the trash VFS ([#4514])
 - Truncate long filenames in the middle for better readability ([#4570])
 - Per-directory sorting ([#4562])
@@ -45,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 
 ### Changed
 
+- Rename `alphabetical` to `lexical` in `sort` action, `[mgr].sort_by`, and `[mgr].sort_fallback` along with its keybindings ([#4574])
 - Supersede `search` action with `plugin rg` and `plugin fd` ([#4335])
 - Return `Time` instead of number from `ya.time()`, `Stat.atime`, `Stat.btime`, `Stat.ctime`, `Stat.mtime` ([#4395])
 - Return `Url?, Error?` instead of `bool, Error?` from `fs.rename()` so filesystems that allow duplicate names can return a unique `Url` ([#4514])
@@ -1957,3 +1959,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4562]: https://github.com/sxyazi/yazi/pull/4562
 [#4566]: https://github.com/sxyazi/yazi/pull/4566
 [#4570]: https://github.com/sxyazi/yazi/pull/4570
+[#4574]: https://github.com/sxyazi/yazi/pull/4574

@@ -1,5 +1,6 @@
 use std::{ffi::OsStr, fs::{self, OpenOptions}, io::{self, ErrorKind}, mem::DropGuard, os::unix::fs::DirBuilderExt, path::{Path, PathBuf}};
 
+use yazi_binding::time::Time;
 use yazi_macro::ok_or_not_found;
 use yazi_shim::{OptionExt, OsStrExt2, Uzers, path::OsPathExt};
 
@@ -35,7 +36,8 @@ impl Trash {
 			unique_file(backing, OpenOptions::new().write(true))?.0
 		};
 
-		let entry = TrashEntry::top(backing.clone(), backing, original.non_empty().owned())?;
+		let added_at = Self::added_at(&backing);
+		let entry = TrashEntry::top(backing.clone(), backing, original.non_empty().owned(), added_at)?;
 		let entry = DropGuard::new(entry, |e| {
 			_ = if stat.is_dir() { self.remove_dir(&e) } else { self.remove_file(&e) }
 		});
@@ -80,7 +82,8 @@ impl Trash {
 			}
 
 			let original = store.get(name).and_then(|ds| ds.join(Path::new("")).ok());
-			entries.push(TrashEntry::top(path.clone(), path, original)?);
+			let added_at = Self::added_at(&path);
+			entries.push(TrashEntry::top(path.clone(), path, original, added_at)?);
 		}
 		Ok(entries)
 	}
@@ -98,7 +101,8 @@ impl Trash {
 		let name = id.top().file_name().unwrap_or_default();
 		let original = store.get(name).and_then(|ds| ds.join(id.rel()).ok());
 
-		TrashEntry::new(id.clone(), id.path(), original)
+		let added_at = if id.has_rel() { None } else { Self::added_at(id.top()) };
+		TrashEntry::new(id.clone(), id.path(), original, added_at)
 	}
 
 	pub(crate) fn revalidate(
@@ -185,6 +189,8 @@ impl Trash {
 
 		DsStore::set(root, name, original)
 	}
+
+	fn added_at(path: &Path) -> Option<Time> { yazi_ffi::added_time(path).ok().map(Time::from) }
 
 	fn root(&self) -> io::Result<PathBuf> {
 		Uzers::user_home(None)
