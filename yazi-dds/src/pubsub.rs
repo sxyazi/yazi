@@ -1,4 +1,5 @@
 use anyhow::Result;
+use hashbrown::HashMap;
 use mlua::Function;
 use parking_lot::RwLock;
 use yazi_boot::BOOT;
@@ -149,6 +150,8 @@ impl Pubsub {
 	pub_after!(download(urls: Vec<UrlBuf>), (&urls), (urls));
 
 	pub_after!(input(r#type: &'static str, value: &str), (r#type, value));
+
+	pub_after!(@inputs(inputs: &HashMap<String, Vec<String>>), (inputs));
 
 	pub_after!(mount(), ());
 

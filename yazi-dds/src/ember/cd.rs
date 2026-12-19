@@ -14,11 +14,9 @@ impl<'a> EmberCd<'a> {
 	pub(crate) fn borrowed(tab: Id, url: Url<'a>) -> Ember<'a> {
 		Self { tab, url: url.into() }.into()
 	}
-}
 
-impl EmberCd<'static> {
 	pub(crate) fn owned(tab: Id, url: Url<'_>) -> Ember<'static> {
-		Self { tab, url: url.to_owned().into() }.into()
+		EmberCd { tab, url: url.to_owned().into() }.into()
 	}
 }
 

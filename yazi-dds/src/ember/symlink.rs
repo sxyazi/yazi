@@ -15,11 +15,9 @@ impl<'a> EmberSymlink<'a> {
 	pub(crate) fn borrowed(items: &'a [EmberSymlinkItem]) -> Ember<'a> {
 		Self { items: Cow::Borrowed(items) }.into()
 	}
-}
 
-impl EmberSymlink<'static> {
 	pub(crate) fn owned(items: Vec<EmberSymlinkItem>) -> Ember<'static> {
-		Self { items: Cow::Owned(items) }.into()
+		EmberSymlink { items: Cow::Owned(items) }.into()
 	}
 }
 

@@ -15,11 +15,9 @@ impl<'a> EmberRename<'a> {
 	pub(crate) fn borrowed(tab: Id, from: &'a UrlBuf, to: &'a UrlBuf) -> Ember<'a> {
 		Self { tab, from: from.into(), to: to.into() }.into()
 	}
-}
 
-impl EmberRename<'static> {
 	pub(crate) fn owned(tab: Id, from: &UrlBuf, to: &UrlBuf) -> Ember<'static> {
-		Self { tab, from: from.clone().into(), to: to.clone().into() }.into()
+		EmberRename { tab, from: from.clone().into(), to: to.clone().into() }.into()
 	}
 }
 

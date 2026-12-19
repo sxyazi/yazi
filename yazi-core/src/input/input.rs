@@ -1,17 +1,17 @@
-use std::{ops::{Deref, DerefMut}, sync::Arc};
+use std::ops::{Deref, DerefMut};
 
 use anyhow::Result;
-use parking_lot::Mutex;
 use ratatui_widgets::block::Padding;
 use yazi_binding::{elements::Spatial, position::Position};
 use yazi_term::event::KeyEvent;
+use yazi_widgets::input::InputArc;
 
 use crate::input::{InputGuard, InputHistories, InputMutGuard};
 
 #[derive(Default)]
 pub struct Input {
 	pub main:      InputMain,
-	pub alt:       Option<InputAlt>,
+	pub alt:       Option<InputArc>,
 	pub histories: InputHistories,
 }
 
@@ -28,7 +28,7 @@ impl Input {
 		if self.main.visible {
 			Some(self.main.position)
 		} else if let Some(alt) = &self.alt {
-			Some(alt.position)
+			Some(alt.area().into())
 		} else {
 			None
 		}
@@ -38,7 +38,7 @@ impl Input {
 		if self.main.visible {
 			Some(InputGuard::Main(&self.main.inner))
 		} else if let Some(alt) = &self.alt {
-			Some(InputGuard::Alt(alt.inner.lock()))
+			Some(InputGuard::Alt(alt.lock()))
 		} else {
 			None
 		}
@@ -48,7 +48,7 @@ impl Input {
 		if self.main.visible {
 			Some(InputMutGuard::Main(self))
 		} else if let Some(alt) = &mut self.alt {
-			let guard = alt.inner.lock_arc();
+			let guard = alt.lock_arc();
 			Some(InputMutGuard::Alt(self, guard))
 		} else {
 			None
@@ -74,22 +74,4 @@ impl Deref for InputMain {
 
 impl DerefMut for InputMain {
 	fn deref_mut(&mut self) -> &mut Self::Target { &mut self.inner }
-}
-
-// --- InputAlt
-pub struct InputAlt {
-	inner:    Arc<Mutex<yazi_widgets::input::Input>>,
-	position: Position,
-}
-
-impl Deref for InputAlt {
-	type Target = Arc<Mutex<yazi_widgets::input::Input>>;
-
-	fn deref(&self) -> &Self::Target { &self.inner }
-}
-
-impl From<&yazi_widgets::input::InputArc> for InputAlt {
-	fn from(value: &yazi_widgets::input::InputArc) -> Self {
-		Self { inner: value.deref().clone(), position: value.area().into() }
-	}
 }

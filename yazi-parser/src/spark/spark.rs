@@ -133,6 +133,7 @@ pub enum Spark<'a> {
 	InputRecall(crate::input::RecallForm),
 	InputRemember(crate::VoidForm),
 	InputShow(crate::input::ShowForm),
+	InputUpdateHistory(crate::input::UpdateHistoryForm),
 
 	// Notify
 	NotifyPush(crate::notify::PushForm),
@@ -341,6 +342,7 @@ impl<'a> IntoLua for Spark<'a> {
 			Self::InputRecall(b) => b.into_lua(lua),
 			Self::InputRemember(b) => b.into_lua(lua),
 			Self::InputShow(b) => b.into_lua(lua),
+			Self::InputUpdateHistory(b) => b.into_lua(lua),
 
 			// Notify
 			Self::NotifyPush(b) => b.into_lua(lua),
@@ -484,6 +486,7 @@ try_from_spark!(crate::tasks::UpdateSucceedForm, tasks:update_succeed);
 try_from_spark!(crate::which::ActivateForm, which:activate);
 try_from_spark!(yazi_dds::Payload<'a>, app:accept_payload);
 try_from_spark!(crate::input::ShowForm, input:show);
+try_from_spark!(crate::input::UpdateHistoryForm, input:update_history);
 try_from_spark!(yazi_widgets::input::parser::BackspaceOpt, input:backspace);
 try_from_spark!(yazi_widgets::input::parser::BackwardOpt, input:backward);
 try_from_spark!(yazi_widgets::input::parser::CompleteOpt, input:complete);

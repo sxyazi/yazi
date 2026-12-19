@@ -71,8 +71,8 @@ struct FilterCaseRepr {
 }
 
 impl From<FilterCaseRepr> for FilterCase {
-	fn from(flags: FilterCaseRepr) -> Self {
-		match (flags.smart, flags.insensitive) {
+	fn from(repr: FilterCaseRepr) -> Self {
+		match (repr.smart, repr.insensitive) {
 			(true, _) => Self::Smart,
 			(_, false) => Self::Sensitive,
 			(_, true) => Self::Insensitive,

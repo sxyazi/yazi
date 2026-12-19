@@ -58,7 +58,7 @@ globset                = "0.4.22"
 hashbrown              = { version = "0.17.2", features = [ "serde" ] }
 image                  = { version = "0.25.10", default-features = false, features = [ "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp" ] }
 indexmap               = { version = "2.15.0", features = [ "serde" ] }
-inventory              = "0.3.26"
+inventory              = "0.3.27"
 libc                   = "0.2.191"
 log                    = { version = "0.4.35", features = [ "release_max_level_off" ] }
 lru                    = "0.19.2"

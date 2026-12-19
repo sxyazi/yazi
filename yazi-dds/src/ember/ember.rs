@@ -5,7 +5,7 @@ use strum::{EnumDiscriminants, IntoStaticStr};
 use yazi_shared::id::Id;
 use yazi_shim::{StrExt, strum::IntoStr};
 
-use super::{EmberBulkCreate, EmberBulkRename, EmberBye, EmberCd, EmberCreate, EmberCustom, EmberDelete, EmberDownload, EmberDuplicate, EmberFocus, EmberHardlink, EmberHey, EmberHi, EmberHover, EmberInput, EmberLoad, EmberMount, EmberMove, EmberPatch, EmberRename, EmberSymlink, EmberTab, EmberTheme, EmberTrash, EmberYank};
+use super::{EmberBulkCreate, EmberBulkRename, EmberBye, EmberCd, EmberCreate, EmberCustom, EmberDelete, EmberDownload, EmberDuplicate, EmberFocus, EmberHardlink, EmberHey, EmberHi, EmberHover, EmberInput, EmberInputs, EmberLoad, EmberMount, EmberMove, EmberPatch, EmberRename, EmberSymlink, EmberTab, EmberTheme, EmberTrash, EmberYank};
 use crate::Payload;
 
 #[derive(Clone, Debug, EnumDiscriminants, Serialize)]
@@ -35,6 +35,8 @@ pub enum Ember<'a> {
 	Delete(EmberDelete<'a>),
 	Download(EmberDownload<'a>),
 	Input(EmberInput<'a>),
+	#[strum_discriminants(strum(serialize = "@inputs"))]
+	Inputs(EmberInputs<'a>),
 	Mount(EmberMount),
 	Theme(EmberTheme),
 	Focus(EmberFocus),
@@ -65,6 +67,7 @@ impl Ember<'static> {
 			"delete" => Self::Delete(serde_json::from_str(body)?),
 			"download" => Self::Download(serde_json::from_str(body)?),
 			"input" => Self::Input(serde_json::from_str(body)?),
+			"@inputs" => Self::Inputs(serde_json::from_str(body)?),
 			"mount" => Self::Mount(serde_json::from_str(body)?),
 			"theme" => Self::Theme(serde_json::from_str(body)?),
 			"focus" => Self::Focus(serde_json::from_str(body)?),
@@ -101,6 +104,7 @@ impl Ember<'static> {
 				| "delete"
 				| "download"
 				| "input"
+				| "@inputs"
 				| "mount"
 				| "theme"
 				| "focus"
@@ -171,6 +175,7 @@ impl<'a> IntoLua for Ember<'a> {
 			Self::Delete(b) => b.into_lua(lua),
 			Self::Download(b) => b.into_lua(lua),
 			Self::Input(b) => b.into_lua(lua),
+			Self::Inputs(b) => b.into_lua(lua),
 			Self::Mount(b) => b.into_lua(lua),
 			Self::Theme(b) => b.into_lua(lua),
 			Self::Focus(b) => b.into_lua(lua),

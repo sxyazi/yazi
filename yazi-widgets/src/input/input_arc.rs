@@ -43,10 +43,6 @@ impl From<Input> for InputArc {
 	}
 }
 
-impl From<&InputArc> for Arc<Mutex<Input>> {
-	fn from(input: &InputArc) -> Self { input.inner.clone() }
-}
-
 impl TryFrom<&AnyUserData> for InputArc {
 	type Error = mlua::Error;
 

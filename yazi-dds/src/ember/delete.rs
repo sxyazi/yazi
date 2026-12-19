@@ -15,11 +15,9 @@ impl<'a> EmberDelete<'a> {
 	pub(crate) fn borrowed(urls: &'a [UrlBuf]) -> Ember<'a> {
 		Self { urls: Cow::Borrowed(urls) }.into()
 	}
-}
 
-impl EmberDelete<'static> {
 	pub(crate) fn owned(urls: Vec<UrlBuf>) -> Ember<'static> {
-		Self { urls: Cow::Owned(urls) }.into()
+		EmberDelete { urls: Cow::Owned(urls) }.into()
 	}
 }
 

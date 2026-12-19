@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Custom border shape ([#4439])
 - Sort trash items by deletion time ([#4574])
 - Support copy/move/rename/create/symlink/etc. capabilities for the trash VFS ([#4514])
+- Sync input history across instances ([#4576])
 - Truncate long filenames in the middle for better readability ([#4570])
 - Per-directory sorting ([#4562])
 - Custom sorting ([#4363])
@@ -1960,3 +1961,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4566]: https://github.com/sxyazi/yazi/pull/4566
 [#4570]: https://github.com/sxyazi/yazi/pull/4570
 [#4574]: https://github.com/sxyazi/yazi/pull/4574
+[#4576]: https://github.com/sxyazi/yazi/pull/4576
