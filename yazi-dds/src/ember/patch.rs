@@ -18,11 +18,9 @@ impl<'a> EmberPatch<'a> {
 	pub(crate) fn borrowed(tab: Id, op: &'a FilesOp) -> Ember<'a> {
 		Self { tab, op: Cow::Borrowed(op) }.into()
 	}
-}
 
-impl EmberPatch<'static> {
 	pub(crate) fn owned(tab: Id, op: &FilesOp) -> Ember<'static> {
-		Self { tab, op: Cow::Owned(op.clone()) }.into()
+		EmberPatch { tab, op: Cow::Owned(op.clone()) }.into()
 	}
 }
 

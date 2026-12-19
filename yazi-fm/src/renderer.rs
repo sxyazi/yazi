@@ -50,7 +50,7 @@ impl<'a> Renderer<'a> {
 				&& !self.focusless
 				&& input.focus
 			{
-				self.core.input.alt = Some(input.into());
+				self.core.input.alt = Some(input.clone());
 			}
 
 			element.render_with(buf, |p| self.core.mgr.area(p));

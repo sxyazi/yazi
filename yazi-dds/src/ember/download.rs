@@ -15,11 +15,9 @@ impl<'a> EmberDownload<'a> {
 	pub(crate) fn borrowed(urls: &'a [UrlBuf]) -> Ember<'a> {
 		Self { urls: Cow::Borrowed(urls) }.into()
 	}
-}
 
-impl EmberDownload<'static> {
 	pub(crate) fn owned(urls: Vec<UrlBuf>) -> Ember<'static> {
-		Self { urls: Cow::Owned(urls) }.into()
+		EmberDownload { urls: Cow::Owned(urls) }.into()
 	}
 }
 

@@ -18,11 +18,9 @@ impl<'a> EmberLoad<'a> {
 	pub(crate) fn borrowed(tab: Id, url: &'a UrlBuf, stage: &'a FolderStage) -> Ember<'a> {
 		Self { tab, url: url.into(), stage: Cow::Borrowed(stage) }.into()
 	}
-}
 
-impl EmberLoad<'static> {
 	pub(crate) fn owned(tab: Id, url: &UrlBuf, stage: &FolderStage) -> Ember<'static> {
-		Self { tab, url: url.clone().into(), stage: Cow::Owned(stage.clone()) }.into()
+		EmberLoad { tab, url: url.clone().into(), stage: Cow::Owned(stage.clone()) }.into()
 	}
 }
 

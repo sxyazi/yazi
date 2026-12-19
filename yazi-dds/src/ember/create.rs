@@ -14,11 +14,9 @@ impl<'a> EmberCreate<'a> {
 	pub(crate) fn borrowed(tab: Id, url: &'a UrlBuf) -> Ember<'a> {
 		Self { tab, url: url.into() }.into()
 	}
-}
 
-impl EmberCreate<'static> {
 	pub(crate) fn owned(tab: Id, url: &UrlBuf) -> Ember<'static> {
-		Self { tab, url: url.clone().into() }.into()
+		EmberCreate { tab, url: url.clone().into() }.into()
 	}
 }
 

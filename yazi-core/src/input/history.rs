@@ -1,8 +1,14 @@
 use hashbrown::HashMap;
+use yazi_dds::{Pubsub, ember::EmberInputs};
+use yazi_macro::log_if_err;
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct InputHistories {
 	inner: HashMap<String, Vec<String>>,
+}
+
+impl From<EmberInputs<'_>> for InputHistories {
+	fn from(inputs: EmberInputs<'_>) -> Self { Self { inner: inputs.into() } }
 }
 
 impl InputHistories {
@@ -10,14 +16,14 @@ impl InputHistories {
 		self.inner.get(group).map(Vec::as_slice).unwrap_or(&[])
 	}
 
-	pub fn remember(&mut self, group: &str, value: &str) -> bool {
+	pub fn remember(&mut self, group: &str, value: &str) {
 		if group.is_empty() || value.is_empty() {
-			return false;
+			return;
 		}
 
 		let entries = self.inner.entry_ref(group).or_default();
 		if entries.last().is_some_and(|last| last == value) {
-			return false;
+			return;
 		}
 
 		entries.retain(|entry| entry != value);
@@ -26,6 +32,6 @@ impl InputHistories {
 			entries.drain(..entries.len() - 20);
 		}
 
-		true
+		log_if_err!(Pubsub::pub_after_inputs(&self.inner));
 	}
 }

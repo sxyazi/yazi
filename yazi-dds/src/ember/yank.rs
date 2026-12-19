@@ -21,11 +21,9 @@ impl<'a> EmberYank<'a> {
 	pub(crate) fn borrowed(cut: bool, files: &'a IndexSet<FileCov>) -> Ember<'a> {
 		Self { cut, files: Cow::Borrowed(files) }.into()
 	}
-}
 
-impl EmberYank<'static> {
 	pub(crate) fn owned(cut: bool, _: &IndexSet<FileCov>) -> Ember<'static> {
-		Self { cut, files: Default::default() }.into()
+		EmberYank { cut, files: Default::default() }.into()
 	}
 }
 
@@ -34,15 +32,8 @@ impl<'a> From<EmberYank<'a>> for Ember<'a> {
 }
 
 impl FromLua for EmberYank<'static> {
-	fn from_lua(value: Value, _: &Lua) -> mlua::Result<Self> {
-		match value {
-			Value::UserData(ud) => Ok(ud.take::<EmberYankFiles>()?.into()),
-			_ => Err(mlua::Error::FromLuaConversionError {
-				from:    value.type_name(),
-				to:      "EmberYank".to_owned(),
-				message: Some("expected EmberYankFiles userdata".to_owned()),
-			}),
-		}
+	fn from_lua(value: Value, lua: &Lua) -> mlua::Result<Self> {
+		Ok(AnyUserData::from_lua(value, lua)?.take::<EmberYankFiles>()?.into())
 	}
 }
 

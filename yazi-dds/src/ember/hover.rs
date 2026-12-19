@@ -14,11 +14,9 @@ impl<'a> EmberHover<'a> {
 	pub(crate) fn borrowed(tab: Id, url: Option<Url<'a>>) -> Ember<'a> {
 		Self { tab, url: url.map(Into::into) }.into()
 	}
-}
 
-impl EmberHover<'static> {
 	pub(crate) fn owned(tab: Id, _: Option<Url<'_>>) -> Ember<'static> {
-		Self { tab, url: None }.into()
+		EmberHover { tab, url: None }.into()
 	}
 }
 

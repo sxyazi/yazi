@@ -15,11 +15,9 @@ impl<'a> EmberMove<'a> {
 	pub(crate) fn borrowed(items: &'a [EmberMoveItem]) -> Ember<'a> {
 		Self { items: Cow::Borrowed(items) }.into()
 	}
-}
 
-impl EmberMove<'static> {
 	pub(crate) fn owned(items: Vec<EmberMoveItem>) -> Ember<'static> {
-		Self { items: Cow::Owned(items) }.into()
+		EmberMove { items: Cow::Owned(items) }.into()
 	}
 }
 

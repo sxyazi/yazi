@@ -15,11 +15,9 @@ impl<'a> EmberDuplicate<'a> {
 	pub(crate) fn borrowed(items: &'a [EmberDuplicateItem]) -> Ember<'a> {
 		Self { items: Cow::Borrowed(items) }.into()
 	}
-}
 
-impl EmberDuplicate<'static> {
 	pub(crate) fn owned(items: Vec<EmberDuplicateItem>) -> Ember<'static> {
-		Self { items: Cow::Owned(items) }.into()
+		EmberDuplicate { items: Cow::Owned(items) }.into()
 	}
 }
 

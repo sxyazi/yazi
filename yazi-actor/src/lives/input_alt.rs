@@ -2,19 +2,20 @@ use std::ops::Deref;
 
 use mlua::{AnyUserData, UserData, UserDataFields};
 use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_widgets::input::InputArc;
 
 use super::{Lives, PtrCell};
 
-pub(super) struct InputAlt(PtrCell<yazi_core::input::InputAlt>);
+pub(super) struct InputAlt(PtrCell<InputArc>);
 
 impl Deref for InputAlt {
-	type Target = yazi_core::input::InputAlt;
+	type Target = InputArc;
 
 	fn deref(&self) -> &Self::Target { &self.0 }
 }
 
 impl InputAlt {
-	pub(super) fn make(inner: &yazi_core::input::InputAlt) -> mlua::Result<AnyUserData> {
+	pub(super) fn make(inner: &InputArc) -> mlua::Result<AnyUserData> {
 		Lives::scoped_userdata(Self(inner.into()))
 	}
 }

@@ -270,6 +270,7 @@ impl<'a> Executor<'a> {
 		on!(close);
 		on!(recall);
 		on!(remember);
+		on!(update_history);
 
 		guard = match self.app.core.input.lock_mut() {
 			Some(g) => g,

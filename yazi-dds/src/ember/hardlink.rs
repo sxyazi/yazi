@@ -15,11 +15,9 @@ impl<'a> EmberHardlink<'a> {
 	pub(crate) fn borrowed(items: &'a [EmberHardlinkItem]) -> Ember<'a> {
 		Self { items: Cow::Borrowed(items) }.into()
 	}
-}
 
-impl EmberHardlink<'static> {
 	pub(crate) fn owned(items: Vec<EmberHardlinkItem>) -> Ember<'static> {
-		Self { items: Cow::Owned(items) }.into()
+		EmberHardlink { items: Cow::Owned(items) }.into()
 	}
 }
 

@@ -15,11 +15,9 @@ impl Actor for Close {
 	const NAME: &str = "close";
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
-		let Some(guard) = cx.input.lock_mut() else {
-			succ!();
-		};
-
+		let Some(guard) = cx.input.lock_mut() else { succ!() };
 		guard.ticket.next();
+
 		if let Some(cb) = guard.cb.as_ref() {
 			let value = guard.value().to_owned();
 			cb(if form.submit { InputEvent::Submit(value) } else { InputEvent::Cancel(value) });
