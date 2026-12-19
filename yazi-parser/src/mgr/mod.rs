@@ -10,7 +10,6 @@ yazi_macro::mod_flat!(
 	filter
 	find
 	find_arrow
-	find_do
 	hardlink
 	hidden
 	hover

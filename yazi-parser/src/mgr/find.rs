@@ -1,21 +1,20 @@
-use mlua::{ExternalError, FromLua, IntoLua, Lua, Value};
-use yazi_fs::FilterCase;
+use mlua::{ExternalError, IntoLua, Lua, Value};
+use yazi_core::mgr::FindOpt;
 use yazi_shared::event::{ActionCow, FromAction};
 
 #[derive(Debug)]
 pub struct FindForm {
-	pub prev: bool,
-	pub case: FilterCase,
+	pub opt: FindOpt,
+}
+
+impl From<FindOpt> for FindForm {
+	fn from(opt: FindOpt) -> Self { Self { opt } }
 }
 
 impl<C> FromAction<C> for FindForm {
-	fn from_action(a: ActionCow, _: &C) -> anyhow::Result<Self> {
-		Ok(Self { prev: a.bool("previous"), case: FilterCase::from(&*a) })
+	fn from_action(mut a: ActionCow, _: &C) -> anyhow::Result<Self> {
+		Ok(Self { opt: if let Some(opt) = a.take_any("opt") { opt } else { a.deserialize()? } })
 	}
-}
-
-impl FromLua for FindForm {
-	fn from_lua(_: Value, _: &Lua) -> mlua::Result<Self> { Err("unsupported".into_lua_err()) }
 }
 
 impl IntoLua for FindForm {

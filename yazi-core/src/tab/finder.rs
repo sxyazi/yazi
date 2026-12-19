@@ -1,6 +1,6 @@
 use anyhow::Result;
 use hashbrown::HashMap;
-use yazi_fs::{Entries, Filter, FilterCase};
+use yazi_fs::{Filter, FilterCase};
 use yazi_shared::{path::{DynPath, PathBufDyn}, url::{UrlBuf, UrlLike}};
 
 use crate::tab::Folder;
@@ -9,12 +9,6 @@ pub struct Finder {
 	pub filter:  Filter,
 	pub matched: HashMap<PathBufDyn, u8>,
 	lock:        FinderLock,
-}
-
-#[derive(Default)]
-struct FinderLock {
-	cwd:      UrlBuf,
-	revision: u64,
 }
 
 impl Finder {
@@ -26,27 +20,17 @@ impl Finder {
 		})
 	}
 
-	pub fn prev(&self, entries: &Entries, cursor: usize, include: bool) -> Option<isize> {
-		for i in !include as usize..entries.len() {
-			let idx = (cursor + entries.len() - i) % entries.len();
-			if let Some(s) = entries[idx].name()
-				&& self.filter.matches(s)
-			{
-				return Some(idx as isize - cursor as isize);
-			}
-		}
-		None
-	}
+	pub fn offset(&self, folder: &Folder, prev: bool, include: bool) -> Option<isize> {
+		let len = folder.entries.len();
 
-	pub fn next(&self, entries: &Entries, cursor: usize, include: bool) -> Option<isize> {
-		for i in !include as usize..entries.len() {
-			let idx = (cursor + i) % entries.len();
-			if let Some(s) = entries[idx].name()
-				&& self.filter.matches(s)
-			{
-				return Some(idx as isize - cursor as isize);
+		for i in !include as usize..len {
+			let distance = if prev { len - i } else { i };
+			let idx = (folder.cursor + distance) % len;
+			if folder.entries[idx].name().is_some_and(|s| self.filter.matches(s)) {
+				return Some(idx as isize - folder.cursor as isize);
 			}
 		}
+
 		None
 	}
 
@@ -73,9 +57,7 @@ impl Finder {
 		self.lock = folder.into();
 		true
 	}
-}
 
-impl Finder {
 	pub fn matched_idx<T>(&self, folder: &Folder, key: T) -> Option<u8>
 	where
 		T: DynPath,
@@ -84,7 +66,13 @@ impl Finder {
 	}
 }
 
-// --- Lock
+// --- FinderLock
+#[derive(Default)]
+struct FinderLock {
+	cwd:      UrlBuf,
+	revision: u64,
+}
+
 impl From<&Folder> for FinderLock {
 	fn from(value: &Folder) -> Self { Self { cwd: value.to_url(), revision: value.entries.revision } }
 }

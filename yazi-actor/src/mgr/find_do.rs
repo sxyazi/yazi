@@ -1,7 +1,7 @@
 use anyhow::Result;
 use yazi_core::{Ctx, tab::Finder};
 use yazi_macro::{render, succ};
-use yazi_parser::mgr::FindDoForm;
+use yazi_parser::mgr::FindForm;
 use yazi_shared::data::Data;
 
 use crate::{Actor, act};
@@ -9,7 +9,7 @@ use crate::{Actor, act};
 pub struct FindDo;
 
 impl Actor for FindDo {
-	type Form = FindDoForm;
+	type Form = FindForm;
 
 	const NAME: &str = "find_do";
 
@@ -23,13 +23,7 @@ impl Actor for FindDo {
 			succ!();
 		}
 
-		let step = if opt.prev {
-			finder.prev(&cx.current().entries, cx.current().cursor, true)
-		} else {
-			finder.next(&cx.current().entries, cx.current().cursor, true)
-		};
-
-		if let Some(step) = step {
+		if let Some(step) = finder.offset(cx.current(), opt.previous, true) {
 			act!(mgr:arrow, cx, step)?;
 		}
 

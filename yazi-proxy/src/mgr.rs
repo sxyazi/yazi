@@ -1,4 +1,4 @@
-use yazi_core::{mgr::{CdSource, DisplaceOpt, FilterOpt, FindDoOpt, OpenDoOpt, OpenOpt}, spot::SpotLock};
+use yazi_core::{mgr::{CdSource, DisplaceOpt, FilterOpt, FindOpt, OpenDoOpt, OpenOpt}, spot::SpotLock};
 use yazi_macro::{emit, relay};
 use yazi_shared::{scope::Scope, url::UrlBuf};
 use yazi_shim::{SStr, strum::IntoStr};
@@ -20,7 +20,7 @@ impl MgrProxy {
 		emit!(Call(relay!(mgr:filter_do).with_any("opt", opt)));
 	}
 
-	pub fn find_do(opt: FindDoOpt) {
+	pub fn find_do(opt: FindOpt) {
 		emit!(Call(relay!(mgr:find_do).with_any("opt", opt)));
 	}
 

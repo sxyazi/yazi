@@ -18,15 +18,10 @@ impl Actor for FindArrow {
 		let Some(finder) = &mut tab.finder else { succ!() };
 
 		render!(finder.catchup(&tab.current));
-		let offset = if form.previous {
-			finder.prev(&tab.current.entries, tab.current.cursor, false)
-		} else {
-			finder.next(&tab.current.entries, tab.current.cursor, false)
-		};
-
-		if let Some(offset) = offset {
-			act!(mgr:arrow, cx, offset)?;
+		if let Some(step) = finder.offset(&tab.current, form.previous, false) {
+			act!(mgr:arrow, cx, step)?;
 		}
-		succ!();
+
+		succ!()
 	}
 }
