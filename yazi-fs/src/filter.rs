@@ -2,6 +2,7 @@ use std::{fmt::Display, ops::Range};
 
 use anyhow::Result;
 use regex::bytes::{Regex, RegexBuilder};
+use serde::Deserialize;
 use yazi_shared::{event::Action, strand::AsStrand};
 
 use super::Normalizer;
@@ -48,7 +49,8 @@ impl Display for Filter {
 }
 
 // --- FilterCase
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(from = "FilterCaseRepr")]
 pub enum FilterCase {
 	Smart,
 	#[default]
@@ -57,8 +59,20 @@ pub enum FilterCase {
 }
 
 impl From<&Action> for FilterCase {
-	fn from(a: &Action) -> Self {
-		match (a.bool("smart"), a.bool("insensitive")) {
+	fn from(a: &Action) -> Self { Self::deserialize(a).unwrap_or_default() }
+}
+
+// --- FilterCaseRepr
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct FilterCaseRepr {
+	smart:       bool,
+	insensitive: bool,
+}
+
+impl From<FilterCaseRepr> for FilterCase {
+	fn from(flags: FilterCaseRepr) -> Self {
+		match (flags.smart, flags.insensitive) {
 			(true, _) => Self::Smart,
 			(_, false) => Self::Sensitive,
 			(_, true) => Self::Insensitive,

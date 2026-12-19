@@ -54,7 +54,7 @@ pub enum Spark<'a> {
 	FilterDo(crate::mgr::FilterForm),
 	Find(crate::mgr::FindForm),
 	FindArrow(crate::mgr::FindArrowForm),
-	FindDo(crate::mgr::FindDoForm),
+	FindDo(crate::mgr::FindForm),
 	Follow(crate::VoidForm),
 	Forward(crate::VoidForm),
 	Hardlink(crate::mgr::HardlinkForm),
@@ -435,8 +435,7 @@ try_from_spark!(crate::mgr::DownloadForm, mgr:download);
 try_from_spark!(crate::mgr::EscapeForm, mgr:escape);
 try_from_spark!(crate::mgr::FilterForm, mgr:filter, mgr:filter_do);
 try_from_spark!(crate::mgr::FindArrowForm, mgr:find_arrow);
-try_from_spark!(crate::mgr::FindDoForm, mgr:find_do);
-try_from_spark!(crate::mgr::FindForm, mgr:find);
+try_from_spark!(crate::mgr::FindForm, mgr:find, mgr:find_do);
 try_from_spark!(crate::mgr::HardlinkForm, mgr:hardlink);
 try_from_spark!(crate::mgr::HiddenForm, mgr:hidden);
 try_from_spark!(crate::mgr::HoverForm, mgr:hover);
