@@ -39,7 +39,7 @@ impl Actor for BulkRename {
 
 		let cwd = cx.cwd().to_owned();
 		let root = max_common_root(&selected);
-		let batcher = cx.core.mgr.batcher.clone();
+		let batcher = cx.mgr.batcher.clone();
 		tokio::spawn(async move {
 			let tmp = YAZI.preview.tmpfile("bulk-rename");
 			let old: Vec<_> = selected.iter().map(|u| skip_url(u, root)).collect();
