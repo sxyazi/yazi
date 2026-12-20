@@ -214,6 +214,9 @@ impl<'a> Url<'a> {
 	pub(crate) fn stem(self) -> Option<Strand<'a>> { self.loc().stem() }
 
 	#[inline]
+	pub fn to_cow(self) -> UrlCow<'static> { self.to_owned().into() }
+
+	#[inline]
 	pub fn to_owned(self) -> UrlBuf { self.into() }
 
 	pub(crate) fn trail(self) -> Self {

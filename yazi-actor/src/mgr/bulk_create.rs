@@ -1,18 +1,17 @@
-use std::{fmt::{self, Display}, io::{self, Read, Write}, path::{MAIN_SEPARATOR, Path}};
+use std::{fmt::{self, Display}, io::{self, Read, Write}, mem::DropGuard, path::{MAIN_SEPARATOR, Path}};
 
-use anyhow::{Result, anyhow};
-use yazi_binding::Permit;
+use anyhow::Result;
+use tokio::fs;
 use yazi_config::{YAZI, opener::OpenerRuleArc};
 use yazi_core::Ctx;
 use yazi_dds::Pubsub;
-use yazi_fs::{engine::{Engine, RwFile, local::Local}, files::Files, op::FilesOp, splatter::Splatter};
-use yazi_macro::{defer, log_if_err, succ, writef};
+use yazi_fs::{engine::RwFile, files::Files, op::FilesOp, splatter::Splatter};
+use yazi_macro::{log_if_err, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
 use yazi_shared::{data::Data, strand::Strand, url::{AsUrl, UrlBuf, UrlLike}};
 use yazi_shim::path::CROSS_SEPARATOR;
-use yazi_term::YIELD_TO_SUBPROCESS;
 use yazi_tty::{TTY, sequence::EraseDisplay};
 use yazi_vfs::engine;
 use yazi_watcher::WATCHER;
@@ -32,25 +31,21 @@ impl Actor for BulkCreate {
 		let cwd = cx.cwd().to_owned();
 		tokio::spawn(async move {
 			let tmp = YAZI.preview.tmpfile("bulk-create");
-			let file = RwFile::create_new(&tmp).await?.into_file().await?;
+			let file = RwFile::create_new(&tmp).await?;
 
-			defer! {
-				let tmp = tmp.clone();
-				tokio::spawn(async move { Local::regular(&tmp).remove_file().await });
-			}
+			let tmp = DropGuard::new(tmp, |tmp| _ = tokio::spawn(fs::remove_file(tmp)));
 
 			TasksProxy::process_exec(ShellOpt {
 				cwd:    cwd.clone(),
-				cmd:    Splatter::new(&[file]).splat(&opener.run)?,
+				cmd:    Splatter::new(&[file.into_file().await?]).splat(&opener.run)?,
 				block:  opener.block,
 				orphan: opener.orphan,
 			})
 			.await;
 
-			let _permit = Permit::new(YIELD_TO_SUBPROCESS.acquire().await.unwrap(), AppProxy::resume());
-			AppProxy::stop().await;
+			let _permit = AppProxy::suspend().await;
 
-			let content = Local::regular(&tmp).read_to_string().await?;
+			let content = fs::read_to_string(&*tmp).await?;
 			Self::r#do(cwd, content.lines().filter_map(Entry::parse).collect()).await
 		});
 		succ!()
@@ -66,11 +61,11 @@ impl BulkCreate {
 			return Ok(()); // TODO: support `bulk_exit`?
 		}
 
-		let _permit = WATCHER.acquire().await.unwrap();
+		let permit = WATCHER.acquire().await.unwrap();
 		let (mut failed, mut succeeded) = (vec![], Files::with_capacity(todo.len()));
 		for entry in todo {
 			let Ok(dst) = cwd.try_join(entry.path) else {
-				failed.push((entry, anyhow!("Invalid path")));
+				failed.push(format!("{entry}: Invalid path"));
 				continue;
 			};
 
@@ -84,11 +79,11 @@ impl BulkCreate {
 			};
 
 			if let Err(e) = result {
-				failed.push((entry, e.into()));
+				failed.push(format!("{entry}: {e}"));
 			} else if let Ok(f) = engine::file(dst).await {
 				succeeded.push(f);
 			} else {
-				failed.push((entry, anyhow!("Failed to retrieve file info")));
+				failed.push(format!("{entry}: Failed to retrieve file info"));
 			}
 		}
 
@@ -96,7 +91,7 @@ impl BulkCreate {
 			log_if_err!(Pubsub::pub_after_bulk_create(succeeded.iter().map(AsUrl::as_url)));
 			FilesOp::create(succeeded);
 		}
-		drop(_permit);
+		drop(permit);
 
 		if !failed.is_empty() {
 			Self::output_failed(failed)?;
@@ -125,19 +120,16 @@ impl BulkCreate {
 		Ok(buf[0] == b'y' || buf[0] == b'Y')
 	}
 
-	fn output_failed(failed: Vec<(Entry<'_>, anyhow::Error)>) -> Result<()> {
+	fn output_failed(failed: Vec<String>) -> io::Result<()> {
 		let mut stdout = TTY.lockout();
-		writeln!(stdout, "{}", EraseDisplay::All)?;
+		writeln!(stdout, "{}\nFailed to create:", EraseDisplay::All)?;
 
-		writeln!(stdout, "Failed to create:")?;
-		for (entry, err) in failed {
-			writeln!(stdout, "{entry}: {err}")?;
+		for err in failed {
+			writeln!(stdout, "{err}")?;
 		}
 
 		writef!(stdout, "\nPress ENTER to exit\n")?;
-		TTY.reader().read_exact(&mut [0])?;
-
-		Ok(())
+		TTY.reader().read_exact(&mut [0])
 	}
 }
 

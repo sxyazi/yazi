@@ -23,7 +23,7 @@ impl EmberBulkCreate<'static> {
 	where
 		I: Iterator<Item = Url<'a>>,
 	{
-		Self { urls: urls.map(|url| url.to_owned().into()).collect() }.into()
+		Self { urls: urls.map(Url::to_cow).collect() }.into()
 	}
 }
 

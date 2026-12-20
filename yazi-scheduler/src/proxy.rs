@@ -1,11 +1,20 @@
 use tokio::sync::mpsc;
+use yazi_binding::Permit;
 use yazi_macro::{emit, relay};
 use yazi_shared::{event::Replier, id::Id, url::UrlBuf};
 use yazi_shim::SStr;
+use yazi_term::YIELD_TO_SUBPROCESS;
 
 pub struct AppProxy;
 
 impl AppProxy {
+	#[must_use]
+	pub async fn suspend() -> Permit {
+		let permit = Permit::new(YIELD_TO_SUBPROCESS.acquire().await.unwrap(), Self::resume());
+		Self::stop().await;
+		permit
+	}
+
 	pub async fn resume() {
 		let (tx, mut rx) = mpsc::unbounded_channel();
 		emit!(Call(relay!(app:resume).with_replier(tx)));
@@ -14,7 +23,7 @@ impl AppProxy {
 
 	pub async fn stop() {
 		let (tx, mut rx) = mpsc::unbounded_channel();
-		emit!(Call(relay!(app:stop).with_replier(tx)));
+		Self::stop_with(Some(tx.into()));
 		rx.recv().await;
 	}
 
