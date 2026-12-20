@@ -59,7 +59,7 @@ hashbrown              = { version = "0.17.2", features = [ "serde" ] }
 image                  = { version = "0.25.10", default-features = false, features = [ "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp" ] }
 indexmap               = { version = "2.15.0", features = [ "serde" ] }
 inventory              = "0.3.27"
-libc                   = "0.2.191"
+libc                   = "0.2.192"
 log                    = { version = "0.4.35", features = [ "release_max_level_off" ] }
 lru                    = "0.19.2"
 mlua                   = { version = "0.12.3", features = [ "anyhow", "async", "error-send", "lua55", "macros", "serde", "userdata-wrappers" ] }

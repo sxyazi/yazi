@@ -16,7 +16,7 @@ impl<'a> EmberCd<'a> {
 	}
 
 	pub(crate) fn owned(tab: Id, url: Url<'_>) -> Ember<'static> {
-		EmberCd { tab, url: url.to_owned().into() }.into()
+		EmberCd { tab, url: url.to_cow() }.into()
 	}
 }
 

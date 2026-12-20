@@ -1,7 +1,5 @@
 use anyhow::{Result, anyhow};
 use tokio::{io::{AsyncBufReadExt, BufReader}, select, sync::mpsc};
-use yazi_binding::Permit;
-use yazi_term::YIELD_TO_SUBPROCESS;
 
 use super::{ProcessInBg, ProcessInBlock, ProcessInOrphan};
 use crate::{AppProxy, NotifyProxy, TaskOp, TaskOps, process::{ProcessIn, ProcessOutBg, ProcessOutBlock, ProcessOutOrphan}};
@@ -20,8 +18,7 @@ impl Process {
 	}
 
 	pub(crate) async fn block(&self, task: ProcessInBlock) -> Result<(), ProcessOutBlock> {
-		let _permit = Permit::new(YIELD_TO_SUBPROCESS.acquire().await.unwrap(), AppProxy::resume());
-		AppProxy::stop().await;
+		let _permit = AppProxy::suspend().await;
 
 		let (id, cmd) = (task.id, task.cmd.clone());
 		let mut child = match super::shell(task.into()).await {

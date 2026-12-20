@@ -178,6 +178,9 @@ impl<'p> PathDyn<'p> {
 	}
 
 	#[inline]
+	pub fn to_cow(self) -> PathCow<'static> { self.to_owned().into() }
+
+	#[inline]
 	pub fn to_os_owned(self) -> Result<std::path::PathBuf, PathDynError> {
 		match self {
 			Self::Os(p) => Ok(p.to_owned()),

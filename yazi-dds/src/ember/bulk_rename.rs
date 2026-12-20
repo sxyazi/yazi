@@ -1,7 +1,7 @@
 use hashbrown::HashMap;
 use mlua::{IntoLua, Lua, Value};
 use serde::{Deserialize, Serialize};
-use yazi_shared::url::{Url, UrlCow};
+use yazi_shared::url::{AsUrl, UrlCow};
 
 use super::Ember;
 
@@ -11,21 +11,25 @@ pub struct EmberBulkRename<'a> {
 }
 
 impl<'a> EmberBulkRename<'a> {
-	pub(crate) fn borrowed<I>(changes: I) -> Ember<'a>
+	pub(crate) fn borrowed<I, F, T>(changes: I) -> Ember<'a>
 	where
-		I: Iterator<Item = (Url<'a>, Url<'a>)>,
+		I: Iterator<Item = (&'a F, &'a T)>,
+		F: AsUrl + 'a,
+		T: AsUrl + 'a,
 	{
 		Self { changes: changes.map(|(from, to)| (from.into(), to.into())).collect() }.into()
 	}
 }
 
 impl EmberBulkRename<'static> {
-	pub(crate) fn owned<'a, I>(changes: I) -> Ember<'static>
+	pub(crate) fn owned<'a, I, F, T>(changes: I) -> Ember<'static>
 	where
-		I: Iterator<Item = (Url<'a>, Url<'a>)>,
+		I: Iterator<Item = (&'a F, &'a T)>,
+		F: AsUrl + 'a,
+		T: AsUrl + 'a,
 	{
 		Self {
-			changes: changes.map(|(from, to)| (from.to_owned().into(), to.to_owned().into())).collect(),
+			changes: changes.map(|(from, to)| (from.as_url().to_cow(), to.as_url().to_cow())).collect(),
 		}
 		.into()
 	}

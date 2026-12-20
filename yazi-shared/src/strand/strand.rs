@@ -1,4 +1,4 @@
-use std::{borrow::Cow, ffi::{OsStr, OsString}, fmt::{self, Display}};
+use std::{borrow::Cow, cmp::Ordering, ffi::{OsStr, OsString}, fmt::{self, Display}, hash::{Hash, Hasher}};
 
 use anyhow::Result;
 use yazi_shim::{OptionExt, bytes::BytesExt, wtf8::FromWtf8};
@@ -6,7 +6,7 @@ use yazi_shim::{OptionExt, bytes::BytesExt, wtf8::FromWtf8};
 use crate::strand::{AsStrand, StrandBuf, StrandCow, StrandError, StrandKind};
 
 // --- Strand
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq)]
 pub enum Strand<'p> {
 	Os(&'p OsStr),
 	Utf8(&'p str),
@@ -77,6 +77,18 @@ impl PartialEq<&[u8]> for Strand<'_> {
 			Self::Bytes(b) => b == *other,
 		}
 	}
+}
+
+impl Ord for Strand<'_> {
+	fn cmp(&self, other: &Self) -> Ordering { self.encoded_bytes().cmp(other.encoded_bytes()) }
+}
+
+impl PartialOrd for Strand<'_> {
+	fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+}
+
+impl Hash for Strand<'_> {
+	fn hash<H: Hasher>(&self, state: &mut H) { self.encoded_bytes().hash(state); }
 }
 
 impl<'p> OptionExt<StrandBuf> for Option<Strand<'p>> {
@@ -194,6 +206,9 @@ impl<'a> Strand<'a> {
 		let rest = self.encoded_bytes().strip_prefix(prefix.as_strand().encoded_bytes())?;
 		Self::with(self.kind(), rest).ok()
 	}
+
+	#[inline]
+	pub fn to_cow(self) -> StrandCow<'static> { self.to_owned().into() }
 
 	pub fn to_owned(self) -> StrandBuf {
 		match self {

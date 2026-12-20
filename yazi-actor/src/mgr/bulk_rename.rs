@@ -1,21 +1,19 @@
-use std::{hash::Hash, io::{Read, Write}, ops::Deref, path::Path};
+use std::{io::{self, Read, Write}, mem::DropGuard, path::Path};
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use futures::TryFutureExt;
 use hashbrown::HashMap;
-use tokio::io::AsyncWriteExt;
-use yazi_binding::Permit;
+use tokio::{fs, io::AsyncWriteExt};
 use yazi_config::{YAZI, opener::OpenerRuleArc};
 use yazi_core::Ctx;
 use yazi_dds::Pubsub;
-use yazi_fs::{engine::{Engine, RwFile, local::Local}, max_common_root, op::FilesOp, path::skip_url, splatter::Splatter};
-use yazi_macro::{defer, log_if_err, succ, writef};
+use yazi_fs::{RenamePair, RenamePlan, engine::RwFile, file::File, max_common_root, op::FilesOp, path::skip_url, splatter::Splatter};
+use yazi_macro::{log_if_err, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
-use yazi_shared::{data::Data, path::PathDyn, strand::{AsStrand, AsStrandJoin, Strand, StrandBuf, StrandLike}, url::{AsUrl, UrlBuf, UrlLike}};
+use yazi_shared::{data::Data, strand::{AsStrandJoin, StrandLike}, url::UrlBuf};
 use yazi_shim::IteratorExt;
-use yazi_term::YIELD_TO_SUBPROCESS;
 use yazi_tty::{TTY, sequence::EraseDisplay};
 use yazi_vfs::{engine, maybe_exists};
 use yazi_watcher::WATCHER;
@@ -39,25 +37,20 @@ impl Actor for BulkRename {
 			succ!(NotifyProxy::push_warn("Bulk rename", "No files selected"));
 		}
 
-		let root = max_common_root(&selected);
-		let old: Vec<_> =
-			selected.iter().enumerate().map(|(i, u)| Tuple::new(i, skip_url(u, root))).collect();
-
 		let cwd = cx.cwd().to_owned();
+		let root = max_common_root(&selected);
 		let batcher = cx.core.mgr.batcher.clone();
 		tokio::spawn(async move {
 			let tmp = YAZI.preview.tmpfile("bulk-rename");
+			let old: Vec<_> = selected.iter().map(|u| skip_url(u, root)).collect();
 
 			let mut rw = RwFile::create_new(&tmp).await?;
-			rw.write_all(old.join(Strand::Utf8("\n")).encoded_bytes()).await?;
+			let tmp = DropGuard::new(tmp, |tmp| _ = tokio::spawn(fs::remove_file(tmp)));
 
-			defer! {
-				let tmp = tmp.clone();
-				batcher.drain(&tmp);
-				tokio::spawn(async move { Local::regular(&tmp).remove_file().await });
-			}
+			rw.write_all(old.iter().join("\n".into()).encoded_bytes()).await?;
+			rw.flush().await?;
+			let pending = batcher.prime(&tmp);
 
-			batcher.prime(&tmp);
 			TasksProxy::process_exec(ShellOpt {
 				cwd,
 				cmd: Splatter::new(&[rw.into_file().await?]).splat(&opener.run)?,
@@ -65,21 +58,12 @@ impl Actor for BulkRename {
 				orphan: opener.orphan,
 			})
 			.await;
+			let _permit = AppProxy::suspend().await;
 
-			let _permit = Permit::new(YIELD_TO_SUBPROCESS.acquire().await.unwrap(), AppProxy::resume());
-			AppProxy::stop().await;
-
-			let new: Vec<_> = Local::regular(&tmp)
-				.read_to_string()
-				.await?
-				.lines()
-				.take(old.len())
-				.enumerate()
-				.map(|(i, s)| Tuple::new(i, s))
-				.collect();
-
-			let decision = batcher.drain(&tmp);
-			Self::r#do(root, old, new, selected, decision).await
+			let content = fs::read_to_string(&*tmp).await?;
+			let pairs: Vec<_> = old.iter().zip(content.lines()).map(RenamePair::from).collect();
+			let decision = pending.finish();
+			Self::r#do(root, &selected, &pairs, decision).await
 		});
 		succ!();
 	}
@@ -88,64 +72,98 @@ impl Actor for BulkRename {
 impl BulkRename {
 	async fn r#do(
 		root: usize,
-		old: Vec<Tuple>,
-		new: Vec<Tuple>,
-		selected: Vec<UrlBuf>,
+		selected: &[UrlBuf],
+		pairs: &[RenamePair<'_>],
 		decision: Option<bool>,
 	) -> Result<()> {
 		writef!(TTY.writer(), "{}\n", EraseDisplay::All)?;
-		if old.len() != new.len() {
+		if selected.len() != pairs.len() {
 			#[rustfmt::skip]
-			writef!(TTY.writer(), "Number of new and old file names mismatch (New: {}, Old: {}).\nPress <Enter> to exit...", new.len(), old.len())?;
+			writef!(TTY.writer(), "Number of new and old file names mismatch (New: {}, Old: {}).\nPress <Enter> to exit...", pairs.len(), selected.len())?;
 
 			TTY.reader().read_exact(&mut [0])?;
 			return Ok(());
 		}
 
-		let (old, new) = old.into_iter().zip(new).filter(|(o, n)| o != n).unzip();
-		let todo = Self::prioritized_paths(old, new);
-		if todo.is_empty() {
-			return Ok(());
-		}
-
-		if !Self::ask_continue(&todo, decision)? {
+		let plan = RenamePlan::new(pairs);
+		if plan.order.is_empty() || !Self::ask_continue(&plan, decision)? {
 			return Ok(());
 		}
 
 		let permit = WATCHER.acquire().await.unwrap();
-		let (mut failed, mut succeeded) = (Vec::new(), HashMap::with_capacity(todo.len()));
-		for (o, n) in todo {
-			let (Ok(old), Ok(new)) =
-				(Self::replace_url(&selected[o.0], root, &o), Self::replace_url(&selected[n.0], root, &n))
-			else {
-				failed.push((o, n, anyhow!("Invalid new or old file name")));
-				continue;
-			};
-
-			if maybe_exists(&new).await
-				&& !engine::same_entry(&old, &new).await.unwrap_or_default().is_same()
-			{
-				failed.push((o, n, anyhow!("Destination already exists")));
-				continue;
-			}
-
-			match engine::rename(&old, &new).and_then(engine::file).await {
-				Ok(file) => _ = succeeded.insert(old, file),
-				Err(e) => failed.push((o, n, e.into())),
-			}
-		}
+		let (mut succeeded, mut failed) = Self::rename_linear(root, selected, &plan).await;
+		let (cycle_succeeded, cycle_failed) = Self::rename_cycles(selected, &plan).await;
+		succeeded.extend(cycle_succeeded);
+		failed.extend(cycle_failed);
 
 		if !succeeded.is_empty() {
-			let it = succeeded.iter().map(|(o, n)| (o.as_url(), n.as_url()));
-			log_if_err!(Pubsub::pub_after_bulk_rename(it));
+			log_if_err!(Pubsub::pub_after_bulk_rename(succeeded.iter()));
 			FilesOp::rename(succeeded);
 		}
-		drop(permit);
 
+		drop(permit);
 		if !failed.is_empty() {
 			Self::output_failed(failed)?;
 		}
+
 		Ok(())
+	}
+
+	async fn rename_linear(
+		root: usize,
+		selected: &[UrlBuf],
+		plan: &RenamePlan<'_>,
+	) -> (HashMap<UrlBuf, File>, Vec<String>) {
+		let (mut succeeded, mut failed) = (HashMap::with_capacity(plan.linear().len()), Vec::new());
+
+		for &i in plan.linear() {
+			let pair = &plan.pairs[i];
+
+			let old = &selected[i];
+			let Ok(new) = pair.target_url(old, root) else {
+				failed.push(format!("{pair}: Invalid new file name"));
+				continue;
+			};
+
+			if maybe_exists(&new).await && !engine::same_entry(old, &new).await.is_ok_and(|s| s.is_same())
+			{
+				failed.push(format!("{pair}: Destination already exists"));
+				continue;
+			}
+
+			match engine::rename(old, new).and_then(engine::file).await {
+				Ok(file) => _ = succeeded.insert(old.clone(), file),
+				Err(e) => failed.push(format!("{pair}: {e}")),
+			}
+		}
+
+		(succeeded, failed)
+	}
+
+	async fn rename_cycles(
+		selected: &[UrlBuf],
+		plan: &RenamePlan<'_>,
+	) -> (Vec<(UrlBuf, File)>, Vec<String>) {
+		let (mut succeeded, mut failed) = (Vec::new(), Vec::new());
+
+		for cycle in plan.cycles() {
+			let olds = cycle.iter().map(|&i| &selected[i]); // e.g. `a, b, c`
+			let news = olds.clone().cycle().skip(1); // e.g. `b, c, a, …`
+
+			if let Err(e) = yazi_vfs::rotate(olds).await {
+				failed.extend(cycle.iter().map(|&i| format!("{}: {e}", plan.pairs[i])));
+				continue;
+			}
+
+			for (&i, new) in cycle.iter().zip(news) {
+				match engine::file(new).await {
+					Ok(file) => succeeded.push((selected[i].clone(), file)),
+					Err(e) => failed.push(format!("{}: {e}", plan.pairs[i])),
+				}
+			}
+		}
+
+		(succeeded, failed)
 	}
 
 	fn opener() -> Option<OpenerRuleArc> {
@@ -155,155 +173,33 @@ impl BulkRename {
 			.and_then(|r| YAZI.opener.block(&r))
 	}
 
-	fn replace_url(url: &UrlBuf, take: usize, rep: &StrandBuf) -> Result<UrlBuf> {
-		Ok(url.try_replace(take, PathDyn::with(url.loc().kind(), rep)?)?.into_owned())
-	}
-
-	fn ask_continue(todo: &[(Tuple, Tuple)], decision: Option<bool>) -> Result<bool> {
+	fn ask_continue(plan: &RenamePlan<'_>, decision: Option<bool>) -> io::Result<bool> {
 		if let Some(decision) = decision {
 			return Ok(decision);
 		}
 
 		{
 			let mut w = TTY.lockout();
-			for (old, new) in todo {
-				writeln!(w, "{} -> {}", old.display(), new.display())?;
+			for pair in plan.iter() {
+				writeln!(w, "{pair}")?;
 			}
 			writef!(w, "Continue to rename? (y/N): ")?;
 		}
 
 		let mut buf = [0; 10];
 		_ = TTY.reader().read(&mut buf)?;
-		Ok(buf[0] == b'y' || buf[0] == b'Y')
+		Ok(matches!(buf[0], b'y' | b'Y'))
 	}
 
-	fn output_failed(failed: Vec<(Tuple, Tuple, anyhow::Error)>) -> Result<()> {
+	fn output_failed(failed: Vec<String>) -> io::Result<()> {
 		let mut stdout = TTY.lockout();
-		writeln!(stdout, "{}", EraseDisplay::All)?;
+		writeln!(stdout, "{}\nFailed to rename:", EraseDisplay::All)?;
 
-		writeln!(stdout, "Failed to rename:")?;
-		for (old, new, err) in failed {
-			writeln!(stdout, "{} -> {}: {err}", old.display(), new.display())?;
+		for err in failed {
+			writeln!(stdout, "{err}")?;
 		}
 
 		writef!(stdout, "\nPress ENTER to exit\n")?;
-		TTY.reader().read_exact(&mut [0])?;
-
-		Ok(())
-	}
-
-	fn prioritized_paths(old: Vec<Tuple>, new: Vec<Tuple>) -> Vec<(Tuple, Tuple)> {
-		let orders: HashMap<_, _> = old.iter().enumerate().map(|(i, t)| (t, i)).collect();
-		let mut incomes: HashMap<_, _> = old.iter().map(|t| (t, false)).collect();
-		let mut todos: HashMap<_, _> = old
-			.iter()
-			.zip(new)
-			.map(|(o, n)| {
-				incomes.get_mut(&n).map(|b| *b = true);
-				(o, n)
-			})
-			.collect();
-
-		let mut sorted = Vec::with_capacity(old.len());
-		while !todos.is_empty() {
-			// Paths that are non-incomes and don't need to be prioritized in this round
-			let mut outcomes: Vec<_> = incomes.iter().filter(|&(_, b)| !b).map(|(&t, _)| t).collect();
-			outcomes.sort_unstable_by(|a, b| orders[b].cmp(&orders[a]));
-
-			// If there're no outcomes, it means there are cycles in the renaming
-			if outcomes.is_empty() {
-				let mut remain: Vec<_> = todos.into_iter().map(|(o, n)| (o.clone(), n)).collect();
-				remain.sort_unstable_by(|(a, _), (b, _)| orders[a].cmp(&orders[b]));
-				sorted.reverse();
-				sorted.extend(remain);
-				return sorted;
-			}
-
-			for old in outcomes {
-				let Some(new) = todos.remove(old) else { unreachable!() };
-				incomes.remove(&old);
-				incomes.get_mut(&new).map(|b| *b = false);
-				sorted.push((old.clone(), new));
-			}
-		}
-		sorted.reverse();
-		sorted
-	}
-}
-
-// --- Tuple
-#[derive(Clone, Debug)]
-struct Tuple(usize, StrandBuf);
-
-impl Deref for Tuple {
-	type Target = StrandBuf;
-
-	fn deref(&self) -> &Self::Target { &self.1 }
-}
-
-impl PartialEq for Tuple {
-	fn eq(&self, other: &Self) -> bool { self.1 == other.1 }
-}
-
-impl Eq for Tuple {}
-
-impl Hash for Tuple {
-	fn hash<H: std::hash::Hasher>(&self, state: &mut H) { self.1.hash(state); }
-}
-
-impl AsStrand for &Tuple {
-	fn as_strand(&self) -> Strand<'_> { self.1.as_strand() }
-}
-
-impl Tuple {
-	fn new(index: usize, inner: impl Into<StrandBuf>) -> Self { Self(index, inner.into()) }
-}
-
-// --- Tests
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	#[test]
-	fn test_sort() {
-		fn cmp(input: &[(&str, &str)], expected: &[(&str, &str)]) {
-			let sorted = BulkRename::prioritized_paths(
-				input.iter().map(|&(o, _)| Tuple::new(0, o)).collect(),
-				input.iter().map(|&(_, n)| Tuple::new(0, n)).collect(),
-			);
-			let sorted: Vec<_> =
-				sorted.iter().map(|(o, n)| (o.to_str().unwrap(), n.to_str().unwrap())).collect();
-			assert_eq!(sorted, expected);
-		}
-
-		#[rustfmt::skip]
-		cmp(
-			&[("2", "3"), ("1", "2"), ("3", "4")],
-			&[("3", "4"), ("2", "3"), ("1", "2")]
-		);
-
-		#[rustfmt::skip]
-		cmp(
-			&[("1", "3"), ("2", "3"), ("3", "4")],
-			&[("3", "4"), ("1", "3"), ("2", "3")]
-		);
-
-		#[rustfmt::skip]
-		cmp(
-			&[("2", "1"), ("1", "2")],
-			&[("2", "1"), ("1", "2")]
-		);
-
-		#[rustfmt::skip]
-		cmp(
-			&[("3", "2"), ("2", "1"), ("1", "3"), ("a", "b"), ("b", "c")],
-			&[("b", "c"), ("a", "b"), ("3", "2"), ("2", "1"), ("1", "3")]
-		);
-
-		#[rustfmt::skip]
-		cmp(
-			&[("b", "b_"), ("a", "a_"), ("c", "c_")],
-			&[("b", "b_"), ("a", "a_"), ("c", "c_")],
-		);
+		TTY.reader().read_exact(&mut [0])
 	}
 }

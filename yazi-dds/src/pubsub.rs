@@ -4,7 +4,7 @@ use mlua::Function;
 use parking_lot::RwLock;
 use yazi_boot::BOOT;
 use yazi_fs::{FolderStage, file::FileCov, op::FilesOp};
-use yazi_shared::{id::Id, url::{Url, UrlBuf}};
+use yazi_shared::{id::Id, url::{AsUrl, Url, UrlBuf}};
 use yazi_shim::indexmap::IndexSet;
 
 use crate::{Client, PEERS, Subscription, Subscriptions, ember::{Ember, EmberDuplicateItem, EmberHardlinkItem, EmberHi, EmberKind, EmberMoveItem, EmberSymlinkItem}};
@@ -131,7 +131,7 @@ impl Pubsub {
 
 	pub_after!(rename(tab: Id, from: &UrlBuf, to: &UrlBuf), (tab, from, to));
 
-	pub_after!(bulk_rename<'a>(changes: impl Iterator<Item = (Url<'a>, Url<'a>)> + Clone), (changes.clone()), (changes));
+	pub_after!(bulk_rename<'a>(changes: impl Iterator<Item = (&'a (impl AsUrl + 'a), &'a (impl AsUrl + 'a))> + Clone), (changes.clone()), (changes));
 
 	pub_after!(@yank(cut: bool, files: &IndexSet<FileCov>), (cut, files));
 
