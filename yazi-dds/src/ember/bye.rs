@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use super::Ember;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct EmberBye;
+pub struct EmberBye {}
 
 impl EmberBye {
-	pub fn borrowed() -> Ember<'static> { Self.into() }
+	pub fn borrowed() -> Ember<'static> { Self {}.into() }
 }
 
 impl From<EmberBye> for Ember<'_> {

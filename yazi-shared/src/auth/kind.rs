@@ -1,8 +1,9 @@
 use anyhow::bail;
 use serde::Deserialize;
 use strum::{EnumIs, EnumString, IntoStaticStr};
+use yazi_shim::strum::IntoStr;
 
-use crate::path::PathKind;
+use crate::{path::PathKind, strand::StrandCow};
 
 #[derive(
 	Clone, Copy, Debug, Default, Deserialize, EnumIs, EnumString, Eq, Hash, IntoStaticStr, PartialEq,
@@ -17,6 +18,10 @@ pub enum AuthKind {
 	Scope,
 	Sftp,
 	View,
+}
+
+impl From<AuthKind> for StrandCow<'_> {
+	fn from(kind: AuthKind) -> Self { kind.into_str().into() }
 }
 
 impl TryFrom<AuthKind> for PathKind {

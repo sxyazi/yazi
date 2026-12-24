@@ -45,7 +45,7 @@ impl FileBuilder for Demand {
 	{
 		let url = url.as_url();
 		if let Some(path) = url.as_local() {
-			Ok(RwFile::new(self.0.open(path).await?, path))
+			Ok(RwFile::new(self.0.open(path).await?, url))
 		} else {
 			Err(io::Error::new(io::ErrorKind::InvalidInput, format!("Not a local URL: {url}")))
 		}

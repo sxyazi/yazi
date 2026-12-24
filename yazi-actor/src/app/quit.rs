@@ -1,14 +1,14 @@
 use std::process;
 
 use anyhow::Result;
-use tokio::{join, task};
-use yazi_boot::BOOT;
+use tokio::{fs, join, task};
+use yazi_boot::{BOOT, Output};
 use yazi_core::Ctx;
 use yazi_emulator::EMULATOR;
-use yazi_fs::engine::{Engine, local::Local};
+use yazi_fs::file::File;
 use yazi_macro::succ;
 use yazi_parser::app::QuitForm;
-use yazi_shared::{data::Data, strand::{StrandBuf, StrandLike, ToStrand}, url::UrlBuf};
+use yazi_shared::{data::Data, strand::{AsStrandJoin, StrandLike, ToStrandJoin}};
 use yazi_tui::Raterm;
 
 use crate::Actor;
@@ -25,13 +25,13 @@ impl Actor for Quit {
 		cx.mgr.shutdown();
 		yazi_plugin::shutdown();
 
-		let cwd = cx.mgr.cwd().to_owned();
+		let cwd = opt.should_write_cwd().then(|| cx.current().file.clone());
 		task::spawn_local(async move {
 			_ = join!(
 				yazi_dds::shutdown(),
 				yazi_dds::STATE.drain(),
-				Self::cwd_to_file(&cwd, opt.no_cwd_file),
-				Self::selected_to_file(opt.selected),
+				Self::write(&BOOT.cwd_file, cwd.as_slice()),
+				Self::write(&BOOT.chooser_file, &opt.selected),
 				EMULATOR.probe.wait(),
 			);
 
@@ -44,15 +44,19 @@ impl Actor for Quit {
 }
 
 impl Quit {
-	async fn cwd_to_file(cwd: &UrlBuf, no: bool) {
-		if let Some(p) = BOOT.cwd_file.as_ref().filter(|_| !no) {
-			Local::regular(p).write(cwd.to_strand().encoded_bytes()).await.ok();
+	async fn write(outputs: &[Output], files: &[File]) {
+		if files.is_empty() {
+			return;
 		}
-	}
 
-	async fn selected_to_file(selected: Option<StrandBuf>) {
-		if let (Some(s), Some(p)) = (selected, &BOOT.chooser_file) {
-			Local::regular(p).write(s.encoded_bytes()).await.ok();
+		for output in outputs {
+			let data = if output.url {
+				files.join("\n".into())
+			} else {
+				files.iter().map(File::content_path).join("\n".into())
+			};
+
+			fs::write(&output.path, data.encoded_bytes()).await.ok();
 		}
 	}
 }

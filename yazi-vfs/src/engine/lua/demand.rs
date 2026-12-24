@@ -40,7 +40,7 @@ impl FileBuilder for Demand {
 		U: AsUrl,
 	{
 		let engine = Lua::new(url.as_url()).await?;
-		let op = ProvideOp::Open { url: engine.to_url(), attrs: self.0.attrs, demand: self.0 };
+		let op = ProvideOp::Open { url: engine.to_url(), demand: self.0 };
 
 		let handle = engine.call(op).await.0?;
 		Ok(File::new(handle, engine.url, engine.service, self.0))

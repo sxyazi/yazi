@@ -4,7 +4,7 @@ use deadpool::managed::PoolError;
 use tokio::io::AsyncWriteExt;
 use typed_path::{UnixPath, UnixPathBuf};
 use yazi_config::{VFS, vfs::ServiceSftp};
-use yazi_fs::{engine::{Capabilities, DirReader, Engine, FileBuilder, FileHolder, Transit}, file::File, identity::Sameness, remover::Removal};
+use yazi_fs::{engine::{Attrs as FileAttrs, Capabilities, DirReader, Engine, FileBuilder, FileHolder, Transit}, file::File, identity::Sameness, remover::Removal};
 use yazi_sftp::{Operator, fs::Attrs};
 use yazi_shared::{auth::AuthKind, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 use yazi_shim::path::UnixPathExt;
@@ -58,7 +58,7 @@ impl<'a> Engine for Sftp<'a> {
 		stat: yazi_fs::stat::Stat,
 		force: bool,
 	) -> io::Result<UrlBuf> {
-		crate::engine::Prepare::prepare(self.url, stat, force).await
+		crate::engine::Prepare::prepare(self, stat, force).await
 	}
 
 	async fn casefold(&self) -> io::Result<UrlBuf> {
@@ -84,35 +84,23 @@ impl<'a> Engine for Sftp<'a> {
 			} else if similar.is_none() {
 				similar = Some(s.into_owned());
 			} else {
-				return Err(io::ErrorKind::NotFound.into());
+				return Err(ErrorKind::NotFound.into());
 			}
 		}
 
-		similar.map(|n| parent.try_join(n)).transpose()?.ok_or(io::ErrorKind::NotFound.into())
+		similar.map(|n| parent.try_join(n)).transpose()?.ok_or(ErrorKind::NotFound.into())
 	}
 
-	async fn copy_from(
-		&self,
-		from: Url<'_>,
-		attrs: yazi_fs::engine::Attrs,
-		replace: bool,
-	) -> io::Result<Transit> {
-		let from = from.physical();
-		if self.auth() != from.auth() {
+	async fn copy_from(&self, from: Url<'_>, attrs: FileAttrs, replace: bool) -> io::Result<Transit> {
+		if !from.auth().covariant(self.auth()) {
 			return Ok(Transit::unsupported());
 		}
 
 		Ok(Copier::<Sftp<'static>>::spawn(from.into(), self.to_url(), attrs, replace))
 	}
 
-	async fn copy_to(
-		&self,
-		to: Url<'_>,
-		attrs: yazi_fs::engine::Attrs,
-		replace: bool,
-	) -> io::Result<Transit> {
-		let to = to.physical();
-		if self.auth() != to.auth() {
+	async fn copy_to(&self, to: Url<'_>, attrs: FileAttrs, replace: bool) -> io::Result<Transit> {
+		if !self.auth().covariant(to.auth()) {
 			return Ok(Transit::unsupported());
 		}
 
@@ -150,12 +138,12 @@ impl<'a> Engine for Sftp<'a> {
 
 	async fn new<'b>(url: Url<'b>) -> io::Result<Self::Me<'b>> {
 		let Url::Unix { loc, auth } = url else {
-			return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("Not a SFTP URL: {url}")));
+			return Err(io::Error::new(ErrorKind::InvalidInput, format!("Not a SFTP URL: {url}")));
 		};
 
 		// OpenSSH rejects an empty OPENDIR path
 		let path = if loc.is_empty() { UnixPath::new(".") } else { *loc };
-		let config: Arc<ServiceSftp> = VFS.service(auth)?;
+		let config: Arc<ServiceSftp> = VFS.service(auth.physical())?;
 		let pool = Conn::pool(config.clone());
 		Ok(Self::Me { url, path, config, pool })
 	}
@@ -173,7 +161,7 @@ impl<'a> Engine for Sftp<'a> {
 
 	async fn reroute(&self) -> io::Result<File> {
 		if self.is_absolute() {
-			return Err(io::ErrorKind::Unsupported.into());
+			return Err(ErrorKind::Unsupported.into());
 		}
 
 		let url = self.canonicalize().await?;
@@ -213,10 +201,10 @@ impl<'a> Engine for Sftp<'a> {
 		crate::Identity::same_file(self, other).await
 	}
 
-	async fn set_attrs(&self, attrs: yazi_fs::engine::Attrs) -> io::Result<()> {
+	async fn set_attrs(&self, attrs: FileAttrs) -> io::Result<()> {
 		let attrs = super::Attrs(attrs)
 			.try_into()
-			.map_err(|()| io::Error::new(io::ErrorKind::InvalidInput, "Cannot convert attributes"))?;
+			.map_err(|()| io::Error::new(ErrorKind::InvalidInput, "Cannot convert attributes"))?;
 
 		Ok(self.op().await?.setstat(self.path, attrs).await?)
 	}
@@ -243,7 +231,7 @@ impl<'a> Engine for Sftp<'a> {
 	}
 
 	async fn trash(&self) -> io::Result<()> {
-		Err(io::Error::new(io::ErrorKind::Unsupported, "Trash not supported"))
+		Err(io::Error::new(ErrorKind::Unsupported, "Trash not supported"))
 	}
 }
 
@@ -271,7 +259,7 @@ impl CopyStrategy for Copier<Sftp<'static>> {
 impl<'a> Sftp<'a> {
 	pub(super) async fn op(&self) -> io::Result<deadpool::managed::Object<Conn>> {
 		self.pool.get().await.map_err(|e| match e {
-			PoolError::Timeout(_) => io::Error::new(io::ErrorKind::TimedOut, e.to_string()),
+			PoolError::Timeout(_) => io::Error::new(ErrorKind::TimedOut, e.to_string()),
 			PoolError::Backend(e) => e,
 			e => io::Error::other(e.to_string()),
 		})

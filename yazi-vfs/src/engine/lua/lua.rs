@@ -122,9 +122,8 @@ impl<'a> Engine for Lua<'a> {
 	}
 
 	async fn file(&self) -> io::Result<File> {
-		let url = self.to_url();
-
-		Ok(self.call(ProvideOp::File { url, handle: None }).await.0?)
+		let op = ProvideOp::File { url: self.to_url(), handle: None };
+		Self::check(self.url, self.call(op).await.0?)
 	}
 
 	async fn hardlink<P>(&self, to: P, follow: bool, _force: bool) -> io::Result<()>
@@ -211,7 +210,8 @@ impl<'a> Engine for Lua<'a> {
 	}
 
 	async fn revalidate(&self, file: File) -> io::Result<Option<File>> {
-		Ok(self.call(ProvideOp::Revalidate { file }).await.0?)
+		let new: Option<File> = self.call(ProvideOp::Revalidate { file }).await.0?;
+		new.map(|f| Self::check(self.url, f)).transpose()
 	}
 
 	async fn remove_dir(&self) -> io::Result<()> {
@@ -324,6 +324,15 @@ impl<'a> Lua<'a> {
 		T: FromLua + Send + 'static,
 	{
 		Runner::provide(ProvideJob::new(&self.service, op)).await
+	}
+
+	pub(super) fn check(url: impl AsUrl, file: File) -> io::Result<File> {
+		let url = url.as_url();
+		if file.loc() != url.loc() || file.spec() != url.spec() {
+			return Err(io::Error::new(ErrorKind::InvalidData, "Lua VFS returned a different URL"));
+		}
+
+		Ok(file)
 	}
 
 	fn transfer(&self, op: ProvideOp) -> Transit {

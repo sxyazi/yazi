@@ -1,4 +1,4 @@
-yazi_macro::mod_flat!(args boot);
+yazi_macro::mod_flat!(args boot output);
 
 pub fn init() {
 	use clap::Parser;

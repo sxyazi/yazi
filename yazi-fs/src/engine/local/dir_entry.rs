@@ -1,10 +1,13 @@
-use std::io;
+use std::{io, sync::Arc};
 
 use yazi_shared::{path::PathBufDyn, strand::StrandCow, url::{UrlBuf, UrlLike}};
 
 use crate::{engine::FileHolder, file::{File, FileExtra}, stat::{Stat, StatType}};
 
-pub struct DirEntry(pub(super) tokio::fs::DirEntry);
+pub struct DirEntry {
+	pub(super) dir:  Arc<UrlBuf>,
+	pub(super) dent: tokio::fs::DirEntry,
+}
 
 impl FileHolder for DirEntry {
 	async fn file(&self) -> io::Result<File> {
@@ -26,17 +29,19 @@ impl FileHolder for DirEntry {
 		})
 	}
 
-	async fn file_type(&self) -> io::Result<StatType> { self.0.file_type().await.map(Into::into) }
+	async fn file_type(&self) -> io::Result<StatType> { self.dent.file_type().await.map(Into::into) }
 
 	async fn lstat(&self) -> io::Result<Stat> {
-		let meta = self.0.metadata().await?;
+		let meta = self.dent.metadata().await?;
 
 		Ok(Stat::new(self.name(), meta)) // TODO: use `file_name_os_str` when stabilized
 	}
 
-	fn name(&self) -> StrandCow<'_> { self.0.file_name().into() }
+	fn name(&self) -> StrandCow<'_> { self.dent.file_name().into() }
 
-	fn path(&self) -> PathBufDyn { self.0.path().into() }
+	fn path(&self) -> PathBufDyn { self.dent.path().into() }
 
-	fn url(&self) -> UrlBuf { self.0.path().into() }
+	fn url(&self) -> UrlBuf {
+		self.dir.try_join(self.name()).expect("entry name is a valid component of the local URL")
+	}
 }

@@ -5,7 +5,7 @@ use mlua::{BorrowedStr, FromLua, IntoLua, Lua, Value};
 use serde_with::DeserializeFromStr;
 use strum::EnumIs;
 
-use crate::KebabCasedKey;
+use crate::{KebabCasedKey, strand::{AsStrand, Strand}};
 
 #[derive(Clone, Debug, DeserializeFromStr, EnumIs, Eq, Hash, PartialEq)]
 pub enum Scheme {
@@ -57,6 +57,10 @@ impl FromStr for Scheme {
 			_ => bail!("scheme must be 1-20 characters in kebab-case, got: {s}"),
 		})
 	}
+}
+
+impl AsStrand for Scheme {
+	fn as_strand(&self) -> Strand<'_> { self.as_str().as_strand() }
 }
 
 impl Scheme {

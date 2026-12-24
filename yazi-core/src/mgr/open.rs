@@ -1,3 +1,4 @@
+use yazi_boot::BOOT;
 use yazi_fs::files::Files;
 use yazi_macro::impl_data_any;
 use yazi_shared::{event::{ActionCow, FromAction}, url::UrlBuf};
@@ -22,6 +23,10 @@ impl<C> FromAction<C> for OpenOpt {
 			hovered:     a.bool("hovered"),
 		})
 	}
+}
+
+impl OpenOpt {
+	pub fn should_choose(&self) -> bool { !self.interactive && !BOOT.chooser_file.is_empty() }
 }
 
 // --- OpenDoOpt

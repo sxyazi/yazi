@@ -19,12 +19,7 @@ impl Actor for Remove {
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
 		act!(mgr:escape_visual, cx)?;
 
-		let targets: Files = if form.hovered {
-			cx.hovered().cloned().into_iter().collect()
-		} else {
-			cx.tab().selected_or_hovered_files().cloned().collect()
-		};
-
+		let targets: Files = cx.tab().target_files(form.hovered).cloned().collect();
 		if targets.is_empty() {
 			succ!();
 		} else if form.force {

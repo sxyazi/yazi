@@ -1,6 +1,6 @@
 use std::{ops::Deref, ptr};
 
-use mlua::{AnyUserData, IntoLua, UserData, UserDataFields, UserDataMethods};
+use mlua::{AnyUserData, IntoLuaMulti, UserData, UserDataFields, UserDataMethods, Value};
 use yazi_binding::Range;
 use yazi_config::THEME;
 use yazi_fs::file::FileInventory;
@@ -94,15 +94,13 @@ impl UserData for File {
 		});
 		methods.add_method("is_selected", |_, me, ()| Ok(me.tab.selected.contains(&me.url)));
 		methods.add_method("found", |lua, me, ()| {
-			let Some(finder) = &me.tab.finder else {
-				return Ok(None);
-			};
-
-			let Some(idx) = finder.matched_idx(&me.folder, me.key()) else {
-				return Ok(None);
-			};
-
-			lua.create_sequence_from([idx.into_lua(lua)?, finder.matched.len().into_lua(lua)?]).map(Some)
+			if let Some(finder) = &me.tab.finder
+				&& let Some(idx) = finder.matched_idx(&me.folder, me.key())
+			{
+				(idx, finder.matched.len()).into_lua_multi(lua)
+			} else {
+				(Value::Nil, Value::Nil).into_lua_multi(lua)
+			}
 		});
 		methods.add_method("highlights", |lua, me, ()| {
 			let Some(finder) = &me.tab.finder else {

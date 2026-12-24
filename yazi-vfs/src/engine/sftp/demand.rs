@@ -12,24 +12,12 @@ pub struct Demand(yazi_fs::engine::Demand);
 impl From<Demand> for Flags {
 	fn from(Demand(demand): Demand) -> Self {
 		let mut flags = Self::empty();
-		if demand.append {
-			flags |= Self::APPEND;
-		}
-		if demand.create {
-			flags |= Self::CREATE;
-		}
-		if demand.create_new {
-			flags |= Self::CREATE | Self::EXCLUDE;
-		}
-		if demand.read {
-			flags |= Self::READ;
-		}
-		if demand.truncate {
-			flags |= Self::TRUNCATE;
-		}
-		if demand.write {
-			flags |= Self::WRITE;
-		}
+		flags.set(Self::READ, demand.read);
+		flags.set(Self::WRITE, demand.write);
+		flags.set(Self::APPEND, demand.append);
+		flags.set(Self::CREATE, demand.create || demand.create_new);
+		flags.set(Self::EXCLUDE, demand.create_new);
+		flags.set(Self::TRUNCATE, demand.truncate);
 		flags
 	}
 }

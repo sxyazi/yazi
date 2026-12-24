@@ -43,7 +43,7 @@ impl<W: fmt::Write> Encoder<W> {
 				for (k, v) in d {
 					match k {
 						WireKey::Integer(i) => Varint::write_i64(&mut self.writer, *i)?,
-						WireKey::String(s) => self.write_sized(s)?,
+						WireKey::String(s) => self.write_sized(s.as_bytes())?,
 					}
 					self.encode(v)?;
 				}

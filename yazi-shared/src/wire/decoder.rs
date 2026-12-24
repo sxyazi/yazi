@@ -3,7 +3,7 @@ use std::{borrow::Cow, collections::BTreeMap};
 use anyhow::{Result, anyhow, bail, ensure};
 use yazi_shim::utf8::IntoUtf8;
 
-use super::{WireKey, varint::Varint, wire::Wire};
+use super::{varint::Varint, wire::Wire};
 use crate::{id::Id, twiddle::Twiddle, url::UrlCow};
 
 pub(super) struct Decoder<'a> {
@@ -93,9 +93,9 @@ impl<'a> Decoder<'a> {
 		let mut values = BTreeMap::new();
 		for i in 0..len {
 			let key = if i < integers {
-				WireKey::Integer(self.signed_varint()?)
+				self.signed_varint()?.into()
 			} else {
-				WireKey::String(self.sized()?.into_utf8()?.into_owned())
+				self.sized()?.into_utf8()?.into_owned().into()
 			};
 			let old = values.insert(key, self.value()?);
 			ensure!(old.is_none(), "duplicate dict key in wire data");

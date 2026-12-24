@@ -16,8 +16,7 @@ impl Actor for Yank {
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
 		act!(mgr:escape_visual, cx)?;
 
-		cx.mgr.yanked =
-			Yanked::new(form.cut, cx.tab().selected_or_hovered_files().map(Into::into).collect());
+		cx.mgr.yanked = Yanked::from_files(form.cut, cx.tab().target_files(false));
 		render!(cx.mgr.yanked.catchup_revision(true));
 
 		act!(mgr:escape_select, cx)

@@ -1,4 +1,4 @@
-yazi_macro::mod_pub!(cache cmp dds env package shared);
+yazi_macro::mod_pub!(cache cmp dds env package shared url);
 
 yazi_macro::mod_flat!(args);
 
@@ -8,8 +8,6 @@ use yazi_shim::anyhow::ErrorExt;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-	let _events = yazi_headless::init_common()?;
-
 	let Err(e) = run().await else { return Ok(()) };
 	if e.is_io_error(std::io::ErrorKind::BrokenPipe) { Ok(()) } else { Err(e) }
 }
@@ -19,6 +17,7 @@ async fn run() -> anyhow::Result<()> {
 
 	match Args::parse().command {
 		Command::Emit(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_boot::init_default();
 			let _dds = yazi_dds::init();
 			if let Err(e) = dds::Dds::shot("dds-emit", CommandPub::receiver()?, &cmd.body()?).await {
@@ -28,6 +27,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::EmitTo(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_boot::init_default();
 			let _dds = yazi_dds::init();
 			if let Err(e) = dds::Dds::shot("dds-emit", cmd.receiver, &cmd.body()?).await {
@@ -37,6 +37,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::Exec(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_boot::init_default();
 			let _dds = yazi_dds::init();
 
@@ -50,6 +51,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::Pkg(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			package::init()?;
 
 			let mut pkg = package::Package::load().await?;
@@ -63,6 +65,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::Pub(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_boot::init_default();
 			let _dds = yazi_dds::init();
 			if let Err(e) = dds::Dds::shot(&cmd.kind, CommandPub::receiver()?, &cmd.body()?).await {
@@ -72,6 +75,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::PubTo(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_boot::init_default();
 			let _dds = yazi_dds::init();
 			if let Err(e) = dds::Dds::shot(&cmd.kind, cmd.receiver, &cmd.body()?).await {
@@ -81,6 +85,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::Sub(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_boot::init_default();
 			let _dds = yazi_dds::init();
 			dds::Dds::draw(cmd.kinds.split(',').collect()).await?;
@@ -89,6 +94,7 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::Cache(cmd) => {
+			let _events = yazi_headless::init_common()?;
 			yazi_tty::init();
 			yazi_config::setup()?;
 
@@ -100,13 +106,22 @@ async fn run() -> anyhow::Result<()> {
 		}
 
 		Command::Env => {
+			let _events = yazi_headless::init_common()?;
 			yazi_tty::init();
 			yazi_term::setup()?;
 			yazi_config::setup()?;
 			outln!("{}", env::Env::print().await?)?;
 		}
 
-		Command::Cmp(cmp) => cmp.complete()?,
+		Command::Url(cmd) => {
+			let _headless = yazi_headless::init().await?;
+			cmd.print()?;
+		}
+
+		Command::Cmp(cmp) => {
+			let _events = yazi_headless::init_common()?;
+			cmp.complete()?;
+		}
 	}
 
 	Ok(())
