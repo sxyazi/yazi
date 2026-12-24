@@ -22,7 +22,7 @@ pub enum ProvideOp {
 	Prepare { to: UrlBuf, from: UrlBuf, stat: Stat, force: bool },
 	Revalidate { file: File },
 	File { url: UrlBuf, handle: Option<Handle> },
-	Open { url: UrlBuf, attrs: Attrs, demand: Demand },
+	Open { url: UrlBuf, demand: Demand },
 	CreateDir { url: UrlBuf },
 	CreateDirAll { url: UrlBuf },
 	CreateFile { url: UrlBuf },
@@ -79,9 +79,9 @@ impl ProvideOp {
 				t.raw_set("url", url)?;
 				handle.map(|h| h.into_table(&t)).transpose()?;
 			}
-			Self::Open { url, attrs, demand } => {
+			Self::Open { url, demand } => {
 				t.raw_set("url", url)?;
-				t.raw_set("attrs", attrs)?;
+				t.raw_set("attrs", demand.attrs)?;
 				t.raw_set("demand", demand)?;
 			}
 			Self::Hardlink { from, to, follow } => {

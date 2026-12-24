@@ -43,14 +43,11 @@ impl FileBuilder for Demand {
 			return Ok(self.0.build::<super::lua::Demand>().open(url).await?.into());
 		}
 
-		let physical = url.physical();
-		Ok(match physical.kind() {
-			AuthKind::Regular => {
-				self.0.build::<yazi_fs::engine::local::Demand>().open(physical).await?.into()
-			}
-			AuthKind::Sftp => self.0.build::<super::sftp::Demand>().open(physical).await?.into(),
+		Ok(match url.auth().physical().kind {
+			AuthKind::Regular => self.0.build::<yazi_fs::engine::local::Demand>().open(url).await?.into(),
+			AuthKind::Sftp => self.0.build::<super::sftp::Demand>().open(url).await?.into(),
 			AuthKind::Mount | AuthKind::Hub | AuthKind::Scope | AuthKind::View => {
-				self.0.build::<super::lua::Demand>().open(physical).await?.into()
+				self.0.build::<super::lua::Demand>().open(url).await?.into()
 			}
 		})
 	}

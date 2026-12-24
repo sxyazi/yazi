@@ -1,13 +1,16 @@
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
+use futures::{StreamExt, TryStreamExt, stream};
 use tokio::{select, time};
 use yazi_config::popup::ConfirmCfg;
 use yazi_core::{Ctx, app::QuitOpt};
-use yazi_macro::succ;
+use yazi_fs::files::Files;
+use yazi_macro::{error, succ};
 use yazi_parser::{app::QuitForm, spark::SparkKind};
 use yazi_proxy::{AppProxy, ConfirmProxy};
-use yazi_shared::{data::Data, strand::{Strand, StrandLike, ToStrandJoin}, url::AsUrl};
+use yazi_shared::{data::Data, url::UrlBuf};
+use yazi_vfs::engine;
 
 use crate::{Actor, act};
 
@@ -65,14 +68,22 @@ impl Actor for Quit {
 }
 
 impl Quit {
-	pub(super) fn with_selected<I>(selected: I)
-	where
-		I: IntoIterator,
-		I::Item: AsUrl,
-	{
-		let paths = selected.into_iter().join(Strand::Utf8("\n"));
-		if !paths.is_empty() {
-			AppProxy::quit(QuitOpt { selected: Some(paths), ..Default::default() });
+	pub(super) fn with_urls(urls: Vec<UrlBuf>) {
+		tokio::spawn(async move {
+			let it = stream::iter(urls)
+				.map(|url| async move { engine::file(&url).await.context(url) })
+				.buffered(3);
+
+			match it.try_collect().await {
+				Ok(files) => Self::with_files(files),
+				Err(e) => error!("Cannot choose {e:#}"),
+			}
+		});
+	}
+
+	pub(super) fn with_files(files: Files) {
+		if !files.is_empty() {
+			AppProxy::quit(QuitOpt { selected: files, ..Default::default() });
 		}
 	}
 }

@@ -12,8 +12,7 @@ use yazi_macro::{log_if_err, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
-use yazi_shared::{data::Data, strand::{AsStrandJoin, StrandLike}, url::UrlBuf};
-use yazi_shim::IteratorExt;
+use yazi_shared::{data::Data, strand::{AsStrandJoin, StrandLike}, url::{UrlBuf, UrlLike}};
 use yazi_tty::{TTY, sequence::EraseDisplay};
 use yazi_vfs::{engine, maybe_exists};
 use yazi_watcher::WATCHER;
@@ -32,7 +31,7 @@ impl Actor for BulkRename {
 			succ!(NotifyProxy::push_warn("Bulk rename", "No text opener found"));
 		};
 
-		let selected: Vec<_> = cx.tab().selected_or_hovered_urls().owned().collect();
+		let selected: Vec<_> = cx.tab().target_files(false).map(File::to_url).collect();
 		if selected.is_empty() {
 			succ!(NotifyProxy::push_warn("Bulk rename", "No files selected"));
 		}

@@ -66,7 +66,7 @@ impl<'a> Url<'a> {
 		Ok(Self::Os { loc: Loc::bare(self.loc().as_os()?), auth: &AuthArc::DEFAULT })
 	}
 
-	pub(crate) fn base(self) -> Self {
+	pub fn base(self) -> Self {
 		match self {
 			Self::Os { loc, auth } if auth.kind.is_hub() => Self::Os {
 				loc:  Loc::bare(loc.base()),
@@ -87,7 +87,7 @@ impl<'a> Url<'a> {
 	}
 
 	#[inline]
-	pub(crate) fn ext(self) -> Option<Strand<'a>> { self.loc().ext() }
+	pub fn ext(self) -> Option<Strand<'a>> { self.loc().ext() }
 
 	#[inline]
 	pub(crate) fn has_base(self) -> bool {
@@ -98,7 +98,7 @@ impl<'a> Url<'a> {
 	}
 
 	#[inline]
-	pub(crate) fn has_root(self) -> bool { self.loc().has_root() }
+	pub fn has_root(self) -> bool { self.loc().has_root() }
 
 	#[inline]
 	pub(crate) fn has_trail(self) -> bool {
@@ -121,7 +121,7 @@ impl<'a> Url<'a> {
 	pub fn is_view(self) -> bool { self.kind().is_view() }
 
 	#[inline]
-	pub(crate) fn key(self) -> PathDyn<'a> {
+	pub fn key(self) -> PathDyn<'a> {
 		match (self.kind(), self) {
 			(AuthKind::Mount, Self::Os { loc, .. }) if self.uri().is_empty() => Self::regular(*loc).urn(),
 			(AuthKind::Hub, _) => PathDyn::Unix(typed_path::UnixPath::new(&self.auth().domain)),
@@ -211,7 +211,7 @@ impl<'a> Url<'a> {
 	}
 
 	#[inline]
-	pub(crate) fn stem(self) -> Option<Strand<'a>> { self.loc().stem() }
+	pub fn stem(self) -> Option<Strand<'a>> { self.loc().stem() }
 
 	#[inline]
 	pub fn to_cow(self) -> UrlCow<'static> { self.to_owned().into() }
@@ -219,7 +219,7 @@ impl<'a> Url<'a> {
 	#[inline]
 	pub fn to_owned(self) -> UrlBuf { self.into() }
 
-	pub(crate) fn trail(self) -> Self {
+	pub fn trail(self) -> Self {
 		let auth = self.auth();
 		let uri = self.uri();
 		let kind = auth.kind;
@@ -402,7 +402,7 @@ impl<'a> Url<'a> {
 	}
 
 	#[inline]
-	pub(crate) fn uri(self) -> PathDyn<'a> {
+	pub fn uri(self) -> PathDyn<'a> {
 		match self {
 			Self::Os { loc, .. } => loc.uri().dyn_path(),
 			Self::Unix { loc, .. } => loc.uri().dyn_path(),

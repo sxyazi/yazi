@@ -1,4 +1,4 @@
-use std::{io, path::Path};
+use std::{io, path::Path, sync::Arc};
 
 use tokio::sync::mpsc;
 use yazi_shared::{auth::AuthKind, path::{DynPath, PathBufDyn, PathDynError}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
@@ -64,10 +64,10 @@ impl<'a> Engine for Local<'a> {
 	async fn create_dir_all(&self) -> io::Result<()> { tokio::fs::create_dir_all(self.path).await }
 
 	#[inline]
-	async fn create_file(&self) -> io::Result<Self::File> { RwFile::create(self.path).await }
+	async fn create_file(&self) -> io::Result<Self::File> { RwFile::create(self.url).await }
 
 	#[inline]
-	async fn create_file_new(&self) -> io::Result<Self::File> { RwFile::create_new(self.path).await }
+	async fn create_file_new(&self) -> io::Result<Self::File> { RwFile::create_new(self.url).await }
 
 	#[inline]
 	async fn hardlink<P>(&self, to: P, follow: bool, force: bool) -> io::Result<()>
@@ -115,7 +115,10 @@ impl<'a> Engine for Local<'a> {
 
 	#[inline]
 	async fn read_dir(self) -> io::Result<Self::ReadDir> {
-		Ok(super::ReadDir(tokio::fs::read_dir(self.path).await?))
+		Ok(super::ReadDir {
+			dir:    Arc::new(self.to_url()),
+			reader: tokio::fs::read_dir(self.path).await?,
+		})
 	}
 
 	#[inline]

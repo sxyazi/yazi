@@ -138,15 +138,6 @@ impl UrlBuf {
 		})
 	}
 
-	pub fn into_physical(self) -> Self {
-		let Some(auth) = self.auth().view.auth().cloned() else { return self };
-
-		match self {
-			Self::Os { loc, .. } => Self::Os { loc: loc.into_inner().into(), auth },
-			Self::Unix { loc, .. } => Self::Unix { loc: loc.into_inner().into(), auth },
-		}
-	}
-
 	pub fn try_set_name(&mut self, name: impl AsStrand) -> Result<(), SetNameError> {
 		let name = name.as_strand();
 		Ok(match self {

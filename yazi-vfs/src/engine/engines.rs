@@ -98,12 +98,7 @@ impl<'a> Engine for Engines<'a> {
 	async fn reroute(&self) -> io::Result<File> { dispatch!(self, reroute) }
 
 	async fn revalidate(&self, file: File) -> io::Result<Option<File>> {
-		match self {
-			Self::Local(p) => p.revalidate(file).await,
-			Self::Lua(p) if p.handles(|c| c.revalidate).await? => p.revalidate(file).await,
-			Self::Lua(p) => physical!(p, revalidate, File { url: file.url.into_physical(), ..file }),
-			Self::Sftp(p) => p.revalidate(file).await,
-		}
+		dispatch!(self, revalidate, file)
 	}
 
 	async fn remove_dir(&self) -> io::Result<()> { dispatch!(self, remove_dir) }

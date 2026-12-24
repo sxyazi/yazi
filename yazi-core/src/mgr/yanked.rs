@@ -27,6 +27,10 @@ impl Yanked {
 		Self { cut, files, ..Default::default() }
 	}
 
+	pub fn from_files(cut: bool, files: impl IntoIterator<Item = impl Into<FileCov>>) -> Self {
+		Self::new(cut, files.into_iter().map(Into::into).collect())
+	}
+
 	pub(crate) fn files(&self) -> impl Iterator<Item = &File> { self.files.iter().map(|f| &f.0) }
 
 	pub fn urls(&self) -> impl Iterator<Item = Url<'_>> { self.files().map(File::as_url) }

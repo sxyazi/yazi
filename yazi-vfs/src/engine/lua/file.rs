@@ -9,7 +9,7 @@ use yazi_runner::provider::{Handle, ProvideChunk, ProvideOp};
 use yazi_shared::{id::Id, url::{AsUrl, Url, UrlBuf, UrlLike}};
 use yazi_shim::fs;
 
-use super::FileHandle;
+use super::{FileHandle, Lua};
 
 type Fut<T> = Pin<Box<dyn Future<Output = T> + Send + Sync + 'static>>;
 
@@ -121,7 +121,7 @@ impl File {
 		}
 
 		let op = ProvideOp::File { url: self.to_url(), handle: Some(self.inner.clone()) };
-		Ok(self.handle.provide(op).await.0?)
+		Lua::check(self, self.handle.provide(op).await.0?)
 	}
 
 	pub(crate) fn into_url(self) -> UrlBuf {

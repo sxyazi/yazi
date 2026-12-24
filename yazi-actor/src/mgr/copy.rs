@@ -1,5 +1,4 @@
 use anyhow::{Result, bail};
-use either::Either;
 use yazi_core::Ctx;
 use yazi_macro::succ;
 use yazi_parser::mgr::CopyForm;
@@ -19,12 +18,7 @@ impl Actor for Copy {
 		act!(mgr:escape_visual, cx)?;
 
 		let mut s = Vec::<u8>::new();
-		let mut it = if form.hovered {
-			Either::Left(cx.hovered().into_iter())
-		} else {
-			Either::Right(cx.tab().selected_or_hovered_files())
-		}
-		.peekable();
+		let mut it = cx.tab().target_files(form.hovered).peekable();
 
 		while let Some(f) = it.next() {
 			match form.r#type.as_ref() {

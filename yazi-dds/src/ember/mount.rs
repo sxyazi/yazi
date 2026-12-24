@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use super::Ember;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct EmberMount;
+pub struct EmberMount {}
 
 impl EmberMount {
-	pub(crate) fn borrowed() -> Ember<'static> { Self.into() }
+	pub(crate) fn borrowed() -> Ember<'static> { Self {}.into() }
 
 	pub(crate) fn owned() -> Ember<'static> { Self::borrowed() }
 }
@@ -17,5 +17,5 @@ impl From<EmberMount> for Ember<'_> {
 }
 
 impl IntoLua for EmberMount {
-	fn into_lua(self, _: &Lua) -> mlua::Result<Value> { Ok(Value::Nil) }
+	fn into_lua(self, lua: &Lua) -> mlua::Result<Value> { lua.create_table()?.into_lua(lua) }
 }

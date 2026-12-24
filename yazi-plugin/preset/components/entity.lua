@@ -69,14 +69,14 @@ function Entity:found()
 		return ""
 	end
 
-	local found = self._file:found()
-	if not found then
+	local idx, count = self._file:found()
+	if not idx then
 		return ""
-	elseif found[1] >= 99 then
+	elseif idx >= 99 then
 		return ""
 	end
 
-	local s = string.format("[%d/%s]", found[1] + 1, found[2] >= 100 and "99+" or found[2])
+	local s = string.format("[%d/%s]", idx + 1, count >= 100 and "99+" or count)
 	return ui.Line { "  ", ui.Span(s):style(th.mgr.find_position) }
 end
 

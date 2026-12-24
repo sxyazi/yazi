@@ -15,7 +15,7 @@ pub enum Wire {
 	Number(OrderedFloat<f64>),
 	String(String),
 	List(Vec<Self>),
-	Dict(BTreeMap<WireKey, Self>),
+	Dict(BTreeMap<WireKey<'static>, Self>),
 	Id(Id),
 	Url(UrlBuf),
 	Bytes(Vec<u8>),
@@ -45,8 +45,8 @@ impl From<Vec<Self>> for Wire {
 	fn from(value: Vec<Self>) -> Self { Self::List(value) }
 }
 
-impl From<BTreeMap<WireKey, Self>> for Wire {
-	fn from(value: BTreeMap<WireKey, Self>) -> Self { Self::Dict(value) }
+impl From<BTreeMap<WireKey<'static>, Self>> for Wire {
+	fn from(value: BTreeMap<WireKey<'static>, Self>) -> Self { Self::Dict(value) }
 }
 
 impl From<Id> for Wire {
@@ -62,7 +62,18 @@ impl From<Vec<u8>> for Wire {
 }
 
 impl Wire {
-	pub(crate) fn encode(&self, writer: &mut impl fmt::Write) -> fmt::Result {
+	pub fn get<'a>(&'a self, key: &'a str) -> Option<&'a Self> {
+		match self {
+			Self::List(l) => l.get(key.parse::<usize>().ok()?),
+			Self::Dict(d) => {
+				let integer = key.parse().ok().and_then(|i: i64| d.get(&i.into()));
+				integer.or_else(|| d.get(&key.into()))
+			}
+			_ => None,
+		}
+	}
+
+	pub fn encode(&self, writer: &mut impl fmt::Write) -> fmt::Result {
 		Encoder::new(writer).encode(self)
 	}
 

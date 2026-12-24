@@ -13,6 +13,10 @@ impl Default for StrandCow<'_> {
 	fn default() -> Self { Self::Borrowed(Strand::default()) }
 }
 
+impl From<String> for StrandCow<'_> {
+	fn from(value: String) -> Self { Self::Owned(value.into()) }
+}
+
 impl From<OsString> for StrandCow<'_> {
 	fn from(value: OsString) -> Self { Self::Owned(value.into()) }
 }

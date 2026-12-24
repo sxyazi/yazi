@@ -84,11 +84,10 @@ impl Conn {
 	}
 
 	async fn connect(&self) -> Result<russh::Channel<russh::client::Msg>, russh::Error> {
-		let pref = Arc::new(russh::client::Config {
-			inactivity_timeout: Some(Duration::from_mins(1)),
-			keepalive_interval: Some(Duration::from_secs(10)),
-			..Default::default()
-		});
+		let mut pref = russh::client::Config::default();
+		pref.inactivity_timeout = Some(Duration::from_mins(1));
+		pref.keepalive_interval = Some(Duration::from_secs(10));
+		let pref = Arc::new(pref);
 
 		let session = if self.config.password.is_some() {
 			self.connect_by_password(pref).await

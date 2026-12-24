@@ -1,9 +1,9 @@
-use std::path::PathBuf;
-
 use clap::{Parser, builder::{StringValueParser, TypedValueParser}};
 use hashbrown::HashSet;
 use yazi_shared::{id::Id, strand::StrandBuf};
 use yazi_shim::CompactString;
+
+use crate::Output;
 
 #[derive(Debug, Default, Parser)]
 #[command(name = "yazi")]
@@ -13,12 +13,12 @@ pub struct Args {
 	#[arg(index = 1, num_args = 1..=9)]
 	pub entries: Vec<StrandBuf>,
 
-	/// Write the cwd on exit to this file
-	#[arg(long)]
-	pub cwd_file:     Option<PathBuf>,
-	/// Write the selected files to this file on open fired
-	#[arg(long)]
-	pub chooser_file: Option<PathBuf>,
+	/// Write the cwd on exit.
+	#[arg(long, value_name = "[path:|url:]FILE", value_parser = Output::parser())]
+	pub cwd_file:     Vec<Output>,
+	/// Write selected files on open.
+	#[arg(long, value_name = "[path:|url:]FILE", value_parser = Output::parser())]
+	pub chooser_file: Vec<Output>,
 
 	/// Use the specified client ID, must be a globally unique number
 	#[arg(long)]

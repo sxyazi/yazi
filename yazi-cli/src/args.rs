@@ -5,7 +5,7 @@ use clap::{Parser, Subcommand};
 use clap_complete::ArgValueCandidates;
 use yazi_shared::id::Id;
 
-use crate::cmp::Cmp;
+use crate::{cmp::Cmp, url::CommandUrl};
 
 #[derive(Parser)]
 #[command(name = "Ya", about, long_about = None)]
@@ -40,6 +40,8 @@ pub(super) enum Command {
 	Cache(CommandCache),
 	/// Print environment and configuration information.
 	Env,
+	/// Print URL fields in the requested order.
+	Url(CommandUrl),
 	/// Complete shell input.
 	#[command(hide = true)]
 	Cmp(Cmp),

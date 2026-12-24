@@ -13,39 +13,29 @@ pub async fn maybe_exists(url: impl AsUrl) -> bool {
 	}
 }
 
-pub async fn unique_dir(mut url: UrlBuf) -> io::Result<UrlBuf> {
-	let mut err = match engine::create_dir(&url).await {
-		Ok(()) => return Ok(url),
-		Err(e) if e.kind() == ErrorKind::AlreadyExists => e,
-		Err(e) => return Err(e),
-	};
+pub async fn unique_dir(url: UrlBuf) -> io::Result<UrlBuf> {
+	unique_dir_with(url, async |u| engine::create_dir(u).await).await
+}
 
-	let Some(name) = url.name().owned() else {
-		return Err(io::Error::new(ErrorKind::InvalidInput, "empty directory name"));
-	};
-
-	let mut buf = StrandBuf::with_capacity(url.loc().kind(), name.len() + 5);
-	for i in 1..=1000 {
-		buf.clear();
-		buf.try_push(&name)?;
-		buf.push_str(format!("_{i}"));
-
-		url.try_set_name(&buf)?;
-		match engine::create_dir(&url).await {
-			Ok(()) => return Ok(url),
-			Err(e) if e.kind() == ErrorKind::AlreadyExists => err = e,
-			Err(e) => return Err(e),
-		}
-	}
-
-	Err(err)
+pub(crate) async fn unique_dir_with(
+	url: UrlBuf,
+	create: impl AsyncFn(&UrlBuf) -> io::Result<()>,
+) -> io::Result<UrlBuf> {
+	unique_with(url, true, create).await.map(|(url, ())| url)
 }
 
 pub async fn unique_file(url: UrlBuf) -> io::Result<engine::RwFile> {
 	unique_file_with(url, async |u| engine::create_file_new(u).await).await.map(|(_, f)| f)
 }
 
-pub async fn unique_file_with<F, T>(mut url: UrlBuf, create: F) -> io::Result<(UrlBuf, T)>
+pub async fn unique_file_with<T>(
+	url: UrlBuf,
+	create: impl AsyncFn(&UrlBuf) -> io::Result<T>,
+) -> io::Result<(UrlBuf, T)> {
+	unique_with(url, false, create).await
+}
+
+async fn unique_with<T, F>(mut url: UrlBuf, is_dir: bool, create: F) -> io::Result<(UrlBuf, T)>
 where
 	F: AsyncFn(&UrlBuf) -> io::Result<T>,
 {
@@ -55,11 +45,18 @@ where
 		Err(e) => return Err(e),
 	};
 
-	let Some(stem) = url.stem().owned() else {
-		return Err(io::Error::new(ErrorKind::InvalidInput, "empty file stem"));
+	let (stem, ext) = if is_dir {
+		let Some(name) = url.name().owned() else {
+			return Err(io::Error::new(ErrorKind::InvalidInput, "empty directory name"));
+		};
+		(name, None)
+	} else {
+		let Some(stem) = url.stem().owned() else {
+			return Err(io::Error::new(ErrorKind::InvalidInput, "empty file stem"));
+		};
+		(stem, url.ext().owned())
 	};
 
-	let ext = url.ext().owned();
 	let mut buf = StrandBuf::with_capacity(
 		url.loc().kind(),
 		stem.len() + ext.as_ref().map_or(0, |e| e.len()) + 6,

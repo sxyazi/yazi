@@ -70,9 +70,6 @@ impl VfsEntries for Entries {
 
 	async fn revalidate(old: &File) -> io::Result<Option<File>> {
 		match engine::revalidate(old).await? {
-			Some(new) if new.url != old.url => {
-				Err(io::Error::new(io::ErrorKind::InvalidData, "revalidated file URL changed"))
-			}
 			Some(new) if !new.is_dir() => Err(io::ErrorKind::NotADirectory.into()),
 			Some(new) => Ok(Some(new)),
 			None if PARTITIONS.read().timeless(old.stat) => Ok(Some(old.clone())),

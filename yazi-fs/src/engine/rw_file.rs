@@ -1,4 +1,4 @@
-use std::{io, ops::Deref, path::{Path, PathBuf}, pin::Pin};
+use std::{io::{self, ErrorKind}, ops::Deref, pin::Pin};
 
 use tokio::{fs, io::{AsyncRead, AsyncSeek, AsyncWrite, ReadBuf}};
 use yazi_shared::url::{AsUrl, Url, UrlBuf, UrlLike};
@@ -8,7 +8,7 @@ use crate::{file::File, stat::Stat};
 
 pub struct RwFile {
 	handle: FileHandle,
-	path:   PathBuf,
+	url:    UrlBuf,
 }
 
 impl Deref for RwFile {
@@ -22,44 +22,50 @@ impl From<RwFile> for tokio::fs::File {
 }
 
 impl AsUrl for RwFile {
-	fn as_url(&self) -> Url<'_> { self.path.as_url() }
+	fn as_url(&self) -> Url<'_> { self.url.as_url() }
 }
 
 impl UrlLike for RwFile {}
 
 impl RwFile {
-	pub(crate) fn new(tokio: fs::File, path: impl Into<PathBuf>) -> Self {
-		Self { handle: FileHandle::new(tokio), path: path.into() }
+	pub(crate) fn new(tokio: fs::File, url: impl Into<UrlBuf>) -> Self {
+		Self { handle: FileHandle::new(tokio), url: url.into() }
 	}
 
-	pub async fn create<P>(path: P) -> io::Result<Self>
+	pub async fn create<U>(url: U) -> io::Result<Self>
 	where
-		P: AsRef<Path>,
+		U: AsUrl,
 	{
-		let p = path.as_ref();
+		let url = url.as_url();
+		let path = url
+			.as_local()
+			.ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, format!("Not a local URL: {url}")))?;
 
-		Ok(Self::new(fs::File::create(p).await?, p))
+		Ok(Self::new(fs::File::create(path).await?, url))
 	}
 
-	pub async fn create_new<P>(path: P) -> io::Result<Self>
+	pub async fn create_new<U>(url: U) -> io::Result<Self>
 	where
-		P: AsRef<Path>,
+		U: AsUrl,
 	{
-		let p = path.as_ref();
+		let url = url.as_url();
+		let path = url
+			.as_local()
+			.ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, format!("Not a local URL: {url}")))?;
 
-		Ok(Self::new(fs::File::create_new(p).await?, p))
+		Ok(Self::new(fs::File::create_new(path).await?, url))
 	}
 
 	pub async fn stat(&self) -> io::Result<Stat> {
 		Ok(Stat::new(self.name().unwrap_or_default(), self.handle.metadata().await?))
 	}
 
-	pub fn into_url(self) -> UrlBuf { self.path.into() }
+	pub fn into_url(self) -> UrlBuf { self.url }
 
 	pub async fn into_file(self) -> io::Result<File> {
 		let stat = self.stat().await?;
 
-		Ok(File { url: self.path.into(), stat, extra: Default::default() })
+		Ok(File { url: self.url, stat, extra: Default::default() })
 	}
 }
 

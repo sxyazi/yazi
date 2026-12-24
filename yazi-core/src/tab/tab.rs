@@ -1,5 +1,6 @@
 use std::{borrow::Cow, iter};
 
+use either::Either;
 use ratatui_core::layout::Rect;
 use yazi_binding::position::{Origin, Position};
 use yazi_config::LAYOUT;
@@ -70,6 +71,14 @@ impl Tab {
 			.or_else(|| self.history.get_mut(url))
 	}
 
+	pub fn target_files(&self, hovered: bool) -> impl Iterator<Item = &File> {
+		if hovered || self.selected.is_empty() {
+			Either::Left(self.hovered().into_iter())
+		} else {
+			Either::Right(self.selected.files())
+		}
+	}
+
 	// --- Current
 	#[inline]
 	pub fn cwd(&self) -> Url<'_> { self.current.as_url() }
@@ -111,14 +120,6 @@ impl Tab {
 		} else {
 			Position::new(Origin::TopCenter, pos.offset).rect(area)
 		}
-	}
-
-	pub fn selected_or_hovered_files(&self) -> impl Iterator<Item = &File> {
-		self.selected.files().chain(self.hovered().filter(|_| self.selected.is_empty()))
-	}
-
-	pub fn selected_or_hovered_urls(&self) -> impl Iterator<Item = Url<'_>> {
-		self.selected_or_hovered_files().map(File::as_url)
 	}
 
 	// --- History
