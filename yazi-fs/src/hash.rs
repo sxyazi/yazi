@@ -27,6 +27,8 @@ impl FsHash64 for UrlBuf {}
 
 impl FsHash64 for FileSig<'_> {}
 
+impl<A: Hash, B: Hash, C: Hash> FsHash64 for (A, B, C) {}
+
 // Hash128
 pub trait FsHash128 {
 	fn hash_u128(&self) -> u128;

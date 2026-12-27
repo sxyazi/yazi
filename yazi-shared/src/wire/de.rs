@@ -86,7 +86,7 @@ impl<'de> Deserialize<'de> for Wire {
 			where
 				A: SeqAccess<'de>,
 			{
-				let mut values = Vec::new();
+				let mut values = vec![];
 				while let Some(value) = seq.next_element()? {
 					values.push(value);
 				}

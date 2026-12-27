@@ -27,8 +27,8 @@ impl Chunk {
 			let Some(rest) = line.strip_prefix(b"---") else { break };
 			let rest = rest.trim_ascii();
 
-			let Some(i) = rest.iter().position(|&b| b == b' ' || b == b'\t') else { break };
-			match (rest[..i].trim_ascii(), rest[i..].trim_ascii()) {
+			let Some((tag, value)) = rest.split_once(|&b| b == b' ' || b == b'\t') else { break };
+			match (tag.trim_ascii(), value.trim_ascii()) {
 				(b"@sync", b"peek") => self.sync_peek = true,
 				(b"@sync", b"entry") => self.sync_entry = true,
 

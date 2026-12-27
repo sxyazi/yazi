@@ -1,11 +1,11 @@
-use std::io;
+use std::{io, path};
 
 use anyhow::{Context, Result, bail};
 use either::Either;
 use yazi_config::VFS;
 use yazi_fs::{engine::{DirReader, FileHolder}, path::clean_url};
 use yazi_shared::{auth::{Auth, Scheme}, path::{DynPath, PathDyn, PathLike}, spec::{ParsedSpec, Spec}, strand::{AsStrand, Strand, StrandBuf, StrandLike}, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
-use yazi_shim::{Uzers, bytes::{AnyAsciiChar, BytesExt}};
+use yazi_shim::{Uzers, bytes::BytesExt};
 use yazi_widgets::cmp::{CmpItem, CmpKey};
 
 use crate::engine;
@@ -23,7 +23,7 @@ impl<'a> Completer<'a> {
 		T: AsRef<[u8]> + ?Sized,
 	{
 		let input = input.as_ref();
-		let split = input.rsplit_pred_once(AnyAsciiChar::SEP);
+		let split = input.rsplit_once(|&b| path::is_separator(b as char));
 
 		Self {
 			input,
@@ -111,7 +111,7 @@ impl<'a> Completer<'a> {
 			bail!("Incomplete home directory"); // We don't complete a `~`, but `~/`
 		}
 
-		let child = path.rsplit_pred(AnyAsciiChar::SEP).map_or(path.dyn_path(), |(_, c)| c);
+		let child = path.dyn_path().raw_name();
 		let (parent, word) = if matches!(child.encoded_bytes(), b"." | b"..") {
 			(path.dyn_path(), StrandBuf::default())
 		} else {

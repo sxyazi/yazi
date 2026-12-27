@@ -97,7 +97,7 @@ impl Trash {
 		let mut info = root.join("info").join(name);
 		info.add_extension("trashinfo");
 
-		let mut skipped = Vec::new();
+		let mut skipped = vec![];
 		loop {
 			let (info, mut file) = unique_file(info.clone(), OpenOptions::new().write(true).mode(0o600))?;
 			let backing = root.join("files").join(info.file_stem().unwrap());
@@ -247,7 +247,7 @@ impl Trash {
 	}
 
 	fn tops(&self) -> io::Result<Vec<TrashEntry>> {
-		let mut tops = Vec::new();
+		let mut tops = vec![];
 		for root in os_limited::trash_folders().map_err(io::Error::other)? {
 			for dent in ok_or_not_found!(fs::read_dir(root.join("info")), continue) {
 				let dent = dent?;

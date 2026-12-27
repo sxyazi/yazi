@@ -1,10 +1,10 @@
-use std::{borrow::Cow, ffi::OsStr};
+use std::{borrow::Cow, ffi::OsStr, path};
 
 use anyhow::Result;
 use hashbrown::Equivalent;
-use yazi_shim::{OptionExt, bytes::{BytesExt, Utf8BytePredictor}};
+use yazi_shim::OptionExt;
 
-use super::{RsplitOnceError, StartsWithError};
+use super::StartsWithError;
 use crate::{path::{Components, Display, DynPath, EndsWithError, JoinError, PathBufDyn, PathCow, PathDynError, PathKind, StripPrefixError, StripSuffixError}, strand::{AsStrand, Strand, StrandError}};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -160,14 +160,12 @@ impl<'p> PathDyn<'p> {
 		})
 	}
 
-	pub(crate) fn rsplit_pred<T>(self, pred: T) -> Option<(Self, Self)>
-	where
-		T: Utf8BytePredictor,
-	{
-		let (a, b) = self.encoded_bytes().rsplit_pred_once(pred)?;
-		Some(unsafe {
-			(Self::from_encoded_bytes(self.kind(), a), Self::from_encoded_bytes(self.kind(), b))
-		})
+	pub fn raw_name(self) -> Self {
+		if let Some((_, b)) = self.encoded_bytes().rsplit_once(|&c| path::is_separator(c as char)) {
+			unsafe { Self::from_encoded_bytes(self.kind(), b) }
+		} else {
+			self
+		}
 	}
 
 	pub(crate) fn stem(self) -> Option<Strand<'p>> {
@@ -227,25 +225,6 @@ impl<'p> PathDyn<'p> {
 		Ok(match self {
 			Self::Os(p) => PathBufDyn::Os(p.join(s.as_os()?)),
 			Self::Unix(p) => PathBufDyn::Unix(p.join(s.encoded_bytes())),
-		})
-	}
-
-	pub(crate) fn try_rsplit_seq<T>(self, pat: T) -> Result<(Self, Self), RsplitOnceError>
-	where
-		T: AsStrand,
-	{
-		let pat = pat.as_strand();
-
-		let (a, b) = match self {
-			PathDyn::Os(p) => {
-				p.as_os_str().as_encoded_bytes().rsplit_seq_once(pat.as_os()?.as_encoded_bytes())
-			}
-			PathDyn::Unix(p) => p.as_bytes().rsplit_seq_once(pat.encoded_bytes()),
-		}
-		.ok_or(RsplitOnceError::NotFound)?;
-
-		Ok(unsafe {
-			(Self::from_encoded_bytes(self.kind(), a), Self::from_encoded_bytes(self.kind(), b))
 		})
 	}
 

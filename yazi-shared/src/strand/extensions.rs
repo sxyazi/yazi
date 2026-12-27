@@ -12,7 +12,7 @@ where
 {
 	fn join(self, sep: Strand) -> StrandBuf {
 		let mut kind = sep.kind();
-		let mut buf = Vec::new();
+		let mut buf = vec![];
 		for (i, item) in self.into_iter().enumerate() {
 			if i > 0 {
 				buf.extend(sep.encoded_bytes());
@@ -42,7 +42,7 @@ where
 {
 	fn join(self, sep: Strand) -> StrandBuf {
 		let mut kind = sep.kind();
-		let mut buf = Vec::new();
+		let mut buf = vec![];
 		for (i, item) in self.into_iter().enumerate() {
 			if i > 0 {
 				buf.extend(sep.encoded_bytes());

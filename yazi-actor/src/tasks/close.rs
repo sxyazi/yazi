@@ -20,7 +20,7 @@ impl Actor for Close {
 		}
 
 		tasks.visible = false;
-		tasks.snaps = Vec::new();
+		tasks.snaps = vec![];
 
 		act!(tasks:arrow, cx)?;
 		succ!(render!());

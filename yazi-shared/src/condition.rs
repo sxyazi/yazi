@@ -114,7 +114,7 @@ impl Condition {
 	}
 
 	pub fn eval(&self, f: impl Fn(&str) -> bool) -> Option<bool> {
-		let mut stack: Vec<bool> = Vec::with_capacity(self.ops.len());
+		let mut stack = Vec::with_capacity(self.ops.len());
 		for op in &self.ops {
 			match op {
 				ConditionOp::Or => {

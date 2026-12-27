@@ -1,28 +1,25 @@
 use mlua::{ExternalError, ObjectLike};
 use tokio::select;
-use yazi_macro::error;
 
 use crate::{Runner, loader::LOADER, spot::{SpotError, SpotJob}};
 
 impl Runner {
-	pub fn spot(job: SpotJob) {
+	pub async fn spot(job: SpotJob) -> Result<(), SpotError> {
 		tokio::task::spawn_blocking(move || {
 			let scope = job.scope.clone();
 
 			Self::block_on(async {
 				select! {
 					biased;
-					_ = scope.cancelled() => {},
-					result = Self::spot_do(job) => {
-						if let Err(e) = result
-							&& !e.downcast_ref().is_some_and(SpotError::is_cancelled)
-						{
-							error!("{e}");
-						}
-					}
+					_ = scope.cancelled() => Err(SpotError::Cancelled),
+					r = Self::spot_do(job) => r.map_err(|e| {
+						e.downcast_ref::<SpotError>().cloned().unwrap_or_else(|| e.into())
+					}),
 				}
-			});
-		});
+			})
+		})
+		.await
+		.unwrap_or(Err(SpotError::Cancelled))
 	}
 
 	async fn spot_do(job: SpotJob) -> mlua::Result<()> {

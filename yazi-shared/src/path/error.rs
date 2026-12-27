@@ -76,27 +76,6 @@ impl From<SetNameError> for std::io::Error {
 	fn from(err: SetNameError) -> Self { Self::other(err) }
 }
 
-// --- RsplitOnce
-#[derive(Error, Debug)]
-#[error("calling rsplit_once on paths with different encodings")]
-pub enum RsplitOnceError {
-	#[error("conversion to OsStr failed")]
-	AsOs,
-	#[error("conversion to UTF-8 str failed")]
-	AsUtf8,
-	#[error("the pattern was not found")]
-	NotFound,
-}
-
-impl From<StrandError> for RsplitOnceError {
-	fn from(err: StrandError) -> Self {
-		match err {
-			StrandError::AsOs => Self::AsOs,
-			StrandError::AsUtf8 => Self::AsUtf8,
-		}
-	}
-}
-
 // --- StartsWithError
 #[derive(Error, Debug)]
 #[error("calling starts_with on paths with different encodings")]

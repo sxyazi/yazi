@@ -1,33 +1,41 @@
-use yazi_fs::file::File;
-use yazi_shared::{scope::Scope, url::AsUrl};
+use yazi_config::plugin::SpotterArc;
+use yazi_shared::{scope::{Scope, ScopeLike}, url::{AsUrl, Url, UrlBuf}};
 
-use crate::spot::SpotLock;
+use crate::spot::{SpotLock, SpotSig};
 
 pub struct Spot {
-	pub lock: Option<SpotLock>,
-	pub skip: usize,
+	pub targets:        Vec<UrlBuf>,
+	pub(super) spotter: Option<SpotterArc>,
+	pub lock:           Option<SpotLock>,
+	pub skip:           usize,
 
-	pub(super) scope: Scope,
+	pub sig:   SpotSig,
+	pub scope: Scope,
 }
 
 impl Spot {
-	pub fn new(parent: &Scope) -> Self { Self { lock: None, skip: 0, scope: parent.child() } }
+	pub fn new(parent: &Scope) -> Self {
+		Self {
+			targets: vec![],
+			spotter: None,
+			lock:    None,
+			skip:    0,
+
+			sig:   Default::default(),
+			scope: parent.child(),
+		}
+	}
 
 	pub fn visible(&self) -> bool { self.lock.is_some() }
 
-	pub fn same_url(&self, url: impl AsUrl) -> bool {
-		self.lock.as_ref().is_some_and(|l| l.url == url.as_url())
+	pub fn url(&self) -> Option<Url<'_>> {
+		let [url] = self.targets.as_slice() else { return None };
+		Some(url.as_url())
 	}
 
-	fn same_file(&self, file: &File, mime: &str) -> bool {
-		self.same_url(file)
-			&& self
-				.lock
-				.as_ref()
-				.is_some_and(|l| file.stat.hits(l.stat) && file.lstat().hits(l.lstat) && mime == l.mime)
-	}
+	pub(super) fn same_job(&self, sig: SpotSig) -> bool { self.sig == sig }
+}
 
-	pub(super) fn same_lock(&self, file: &File, mime: &str) -> bool {
-		self.same_file(file, mime) && self.lock.as_ref().is_some_and(|l| self.skip == l.skip)
-	}
+impl ScopeLike for Spot {
+	fn scope(&self) -> &Scope { &self.scope }
 }

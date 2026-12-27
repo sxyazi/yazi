@@ -31,7 +31,6 @@ function M:spot(job)
 		job,
 		ui.Table(ya.iter(require("file"):spot_base(job)):into(rows))
 			:area(ui.Pos { "center", w = 60, h = 20 })
-			:row(job.skip)
 			:row(1)
 			:col(1)
 			:col_style(th.spot.tbl_col)
@@ -41,7 +40,7 @@ function M:spot(job)
 end
 
 function M:spot_base(job)
-	local info = ya.image_info(Url(job.file.path))
+	local info = ya.image_info(Url(job.files[1].path))
 	if not info then
 		return {}
 	end

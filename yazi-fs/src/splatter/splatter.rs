@@ -69,7 +69,7 @@ impl<T: Splatable> Splatter<T> {
 	fn visit_hovered(&mut self, it: &mut Iter, buf: &mut Vec<u8>) -> mlua::Result<()> {
 		let c = it.next().unwrap();
 		if let Some(file) = self.src.hovered(self.tab)? {
-			file.borrow(|f| Ok(Self::visit_file(f, c, buf)))?;
+			file.map(|f| Self::visit_file(f, c, buf))?;
 		} else {
 			cue(buf, "");
 		}

@@ -11,7 +11,7 @@ pub(crate) enum HttpSpec {
 }
 
 impl Default for HttpSpec {
-	fn default() -> Self { Self::Bytes(Vec::new()) }
+	fn default() -> Self { Self::Bytes(vec![]) }
 }
 
 impl HttpSpec {

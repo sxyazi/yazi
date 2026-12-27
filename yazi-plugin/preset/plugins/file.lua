@@ -31,7 +31,8 @@ function M:spot(job)
 end
 
 function M:spot_base(job)
-	local stat, pair = job.file.stat, { file = job.file, mime = job.mime }
+	local file = job.files[1]
+	local stat, pair = file.stat, { file = file, mime = job.mime }
 
 	local spotter = rt.plugin.spotters:match(pair)()
 	local previewer = rt.plugin.previewers:match(pair)()

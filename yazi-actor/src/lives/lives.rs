@@ -4,7 +4,7 @@ use yazi_plugin::LUA;
 
 use super::{Ctx, MutCell, TABS};
 
-static TO_DESTROY: MutCell<Vec<AnyUserData>> = MutCell::new(Vec::new());
+static TO_DESTROY: MutCell<Vec<AnyUserData>> = MutCell::new(vec![]);
 
 pub struct Lives;
 

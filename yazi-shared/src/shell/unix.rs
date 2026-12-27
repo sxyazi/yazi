@@ -61,7 +61,7 @@ pub fn split(s: &str, eoo: bool) -> Result<(Vec<String>, Option<String>), SplitE
 	}
 	use State::*;
 
-	let mut words = Vec::new();
+	let mut words = vec![];
 	let mut word = String::new();
 	let mut chars = s.chars();
 	let mut state = Delimiter;

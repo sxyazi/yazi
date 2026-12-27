@@ -14,7 +14,7 @@ pub(super) struct DropBuffer {
 
 impl DropBuffer {
 	pub(super) fn new(tx: mpsc::Sender<io::Result<DropBatch>>) -> Self {
-		Self { tx, data: Vec::new(), link_dir: None }
+		Self { tx, data: vec![], link_dir: None }
 	}
 
 	pub(super) fn take(&mut self) -> Self {

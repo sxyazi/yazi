@@ -33,7 +33,7 @@ impl ShellItem {
 		let items: IEnumShellItems =
 			unsafe { self.0.BindToHandler(None, &BHID_EnumItems).map_err(error)? };
 
-		let mut result = Vec::new();
+		let mut result = vec![];
 		loop {
 			let mut fetched = 0;
 			let mut next = [None];

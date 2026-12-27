@@ -7,7 +7,7 @@ use crate::stat::Stat;
 
 pub(super) type Locked = RwLock<Partitions>;
 
-pub static PARTITIONS: Locked = RwLock::new(Partitions { inner: Vec::new(), loaded: false });
+pub static PARTITIONS: Locked = RwLock::new(Partitions { inner: vec![], loaded: false });
 
 #[derive(Debug, Default)]
 pub struct Partitions {

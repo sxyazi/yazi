@@ -102,7 +102,7 @@ function M:spot(job)
 end
 
 function M:spot_base(job)
-	local meta, err = self.list_meta(job.file.path, "format=duration:stream=codec_name,codec_type,width,height")
+	local meta, err = self.list_meta(job.files[1].path, "format=duration:stream=codec_name,codec_type,width,height")
 	if not meta then
 		ya.err(err)
 		return {}

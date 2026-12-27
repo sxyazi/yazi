@@ -33,9 +33,11 @@ impl App {
 		Self::scope(&mut self.core, term, |core, term| {
 			term.draw(|f| {
 				f.render_widget(Root::new(core), f.area());
-				if self.need_render == /* force */ 3 {
+				let force = self.need_render == /* force */ 3;
+				if force {
 					Self::render_forcibly(f.buffer_mut());
 				}
+				force || ADAPTOR.collision.get()
 			})
 		})?;
 
@@ -67,6 +69,7 @@ impl App {
 			term.draw_partial(|f| {
 				f.render_widget(crate::tasks::Progress::new(core), f.area());
 				f.render_widget(crate::notify::Notify::new(core), f.area());
+				ADAPTOR.collision.get()
 			})
 		})?;
 

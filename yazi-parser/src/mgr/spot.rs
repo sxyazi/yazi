@@ -1,28 +1,17 @@
-use mlua::{ExternalError, FromLua, IntoLua, Lua, Value};
-use serde::Deserialize;
-use yazi_shared::event::{ActionCow, FromAction};
+use mlua::{ExternalError, IntoLua, Lua, Value};
+use yazi_shared::{event::{ActionCow, FromAction}, url::UrlBuf};
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub struct SpotOpt {
-	pub skip:  Option<usize>,
-	#[serde(default)]
-	pub force: bool,
+	pub targets: Vec<UrlBuf>,
+	pub skip:    Option<usize>,
+	pub force:   bool,
 }
 
 impl<C> FromAction<C> for SpotOpt {
-	fn from_action(a: ActionCow, _: &C) -> anyhow::Result<Self> { Ok(a.deserialize()?) }
-}
-
-impl From<usize> for SpotOpt {
-	fn from(skip: usize) -> Self { Self { skip: Some(skip), ..Default::default() } }
-}
-
-impl From<bool> for SpotOpt {
-	fn from(force: bool) -> Self { Self { force, ..Default::default() } }
-}
-
-impl FromLua for SpotOpt {
-	fn from_lua(_: Value, _: &Lua) -> mlua::Result<Self> { Err("unsupported".into_lua_err()) }
+	fn from_action(mut a: ActionCow, _: &C) -> anyhow::Result<Self> {
+		Ok(Self { targets: a.take_seq(), skip: a.get("skip").ok(), force: a.bool("force") })
+	}
 }
 
 impl IntoLua for SpotOpt {

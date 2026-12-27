@@ -55,7 +55,7 @@ impl HttpResponse {
 	}
 
 	async fn bytes(self) -> io::Result<Vec<u8>> {
-		let mut bytes = Vec::new();
+		let mut bytes = vec![];
 		StreamReader::new(self.inner.into_body().into_data_stream()).read_to_end(&mut bytes).await?;
 
 		Ok(bytes)

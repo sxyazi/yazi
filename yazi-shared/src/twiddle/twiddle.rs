@@ -1,6 +1,6 @@
 use std::{borrow::Cow, fmt::{self, Display, Write}};
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 
 use super::writer::TwiddleWriter;
 
@@ -41,44 +41,33 @@ impl Twiddle {
 		Ok(())
 	}
 
-	pub(crate) fn decode<'a>(value: &'a [u8]) -> Result<Cow<'a, [u8]>> {
-		let Some(mut i) = value.iter().position(|&b| b == b'~') else {
-			return Ok(Cow::Borrowed(value));
+	pub(crate) fn decode(value: &[u8]) -> Result<Cow<'_, [u8]>> {
+		let Some((prefix, mut rest)) = value.split_once(|&b| b == b'~') else {
+			return Ok(value.into());
 		};
 
 		let mut decoded = Vec::with_capacity(value.len());
-		decoded.extend_from_slice(&value[..i]);
+		decoded.extend_from_slice(prefix);
 
-		while i < value.len() {
-			if value[i] != b'~' {
-				decoded.push(value[i]);
-				i += 1;
-				continue;
-			}
+		loop {
+			let (byte, tail) = match rest {
+				[b'~', tail @ ..] => (b'~', tail),
+				[b's', tail @ ..] => (b'/', tail),
+				[b'p', tail @ ..] => (b'%', tail),
+				[hi, lo, tail @ ..] => (Self::hex(*hi)? << 4 | Self::hex(*lo)?, tail),
+				_ => bail!("truncated twiddle data"),
+			};
 
-			let code = *value.get(i + 1).ok_or_else(|| anyhow!("truncated twiddle data"))?;
-			match code {
-				b'~' => {
-					decoded.push(b'~');
-					i += 2;
-				}
-				b's' => {
-					decoded.push(b'/');
-					i += 2;
-				}
-				b'p' => {
-					decoded.push(b'%');
-					i += 2;
-				}
-				_ => {
-					let low = *value.get(i + 2).ok_or_else(|| anyhow!("truncated twiddle data"))?;
-					decoded.push(Self::hex(code)? << 4 | Self::hex(low)?);
-					i += 3;
-				}
+			decoded.push(byte);
+
+			if let Some((literal, next)) = tail.split_once(|&b| b == b'~') {
+				decoded.extend_from_slice(literal);
+				rest = next;
+			} else {
+				decoded.extend_from_slice(tail);
+				return Ok(decoded.into());
 			}
 		}
-
-		Ok(Cow::Owned(decoded))
 	}
 
 	pub(crate) fn len(value: &impl Display) -> Result<usize, fmt::Error> {

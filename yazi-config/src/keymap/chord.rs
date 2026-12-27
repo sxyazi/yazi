@@ -6,6 +6,7 @@ use serde::{Deserialize, Deserializer, de};
 use serde_with::{DeserializeAs, DisplayFromStr, OneOrMany};
 use yazi_codegen::DeserializeOver2;
 use yazi_shared::{event::{Actions, deserialize_actions}, id::Id};
+use yazi_shim::vec::VecExt;
 
 use super::{Key, ids::chord_id};
 use crate::{Mixable, Platform, keymap::{ChordArc, Chords}};
@@ -85,10 +86,7 @@ where
 	D: Deserializer<'de>,
 {
 	let keys: Vec<Key> = OneOrMany::<DisplayFromStr>::deserialize_as(deserializer)?;
-	if keys.is_empty() {
-		return Err(de::Error::custom("'on' cannot be empty"));
-	}
-	Ok(keys)
+	keys.non_empty().ok_or_else(|| de::Error::custom("'on' cannot be empty"))
 }
 
 // --- Matcher

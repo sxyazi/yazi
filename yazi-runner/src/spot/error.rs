@@ -5,4 +5,6 @@ use thiserror::Error;
 pub enum SpotError {
 	#[error("Spot task cancelled")]
 	Cancelled,
+	#[error("Lua error during spot: {0}")]
+	Lua(#[from] mlua::Error),
 }

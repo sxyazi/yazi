@@ -40,11 +40,10 @@ impl Widget for Clear {
 		ratatui_widgets::clear::Clear.render(area, buf);
 
 		for inv in inventory::iter::<ClearInventory> {
-			if let Some(overlap) = (inv.clear)(area) {
-				for y in overlap.top()..overlap.bottom() {
-					for x in overlap.left()..overlap.right() {
-						buf[(x, y)].set_diff_option(CellDiffOption::AlwaysUpdate);
-					}
+			let Some(overlap) = (inv.clear)(area) else { continue };
+			for y in overlap.top()..overlap.bottom() {
+				for x in overlap.left()..overlap.right() {
+					buf[(x, y)].set_diff_option(CellDiffOption::AlwaysUpdate);
 				}
 			}
 		}

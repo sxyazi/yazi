@@ -58,6 +58,7 @@ impl Default for Loader {
 			("session".into(), preset!("plugins/session").into()),
 			("svg".into(), preset!("plugins/svg").into()),
 			("trash".into(), preset!("plugins/trash").into()),
+			("unknown".into(), preset!("plugins/unknown").into()),
 			("vfs".into(), preset!("plugins/vfs").into()),
 			("video".into(), preset!("plugins/video").into()),
 			("zoxide".into(), preset!("plugins/zoxide").into()),

@@ -133,15 +133,14 @@ impl<'a> Strand<'a> {
 		let bytes = self.encoded_bytes();
 
 		// Fast path to skip if there are no backslashes
-		let skip_len = bytes.iter().take_while(|&&b| b != b'\\').count();
-		if skip_len >= bytes.len() {
+		let Some((skip, rest)) = bytes.split_once(|&b| b == b'\\') else {
 			return self.into();
-		}
+		};
 
-		let (skip, rest) = bytes.split_at(skip_len);
-		let mut out = Vec::new();
+		let mut out = vec![];
 		out.reserve_exact(bytes.len());
 		out.extend(skip);
+		out.push(b'/');
 
 		for &b in rest {
 			out.push(if b == b'\\' { b'/' } else { b });

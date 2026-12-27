@@ -13,7 +13,7 @@ impl FromLuaMulti for FetchStatus {
 		let (file, result): (FileRef, Table) = FromLuaMulti::from_lua_multi(values, lua)?;
 
 		Ok(Self {
-			hash:  file.borrow(|f| Ok(FileSig(f).hash_u64()))?,
+			hash:  file.map(|f| FileSig(f).hash_u64())?,
 			retry: result.raw_get("retry")?,
 			error: result.raw_get("error")?,
 		})

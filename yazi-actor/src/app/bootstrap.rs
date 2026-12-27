@@ -50,7 +50,7 @@ impl Bootstrap {
 			url = u.into_owned().into();
 		}
 
-		let mut s = OsString::from("go://boot/");
+		let mut s = OsString::from("go://auto/");
 		s.push(clean_url(url).os_str());
 		Ok(UrlCow::try_from(s.into_encoded_bytes())?.into_owned())
 	}

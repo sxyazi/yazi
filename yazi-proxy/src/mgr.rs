@@ -1,6 +1,6 @@
-use yazi_core::{mgr::{CdSource, DisplaceOpt, FilterOpt, FindOpt, OpenDoOpt, OpenOpt}, spot::SpotLock};
+use yazi_core::mgr::{CdSource, DisplaceOpt, FilterOpt, FindOpt, OpenDoOpt, OpenOpt};
 use yazi_macro::{emit, relay};
-use yazi_shared::{scope::Scope, url::UrlBuf};
+use yazi_shared::{data::DataAny, scope::Scope, url::UrlBuf};
 use yazi_shim::{SStr, strum::IntoStr};
 
 pub struct MgrProxy;
@@ -42,11 +42,21 @@ impl MgrProxy {
 		emit!(Call(relay!(mgr:reveal, [target.into()]).with("raw", true).with("no-dummy", true)));
 	}
 
-	pub fn tab_rename(scope: impl Into<Scope>, name: impl Into<SStr>) {
-		emit!(Call(relay!(mgr:tab_rename, [name.into()]).with_scope(scope)));
+	pub fn spot_do<S, F>(scope: S, files: F, skip: Option<usize>, force: bool)
+	where
+		S: Into<Scope>,
+		F: DataAny,
+	{
+		emit!(Call(
+			relay!(mgr:spot_do)
+				.with_scope(scope)
+				.with_any("files", files)
+				.with_opt("skip", skip)
+				.with("force", force)
+		));
 	}
 
-	pub fn update_spotted(lock: SpotLock) {
-		emit!(Call(relay!(mgr:update_spotted).with_scope(&lock).with_any("lock", lock)));
+	pub fn tab_rename(scope: impl Into<Scope>, name: impl Into<SStr>) {
+		emit!(Call(relay!(mgr:tab_rename, [name.into()]).with_scope(scope)));
 	}
 }

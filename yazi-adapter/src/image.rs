@@ -24,7 +24,7 @@ impl Image {
 				img.apply_orientation(orientation);
 			}
 
-			let mut buf = Vec::new();
+			let mut buf = vec![];
 			if img.has_alpha() {
 				let encoder = PngEncoder::new(&mut buf);
 				img.write_with_encoder(encoder)?;

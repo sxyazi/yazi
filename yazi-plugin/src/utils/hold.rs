@@ -6,7 +6,7 @@ use yazi_binding::process::Child;
 
 use super::Utils;
 
-pub(super) static HELD: Mutex<Vec<Box<dyn Any + Send>>> = Mutex::new(Vec::new());
+pub(super) static HELD: Mutex<Vec<Box<dyn Any + Send>>> = Mutex::new(vec![]);
 
 impl Utils {
 	pub(super) fn hold(lua: &Lua) -> mlua::Result<Function> {

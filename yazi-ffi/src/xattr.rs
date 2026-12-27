@@ -12,7 +12,7 @@ impl<'a> Xattr<'a> {
 	pub fn new(file: &'a impl AsFd, options: i32) -> Self { Self { fd: file.as_fd(), options } }
 
 	pub fn get(&self, name: &CStr) -> io::Result<Vec<u8>> {
-		let mut data = Vec::new();
+		let mut data = vec![];
 		for _ in 0..4 {
 			data.resize(self.read_at(name, &mut [], 0)?, 0);
 

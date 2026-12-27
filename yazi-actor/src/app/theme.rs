@@ -29,7 +29,7 @@ impl Actor for Theme {
 
 		act!(mgr:peek, cx, true)?;
 		if cx.spot().visible() {
-			act!(mgr:spot, cx, true)?;
+			act!(mgr:spot_do, cx, true)?;
 		}
 
 		succ!(render!());

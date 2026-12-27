@@ -57,7 +57,7 @@ impl Virtual {
 			let _permit = WATCHER.acquire().await.unwrap();
 
 			let mut patches = Patches::default();
-			let mut ups = Vec::new();
+			let mut ups = vec![];
 
 			for (url, upload) in urls {
 				let Some((trail, key)) = url.pair() else { continue };

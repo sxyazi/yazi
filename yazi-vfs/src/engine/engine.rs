@@ -1,6 +1,6 @@
 use std::io;
 
-use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
+use yazi_fs::{engine::{Attrs, Capabilities, Engine, Reroute, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
 use yazi_shared::{domain::Domain, path::PathBufDyn, strand::AsStrand, url::{AsUrl, UrlBuf, UrlCow, UrlLike}};
 
 use super::{Engines, ReadDir, RwFile, copier::Copier, lua::Lua, mover::Mover};
@@ -31,7 +31,7 @@ where
 	Engines::new(url.as_url()).await?.canonicalize().await
 }
 
-pub async fn reroute<U>(url: U) -> io::Result<File>
+pub async fn reroute<U>(url: U) -> io::Result<Reroute>
 where
 	U: AsUrl,
 {
