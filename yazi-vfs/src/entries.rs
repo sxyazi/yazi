@@ -46,7 +46,7 @@ impl VfsEntries for Entries {
 
 	async fn from_dir_bulk(dir: &UrlBuf) -> io::Result<Files> {
 		let mut it = engine::read_dir(dir).await?;
-		let mut entries = Vec::new();
+		let mut entries = vec![];
 		while let Ok(Some(dent)) = it.next().await {
 			entries.push(dent);
 		}

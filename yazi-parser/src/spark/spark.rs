@@ -78,6 +78,7 @@ pub enum Spark<'a> {
 	Sort(crate::mgr::SortForm),
 	SortDir(crate::mgr::SortDirForm),
 	Spot(crate::mgr::SpotOpt),
+	SpotDo(crate::mgr::SpotDoForm),
 	Stash(crate::mgr::StashForm),
 	Suspend(crate::VoidForm),
 	Sync(crate::VoidForm),
@@ -287,6 +288,7 @@ impl<'a> IntoLua for Spark<'a> {
 			Self::Sort(b) => b.into_lua(lua),
 			Self::SortDir(b) => b.into_lua(lua),
 			Self::Spot(b) => b.into_lua(lua),
+			Self::SpotDo(b) => b.into_lua(lua),
 			Self::Stash(b) => b.into_lua(lua),
 			Self::Suspend(b) => b.into_lua(lua),
 			Self::Sync(b) => b.into_lua(lua),
@@ -456,6 +458,7 @@ try_from_spark!(crate::mgr::ShellForm, mgr:shell);
 try_from_spark!(crate::mgr::SortForm, mgr:sort);
 try_from_spark!(crate::mgr::SortDirForm, mgr:sort_dir);
 try_from_spark!(crate::mgr::SpotOpt, mgr:spot);
+try_from_spark!(crate::mgr::SpotDoForm, mgr:spot_do);
 try_from_spark!(crate::mgr::StashForm, mgr:stash);
 try_from_spark!(crate::mgr::TabCloseForm, mgr:tab_close);
 try_from_spark!(crate::mgr::TabCreateForm, mgr:tab_create);

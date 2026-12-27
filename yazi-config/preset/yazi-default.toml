@@ -111,6 +111,8 @@ fetchers = [
 	{ url = "remote://*", run = "mime.remote", prio = "high", group = "mime" },
 ]
 spotters = [
+	# Unknown
+	{ mime = "unknown/*", run = "unknown" },
 	# Multi-file
 	{ mime = "multi/*", run = "multi" },
 	# Folder

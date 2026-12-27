@@ -13,7 +13,7 @@ pub struct ReadDir {
 
 impl ReadDir {
 	pub fn new(dir: File) -> io::Result<Self> {
-		let mut reader = Self { dir, buffer: vec![0; 8192], offset: 0, name_buf: Vec::new() };
+		let mut reader = Self { dir, buffer: vec![0; 8192], offset: 0, name_buf: vec![] };
 		reader.fill()?;
 		Ok(reader)
 	}

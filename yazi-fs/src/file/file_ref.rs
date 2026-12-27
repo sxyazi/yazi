@@ -22,7 +22,7 @@ impl From<AnyUserData> for FileRef<'_> {
 impl TryFrom<FileRef<'_>> for File {
 	type Error = mlua::Error;
 
-	fn try_from(value: FileRef<'_>) -> Result<Self, Self::Error> { value.borrow(|f| Ok(f.clone())) }
+	fn try_from(value: FileRef<'_>) -> Result<Self, Self::Error> { value.map(File::clone) }
 }
 
 impl<'a> TryFrom<FileRef<'a>> for Cow<'a, File> {
@@ -37,6 +37,10 @@ impl<'a> TryFrom<FileRef<'a>> for Cow<'a, File> {
 }
 
 impl FileRef<'_> {
+	pub fn map<R>(&self, mut f: impl FnMut(&File) -> R) -> mlua::Result<R> {
+		self.borrow(|file| Ok(f(file)))
+	}
+
 	pub fn borrow<R>(&self, mut f: impl FnMut(&File) -> mlua::Result<R>) -> mlua::Result<R> {
 		let ud = match self {
 			Self::Raw(file) => return f(file),

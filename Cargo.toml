@@ -10,7 +10,7 @@ license      = "MIT"
 authors      = [ "sxyazi <sxyazi@gmail.com>" ]
 homepage     = "https://yazi-rs.github.io"
 repository   = "https://github.com/sxyazi/yazi"
-rust-version = "1.100.1"
+rust-version = "1.101.0"
 
 [profile.dev]
 debug = "line-tables-only"
@@ -58,7 +58,7 @@ globset                = "0.4.22"
 hashbrown              = { version = "0.17.2", features = [ "serde" ] }
 image                  = { version = "0.25.10", default-features = false, features = [ "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp" ] }
 indexmap               = { version = "2.15.0", features = [ "serde" ] }
-inventory              = "0.3.27"
+inventory              = "0.3.29"
 libc                   = "0.2.192"
 log                    = { version = "0.4.35", features = [ "release_max_level_off" ] }
 lru                    = "0.19.2"

@@ -73,8 +73,8 @@ impl Partition {
 		} else if b.starts_with(b"sd") || b.starts_with(b"hd") || b.starts_with(b"vd") {
 			Some(std::ffi::OsStr::from_bytes(&b[..3]))
 		} else if b.starts_with(b"nvme") || b.starts_with(b"mmcblk") {
-			let n = b.iter().position(|&b| b == b'p').unwrap_or(b.len());
-			Some(std::ffi::OsStr::from_bytes(&b[..n]))
+			let (name, _) = b.split_once(|&b| b == b'p').unwrap_or((b, &[]));
+			Some(std::ffi::OsStr::from_bytes(name))
 		} else {
 			None
 		}

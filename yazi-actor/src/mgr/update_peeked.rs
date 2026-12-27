@@ -1,5 +1,6 @@
 use anyhow::Result;
 use yazi_core::Ctx;
+use yazi_fs::FsHash64;
 use yazi_macro::{render, succ};
 use yazi_parser::mgr::UpdatePeekedForm;
 use yazi_shared::data::Data;
@@ -18,7 +19,7 @@ impl Actor for UpdatePeeked {
 			succ!(cx.preview_mut().reset());
 		};
 
-		if form.lock.url == hovered && !cx.scope.is_cancelled() {
+		if !cx.scope.is_cancelled() && form.lock.url == hovered.hash_id() {
 			cx.preview_mut().lock = Some(form.lock);
 			render!();
 		}

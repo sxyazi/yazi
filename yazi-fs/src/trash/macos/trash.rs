@@ -67,7 +67,7 @@ impl Trash {
 			Err(e) => return Err(e),
 		};
 
-		let mut entries = Vec::new();
+		let mut entries = vec![];
 		for dent in it {
 			let dent = dent?;
 			if let Some(entry) = entry {

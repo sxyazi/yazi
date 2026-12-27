@@ -4,7 +4,7 @@ use deadpool::managed::PoolError;
 use tokio::io::AsyncWriteExt;
 use typed_path::{UnixPath, UnixPathBuf};
 use yazi_config::{VFS, vfs::ServiceSftp};
-use yazi_fs::{engine::{Attrs as FileAttrs, Capabilities, DirReader, Engine, FileBuilder, FileHolder, Transit}, file::File, identity::Sameness, remover::Removal};
+use yazi_fs::{engine::{Attrs as FileAttrs, Capabilities, DirReader, Engine, FileBuilder, FileHolder, Reroute, Transit}, identity::Sameness, remover::Removal};
 use yazi_sftp::{Operator, fs::Attrs};
 use yazi_shared::{auth::AuthKind, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 use yazi_shim::path::UnixPathExt;
@@ -159,13 +159,14 @@ impl<'a> Engine for Sftp<'a> {
 		Ok(self.op().await?.readlink(self.path).await?.into())
 	}
 
-	async fn reroute(&self) -> io::Result<File> {
+	async fn reroute(&self) -> io::Result<Reroute> {
 		if self.is_absolute() {
 			return Err(ErrorKind::Unsupported.into());
 		}
 
 		let url = self.canonicalize().await?;
-		Self::new(url.as_url()).await?.file().await
+		let stat = self.stat().await?;
+		Ok(Reroute { url, reveal: stat.is_file() })
 	}
 
 	async fn remove_dir(&self) -> io::Result<()> { Ok(self.op().await?.rmdir(self.path).await?) }

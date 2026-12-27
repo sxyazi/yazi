@@ -13,7 +13,7 @@ pub(crate) struct HttpForm {
 }
 
 impl Default for HttpForm {
-	fn default() -> Self { Self { form: Some(Form::new()), fields: Vec::new() } }
+	fn default() -> Self { Self { form: Some(Form::new()), fields: vec![] } }
 }
 
 impl From<HttpForm> for Form {

@@ -10,7 +10,11 @@ run  = "rg"
 kind = "hub"
 run  = "trash"
 
-[go.boot]
+[go.auto]
+kind = "scope"
+run  = "go"
+
+[go.reveal]
 kind = "scope"
 run  = "go"
 

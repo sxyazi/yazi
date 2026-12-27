@@ -10,7 +10,7 @@ pub struct Throttle<T> {
 
 impl<T> Throttle<T> {
 	pub fn new(total: usize, interval: Duration) -> Self {
-		Self { interval, inner: Mutex::new((total, Instant::now() - interval, Vec::new())) }
+		Self { interval, inner: Mutex::new((total, Instant::now() - interval, vec![])) }
 	}
 
 	pub fn done<F>(&self, data: T, f: F)

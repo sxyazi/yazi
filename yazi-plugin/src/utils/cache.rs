@@ -23,13 +23,13 @@ impl Utils {
 
 		lua.create_function(|_, t: Table| {
 			let file: FileRef = t.raw_get("file")?;
-			file.borrow(|f| {
+			file.map(|f| {
 				if f.parent() == Some(Url::regular(&YAZI.preview.cache_dir)) {
-					return Ok(None);
+					return None;
 				}
 
 				let sig = Sig(FileSig(f), t.raw_get("skip").unwrap_or_default());
-				Ok(Some(UrlBuf::from(YAZI.preview.cache_dir.join(sig.hash_u128_str(&mut [0; 26])))))
+				Some(UrlBuf::from(YAZI.preview.cache_dir.join(sig.hash_u128_str(&mut [0; 26]))))
 			})
 		})
 	}

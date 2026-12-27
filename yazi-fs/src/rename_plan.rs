@@ -18,8 +18,8 @@ impl<'a> RenamePlan<'a> {
 			pairs,
 			olds: HashMap::new(),
 			dependents: vec![0; pairs.len()],
-			order: Vec::new(),
-			cycles: Vec::new(),
+			order: vec![],
+			cycles: vec![],
 		};
 
 		plan.collect_olds();

@@ -45,9 +45,9 @@ where
 			current_line: vec![],
 			trim,
 
-			pending_word: Vec::new(),
+			pending_word: vec![],
 			pending_whitespace: VecDeque::new(),
-			pending_line_pool: Vec::new(),
+			pending_line_pool: vec![],
 		}
 	}
 

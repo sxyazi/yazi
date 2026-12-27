@@ -91,7 +91,8 @@ function M:provide(job)
 	elseif op == "Reroute" then
 		local source = target(job.url)
 		if source then
-			return fs.file(source)
+			local stat, err = fs.stat(source)
+			return stat and { url = source, reveal = stat.is_file }, err
 		end
 	elseif op == "ReadDir" and not job.url.name then
 		return ya.co(function()

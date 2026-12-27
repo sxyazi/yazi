@@ -10,8 +10,8 @@ use yazi_macro::{log_if_err, succ, writef};
 use yazi_parser::VoidForm;
 use yazi_proxy::TasksProxy;
 use yazi_scheduler::{AppProxy, NotifyProxy, process::ShellOpt};
-use yazi_shared::{data::Data, strand::Strand, url::{AsUrl, UrlBuf, UrlLike}};
-use yazi_shim::path::CROSS_SEPARATOR;
+use yazi_shared::{data::Data, strand::Strand, url::{UrlBuf, UrlLike}};
+use yazi_shim::{path::CROSS_SEPARATOR, vec::VecExt};
 use yazi_tty::{TTY, sequence::EraseDisplay};
 use yazi_vfs::engine;
 use yazi_watcher::WATCHER;
@@ -54,10 +54,10 @@ impl Actor for BulkCreate {
 
 impl BulkCreate {
 	async fn r#do(cwd: UrlBuf, todo: Vec<Entry<'_>>) -> Result<()> {
+		let Some(todo) = todo.non_empty() else { return Ok(()) };
 		writef!(TTY.writer(), "{}\n", EraseDisplay::All)?;
-		if todo.is_empty() {
-			return Ok(());
-		} else if !Self::ask_continue(&todo)? {
+
+		if !Self::ask_continue(&todo)? {
 			return Ok(()); // TODO: support `bulk_exit`?
 		}
 
@@ -88,7 +88,7 @@ impl BulkCreate {
 		}
 
 		if !succeeded.is_empty() {
-			log_if_err!(Pubsub::pub_after_bulk_create(succeeded.iter().map(AsUrl::as_url)));
+			log_if_err!(Pubsub::pub_after_bulk_create(succeeded.urls()));
 			FilesOp::create(succeeded);
 		}
 		drop(permit);

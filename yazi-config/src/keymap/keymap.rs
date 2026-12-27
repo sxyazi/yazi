@@ -25,7 +25,7 @@ impl Keymap {
 	pub fn chords(&self, layer: Layer) -> Arc<Vec<ChordArc>> {
 		match self.section(layer) {
 			Some(s) => s.load_full(),
-			None => Arc::new(Vec::new()),
+			None => Arc::new(vec![]),
 		}
 	}
 

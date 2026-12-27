@@ -84,6 +84,7 @@ impl<'a> Executor<'a> {
 		on!(peek);
 		on!(seek);
 		on!(spot);
+		on!(spot_do);
 		on!(refresh);
 		on!(quit);
 		on!(close);

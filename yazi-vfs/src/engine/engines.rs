@@ -1,6 +1,6 @@
 use std::io;
 
-use yazi_fs::{engine::{Attrs, Capabilities, Engine, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
+use yazi_fs::{engine::{Attrs, Capabilities, Engine, Reroute, Transit}, file::File, identity::Sameness, remover::Removal, stat::Stat};
 use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow}};
 
 pub(super) enum Engines<'a> {
@@ -95,7 +95,7 @@ impl<'a> Engine for Engines<'a> {
 
 	async fn read_link(&self) -> io::Result<PathBufDyn> { dispatch!(self, read_link) }
 
-	async fn reroute(&self) -> io::Result<File> { dispatch!(self, reroute) }
+	async fn reroute(&self) -> io::Result<Reroute> { dispatch!(self, reroute) }
 
 	async fn revalidate(&self, file: File) -> io::Result<Option<File>> {
 		dispatch!(self, revalidate, file)

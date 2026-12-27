@@ -3,7 +3,7 @@ use std::{io, pin::pin};
 use tokio::io::{AsyncRead, AsyncSeek, AsyncWrite, AsyncWriteExt};
 use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::{AsStrand, StrandCow}, url::{AsUrl, Url, UrlBuf}};
 
-use crate::{engine::{Attrs, Capabilities, Transit}, file::{File, FileExtra}, identity::Sameness, remover::Removal, stat::{Stat, StatType}};
+use crate::{engine::{Attrs, Capabilities, Reroute, Transit}, file::{File, FileExtra}, identity::Sameness, remover::Removal, stat::{Stat, StatType}};
 
 pub trait Engine: Sized + AsUrl {
 	type File: AsyncRead + AsyncSeek + AsyncWrite;
@@ -54,7 +54,7 @@ pub trait Engine: Sized + AsUrl {
 				return Ok(());
 			}
 
-			let mut stack = Vec::new();
+			let mut stack = vec![];
 			loop {
 				match Self::new(url).await?.create_dir().await {
 					Ok(()) => break,
@@ -163,7 +163,7 @@ pub trait Engine: Sized + AsUrl {
 
 	fn read_link(&self) -> impl Future<Output = io::Result<PathBufDyn>>;
 
-	fn reroute(&self) -> impl Future<Output = io::Result<File>> {
+	fn reroute(&self) -> impl Future<Output = io::Result<Reroute>> {
 		async { Err(io::ErrorKind::Unsupported.into()) }
 	}
 

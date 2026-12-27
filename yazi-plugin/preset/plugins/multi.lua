@@ -1,11 +1,7 @@
 local M = {}
 
-local selected = ya.sync(function()
-	return ya.iter(cx.tab.selected):map(function(f) return f.url end):into()
-end)
-
 function M:spot(job)
-	for i, rows in ya.iter(self:spot_base(job, selected())):enumerate() do
+	for i, rows in ya.iter(self:spot_base(job)):enumerate() do
 		ya.spot_table(
 			job,
 			ui.Table(rows)
@@ -20,12 +16,12 @@ function M:spot(job)
 	end
 end
 
-function M:spot_base(_, selected)
+function M:spot_base(job)
 	local function yield(s)
 		coroutine.yield {
 			ui.Row({ "Multi" }):style(ui.Style():fg("green")),
 			ui.Row { "  Size:", s },
-			ui.Row { "  Count:", string.format("%d selected", #selected) },
+			ui.Row { "  Count:", string.format("%d selected", #job.files) },
 		}
 	end
 
@@ -34,7 +30,8 @@ function M:spot_base(_, selected)
 		yield("0B (?)")
 
 		local sum, tick = 0, ya.ticker(0.1)
-		for _, url in ipairs(selected) do
+		for _, file in ipairs(job.files) do
+			local url = file.url
 			local it, size = fs.calc_size(url), 0
 			if not it then
 				return yield("Error")

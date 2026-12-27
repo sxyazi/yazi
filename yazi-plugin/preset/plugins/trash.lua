@@ -266,9 +266,9 @@ function M:preload(job)
 end
 
 function M:spot(job)
-	local ent, err = entry(job.file.url)
+	local ent, err = entry(job.files[1].url)
 	if not ent then
-		return ya.err(err)
+		error(tostring(err or "No trash entry"))
 	end
 
 	local rows = {
@@ -291,8 +291,9 @@ function M:spot(job)
 end
 
 function M:spot_base(job)
-	local stat, pair = job.file.stat, { file = job.file, mime = job.mime }
-	local proxy = { file = job.file, mime = job.mime:match("^trash/(.+)") or job.mime }
+	local file = job.files[1]
+	local stat, pair = file.stat, { file = file, mime = job.mime }
+	local proxy = { file = file, mime = job.mime:match("^trash/(.+)") or job.mime }
 
 	local spotter = rt.plugin.spotters:match(pair)()
 	local previewer = rt.plugin.previewers:match(proxy)()

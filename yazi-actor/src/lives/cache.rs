@@ -27,7 +27,7 @@ impl TabCache {
 	const fn new() -> Self {
 		Self {
 			ud:       None,
-			panes:    [const { PaneCache { folder: None, window: 0..0, files: Vec::new() } }; 3],
+			panes:    [const { PaneCache { folder: None, window: 0..0, files: vec![] } }; 3],
 			fallback: HashMap::with_hasher(FixedState::with_seed(0)),
 		}
 	}

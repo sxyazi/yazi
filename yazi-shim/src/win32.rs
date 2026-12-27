@@ -60,7 +60,7 @@ impl ToWide for OsStr {
 		}
 
 		let mut stack = [0; 512];
-		let mut heap = Vec::new();
+		let mut heap = vec![];
 		let mut buf = &mut stack[..];
 
 		loop {

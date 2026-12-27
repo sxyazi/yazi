@@ -104,7 +104,7 @@ fn profile_home(sid: *const u16) -> Option<PathBuf> {
 		}
 	}
 
-	let end = path.iter().position(|&c| c == 0)?;
-	let path = PathBuf::from(OsString::from_wide(&path[..end]));
+	let (path, _) = path.split_once(|&c| c == 0)?;
+	let path = PathBuf::from(OsString::from_wide(path));
 	path.is_absolute().then_some(path)
 }

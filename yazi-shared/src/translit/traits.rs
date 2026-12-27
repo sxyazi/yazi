@@ -8,12 +8,9 @@ pub trait Transliterator {
 impl Transliterator for &[u8] {
 	fn transliterate(&self) -> Cow<'_, str> {
 		// Fast path to skip over ASCII chars at the beginning of the string
-		let ascii_len = self.iter().take_while(|&&c| c < 0x7f).count();
-		if ascii_len >= self.len() {
+		let Some((ascii, _)) = self.split_once(|&c| c >= 0x7f) else {
 			return Cow::Borrowed(unsafe { str::from_utf8_unchecked(self) });
-		}
-
-		let (ascii, rest) = self.split_at(ascii_len);
+		};
 
 		// Reserve a bit more space to avoid reallocations on longer transliterations
 		// but instead of `+ 16` uses `| 15` to stay in the smallest allocation bucket
@@ -22,7 +19,7 @@ impl Transliterator for &[u8] {
 		out.reserve_exact(self.len() | 15);
 		out.push_str(unsafe { str::from_utf8_unchecked(ascii) });
 
-		for chunk in rest.utf8_chunks() {
+		for chunk in self[ascii.len()..].utf8_chunks() {
 			for c in chunk.valid().chars() {
 				if let Some(s) = super::lookup(c) {
 					out.push_str(s);

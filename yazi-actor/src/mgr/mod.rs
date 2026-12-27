@@ -42,6 +42,7 @@ yazi_macro::mod_flat!(
 	sort
 	sort_dir
 	spot
+	spot_do
 	stash
 	suspend
 	sync

@@ -48,7 +48,7 @@ impl Child {
 
 	async fn read_line(&mut self) -> (Option<Vec<u8>>, u8) {
 		async fn read(r: Option<impl AsyncBufReadExt + Unpin>) -> Option<Vec<u8>> {
-			let mut buf = Vec::new();
+			let mut buf = vec![];
 			match r?.read_until(b'\n', &mut buf).await {
 				Ok(0) | Err(_) => None,
 				Ok(_) => Some(buf),
@@ -64,7 +64,7 @@ impl Child {
 
 	pub(super) async fn wait_with_output(mut self) -> io::Result<std::process::Output> {
 		async fn read(r: &mut Option<impl AsyncBufReadExt + Unpin>) -> io::Result<Vec<u8>> {
-			let mut vec = Vec::new();
+			let mut vec = vec![];
 			if let Some(r) = r.as_mut() {
 				r.read_to_end(&mut vec).await?;
 			}

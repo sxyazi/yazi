@@ -24,11 +24,9 @@ impl Which {
 		self.cands.retain(|c| c.on.len() > self.times && c.on[self.times] == key);
 		self.times += 1;
 
-		if self.cands.is_empty() {
-			self.dismiss(None);
-		} else if self.cands.len() == 1 {
-			let chord = self.cands.remove(0);
-			self.dismiss(Some(chord));
+		if self.cands.len() <= 1 {
+			let chord = self.cands.try_remove(0);
+			self.dismiss(chord);
 		} else if let Some(i) = self.cands.iter().position(|c| c.on.len() == self.times) {
 			let chord = self.cands.remove(i);
 			self.dismiss(Some(chord));

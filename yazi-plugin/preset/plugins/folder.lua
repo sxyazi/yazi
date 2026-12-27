@@ -49,7 +49,7 @@ function M:seek(job)
 end
 
 function M:spot(job)
-	local url = job.file.url
+	local url = job.files[1].url
 	for i, rows in ya.iter(self:spot_base(job)):enumerate() do
 		rows[#rows + 1] = ui.Row {}
 		ya.spot_table(
@@ -80,7 +80,7 @@ function M:spot_base(job)
 	return ya.co(function()
 		yield("0B (?)")
 
-		local it, size, tick = fs.calc_size(job.file.url), 0, ya.ticker(0.1)
+		local it, size, tick = fs.calc_size(job.files[1].url), 0, ya.ticker(0.1)
 		if not it then
 			return yield("Error")
 		end

@@ -34,18 +34,15 @@ pub fn replace_vec_cow<'a>(v: &'a [u8], from: &[u8], to: &[u8]) -> Cow<'a, [u8]>
 
 pub fn replace_to_printable(b: &[u8], lf: bool, tab_size: u8, replacement: bool) -> Cow<'_, [u8]> {
 	// Fast path to skip over printable chars at the beginning of the string
-	let printable_len = b.iter().take_while(|&&c| !c.is_ascii_control()).count();
-	if printable_len >= b.len() {
+	let Some((printable, _)) = b.split_once(u8::is_ascii_control) else {
 		return Cow::Borrowed(b);
-	}
+	};
 
-	let (printable, rest) = b.split_at(printable_len);
-
-	let mut out = Vec::new();
+	let mut out = vec![];
 	out.reserve_exact(b.len() | 15);
 	out.extend_from_slice(printable);
 
-	for &c in rest {
+	for &c in &b[printable.len()..] {
 		push_printable_char(&mut out, c, lf, tab_size, replacement);
 	}
 	Cow::Owned(out)

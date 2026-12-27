@@ -1,3 +1,5 @@
+use std::path;
+
 use anyhow::{Result, bail};
 use futures::{TryFutureExt, future::Either};
 use tokio_stream::{StreamExt, wrappers::UnboundedReceiverStream};
@@ -10,7 +12,6 @@ use yazi_parser::mgr::CreateForm;
 use yazi_proxy::{ConfirmProxy, MgrProxy};
 use yazi_scheduler::NotifyProxy;
 use yazi_shared::{data::Data, id::Id, strand::StrandLike, url::{UrlBuf, UrlLike}};
-use yazi_shim::bytes::{AnyAsciiChar, BytePredictor};
 use yazi_vfs::{VfsFile, engine};
 use yazi_watcher::WATCHER;
 
@@ -50,7 +51,7 @@ impl Actor for Create {
 				return Ok(());
 			}
 
-			let end_sep = AnyAsciiChar::SEP.predicate(*name.encoded_bytes().last().unwrap());
+			let end_sep = path::is_separator(*name.encoded_bytes().last().unwrap() as char);
 			Self::r#do(tab, new, dir || end_sep).await
 		};
 

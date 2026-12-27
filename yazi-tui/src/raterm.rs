@@ -1,7 +1,7 @@
 use std::{io, ops::Deref};
 
 use anyhow::Result;
-use ratatui_core::{buffer::Buffer, layout::Rect, terminal::{Frame, Terminal}};
+use ratatui_core::{backend::Backend, buffer::{Buffer, CellDiffOption}, terminal::{Frame, Terminal}};
 use tokio::task::JoinHandle;
 use yazi_config::YAZI;
 use yazi_emulator::EMULATOR;
@@ -18,7 +18,6 @@ pub struct Raterm {
 	inner:       Terminal<RatermBackend<TtyWriter<'static>>>,
 	_stream:     EventStream,
 	forwarder:   JoinHandle<()>,
-	last_area:   Rect,
 	last_buffer: Buffer,
 }
 
@@ -64,7 +63,6 @@ impl Raterm {
 			inner,
 			forwarder: Self::spawn(&mut stream),
 			_stream: stream,
-			last_area: Default::default(),
 			last_buffer: Default::default(),
 		})
 	}
@@ -109,30 +107,39 @@ impl Raterm {
 		})
 	}
 
-	pub fn draw(&mut self, f: impl FnOnce(&mut Frame)) -> io::Result<()> {
-		let last = self.inner.draw(f)?;
-
-		self.last_area = last.area;
-		self.last_buffer.area = last.buffer.area;
-		self.last_buffer.content.clone_from(&last.buffer.content);
-		Ok(())
+	pub fn draw(&mut self, f: impl FnOnce(&mut Frame) -> bool) -> io::Result<()> {
+		self.inner.autoresize()?;
+		self.draw_inner(true, f)
 	}
 
-	pub fn draw_partial(&mut self, f: impl FnOnce(&mut Frame)) -> io::Result<()> {
-		self.inner.draw(|frame| {
-			let buffer = frame.buffer_mut();
-			for y in self.last_area.top()..self.last_area.bottom() {
-				for x in self.last_area.left()..self.last_area.right() {
-					buffer[(x, y)] = self.last_buffer[(x, y)].clone();
-				}
-			}
+	pub fn draw_partial(&mut self, f: impl FnOnce(&mut Frame) -> bool) -> io::Result<()> {
+		self.inner.current_buffer_mut().content.clone_from(&self.last_buffer.content);
+		self.draw_inner(false, f)
+	}
 
-			f(frame);
-		})?;
+	fn draw_inner(&mut self, full: bool, f: impl FnOnce(&mut Frame) -> bool) -> io::Result<()> {
+		let forced = f(&mut self.inner.get_frame());
+		self.inner.flush()?;
+		self.inner.hide_cursor()?;
+		self.inner.backend_mut().flush()?;
+
+		let buffer = self.inner.current_buffer_mut();
+		if forced {
+			for cell in &mut buffer.content {
+				cell.diff_option = CellDiffOption::None;
+			}
+		}
+
+		if full {
+			self.last_buffer.area = buffer.area;
+			self.last_buffer.content.clone_from(&buffer.content);
+		}
+
+		self.inner.swap_buffers();
 		Ok(())
 	}
 
 	pub fn can_partial(&mut self) -> bool {
-		self.inner.autoresize().is_ok() && self.last_area == self.inner.get_frame().area()
+		self.inner.autoresize().is_ok() && self.last_buffer.area == self.inner.current_buffer_mut().area
 	}
 }

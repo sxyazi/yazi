@@ -46,7 +46,7 @@ impl TrashInfo {
 
 	fn parse_fields(info: &Path, root: &Path) -> io::Result<(PathBuf, Option<Time>)> {
 		let mut reader = BufReader::new(File::open(info)?);
-		let mut line = Vec::new();
+		let mut line = vec![];
 
 		reader.read_until(b'\n', &mut line)?;
 		Self::trim_line(&mut line);

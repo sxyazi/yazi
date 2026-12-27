@@ -38,6 +38,7 @@ yazi-widgets   = { path = "../yazi-widgets", version = "26.9.1" }
 anyhow          = { workspace = true }
 dyn-clone       = { workspace = true }
 either          = { workspace = true }
+foldhash        = { workspace = true }
 hashbrown       = { workspace = true }
 mlua            = { workspace = true }
 parking_lot     = { workspace = true, features = [ "arc_lock" ] }

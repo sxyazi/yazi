@@ -24,6 +24,10 @@ impl From<Spotter> for SpotterArc {
 	fn from(value: Spotter) -> Self { Self(value.into()) }
 }
 
+impl SpotterArc {
+	pub fn same_arc(&self, other: &Self) -> bool { Arc::ptr_eq(&self.0, &other.0) }
+}
+
 impl Mixable for SpotterArc {
 	fn any_file(&self) -> bool { self.0.any_file() }
 

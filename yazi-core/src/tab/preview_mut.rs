@@ -3,7 +3,7 @@ use std::ops::{Deref, DerefMut};
 use tokio::select;
 use yazi_adapter::ADAPTOR;
 use yazi_config::YAZI;
-use yazi_fs::{FsHash64, file::File};
+use yazi_fs::file::File;
 use yazi_macro::render;
 use yazi_runner::{Runner, previewer::{PeekError, PeekJob}};
 use yazi_shared::{pool::Symbol, scope::Scope};
@@ -31,18 +31,20 @@ impl<'a> From<&'a mut Tab> for PreviewMut<'a> {
 }
 
 impl PreviewMut<'_> {
-	fn renew(&mut self) {
+	fn renew(&mut self, sig: PreviewSig) {
+		self.sig = Some(sig);
 		self.scope.cancel();
 		self.scope = self.parent.child();
 	}
 
 	pub fn reset(&mut self) {
+		self.sig = None;
 		self.reset_image();
 		render!(self.lock.take().is_some());
 	}
 
 	pub fn reset_image(&mut self) {
-		self.renew();
+		self.scope.cancel();
 		ADAPTOR.image_hide().ok();
 	}
 
@@ -51,8 +53,8 @@ impl PreviewMut<'_> {
 			return; // Wait till mimetype is resolved to avoid flickering
 		}
 
-		let sig = PreviewSig::new(&file, &mime).hash_id();
-		if !force && self.same_lock(sig) {
+		let sig = PreviewSig::new(&file, &mime, self.skip);
+		if !force && self.same_job(sig) {
 			return;
 		}
 
@@ -60,8 +62,8 @@ impl PreviewMut<'_> {
 			return self.reset();
 		};
 
-		self.renew();
-		let job = PeekJob { previewer, file, mime, sig, skip: self.skip, scope: self.scope.clone() };
+		self.renew(sig);
+		let job = PeekJob { previewer, file, mime, skip: self.skip, scope: self.scope.clone() };
 
 		tokio::spawn(async move {
 			let result = select! {

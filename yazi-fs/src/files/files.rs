@@ -2,13 +2,17 @@ use std::{ops::{Deref, DerefMut}, vec};
 
 use mlua::{FromLua, IntoLua, Lua, Value};
 use serde::{Deserialize, Serialize};
-use yazi_shared::url::UrlBuf;
+use yazi_macro::impl_data_any;
+use yazi_shared::url::{AsUrl, Url, UrlBuf};
+use yazi_shim::vec::{IndexAtError, VecExt};
 
 use crate::{FsHash64, file::{File, FileSig}};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Files(pub Vec<File>);
+
+impl_data_any!(Files);
 
 impl Deref for Files {
 	type Target = Vec<File>;
@@ -57,6 +61,8 @@ impl<'a> IntoIterator for &'a Files {
 impl Files {
 	pub fn with_capacity(capacity: usize) -> Self { Self(Vec::with_capacity(capacity)) }
 
+	pub fn urls(&self) -> impl Iterator<Item = Url<'_>> + Clone { self.iter().map(File::as_url) }
+
 	pub fn hashes(&self) -> impl Iterator<Item = u64> + '_ {
 		self.iter().map(|f| FileSig(f).hash_u64())
 	}
@@ -64,6 +70,16 @@ impl Files {
 
 impl Extend<File> for Files {
 	fn extend<T: IntoIterator<Item = File>>(&mut self, iter: T) { self.0.extend(iter); }
+}
+
+impl VecExt<File> for Files {
+	fn index_at(&self, index: isize) -> Result<usize, IndexAtError> { self.0.index_at(index) }
+
+	fn insert_at(&mut self, index: isize, value: File) -> Result<(), IndexAtError> {
+		self.0.insert_at(index, value)
+	}
+
+	fn non_empty(self) -> Option<Self> { self.0.non_empty().map(Self) }
 }
 
 impl FromLua for Files {

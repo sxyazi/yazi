@@ -1,6 +1,6 @@
 use parking_lot::Mutex;
 
-pub static CLIPBOARD: Clipboard = Clipboard { content: Mutex::new(Vec::new()) };
+pub static CLIPBOARD: Clipboard = Clipboard { content: Mutex::new(vec![]) };
 
 #[derive(Default)]
 pub struct Clipboard {

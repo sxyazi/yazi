@@ -22,7 +22,7 @@ pub(crate) struct Checkpoint<'a, 'core> {
 	preview_stage:    Option<FolderStage>,
 	preview_revision: u64,
 	hovered_url:      Option<Id>,
-	preview_sig:      Option<Id>,
+	preview_sig:      Option<PreviewSig>,
 	hovered_stat:     Stat,
 }
 
@@ -109,10 +109,10 @@ impl<'a, 'core> Checkpoint<'a, 'core> {
 			!= self.cx.hovered().filter(|f| f.is_dir()).map(|f| f.url.hash_id())
 	}
 
-	fn preview_sig(cx: &Ctx) -> Option<Id> {
+	fn preview_sig(cx: &Ctx) -> Option<PreviewSig> {
 		let file = cx.hovered()?;
 		let mime = cx.mgr.mimetype.get(&file.url).unwrap_or_default();
-		Some(PreviewSig::new(file, mime).hash_id())
+		Some(PreviewSig::new(file, mime, 0))
 	}
 
 	fn refresh(&mut self) -> Result<()> {
@@ -124,6 +124,7 @@ impl<'a, 'core> Checkpoint<'a, 'core> {
 
 		act!(mgr:sync, cx)?;
 		act!(mgr:peek, cx, true)?;
+		act!(mgr:spot_do, cx)?;
 		act!(mgr:watch, cx).ok();
 		act!(mgr:update_paged, cx)?;
 		cx.tasks.prework_sorted(&cx.current().entries);

@@ -1,11 +1,11 @@
 use super::IndexAtError;
 
-pub trait VecExt<T> {
+pub trait VecExt<T>: Sized {
 	fn index_at(&self, index: isize) -> Result<usize, IndexAtError>;
 
 	fn insert_at(&mut self, index: isize, value: T) -> Result<(), IndexAtError>;
 
-	fn non_empty(self) -> Option<Vec<T>>;
+	fn non_empty(self) -> Option<Self>;
 }
 
 impl<T> VecExt<T> for Vec<T> {

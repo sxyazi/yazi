@@ -17,7 +17,7 @@ impl Actor for Copy {
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
 		act!(mgr:escape_visual, cx)?;
 
-		let mut s = Vec::<u8>::new();
+		let mut s = vec![];
 		let mut it = cx.tab().target_files(form.hovered).peekable();
 
 		while let Some(f) = it.next() {

@@ -113,7 +113,7 @@ impl BulkRename {
 		selected: &[UrlBuf],
 		plan: &RenamePlan<'_>,
 	) -> (HashMap<UrlBuf, File>, Vec<String>) {
-		let (mut succeeded, mut failed) = (HashMap::with_capacity(plan.linear().len()), Vec::new());
+		let (mut succeeded, mut failed) = (HashMap::with_capacity(plan.linear().len()), vec![]);
 
 		for &i in plan.linear() {
 			let pair = &plan.pairs[i];
@@ -143,7 +143,7 @@ impl BulkRename {
 		selected: &[UrlBuf],
 		plan: &RenamePlan<'_>,
 	) -> (Vec<(UrlBuf, File)>, Vec<String>) {
-		let (mut succeeded, mut failed) = (Vec::new(), Vec::new());
+		let (mut succeeded, mut failed) = (vec![], vec![]);
 
 		for cycle in plan.cycles() {
 			let olds = cycle.iter().map(|&i| &selected[i]); // e.g. `a, b, c`

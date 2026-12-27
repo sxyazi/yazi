@@ -9,7 +9,7 @@ pub(super) fn icon() -> Composer<ComposerGet> {
 			b"match" => lua
 				.create_function(|_, (_, file, opts): (Value, FileRef, Option<Table>)| {
 					let hovered = opts.map(|t| t.raw_get("hovered")).transpose()?.unwrap_or(false);
-					file.borrow(|f| Ok(THEME.icon.matches(f, hovered)))
+					file.map(|f| THEME.icon.matches(f, hovered))
 				})?
 				.into_lua(lua),
 

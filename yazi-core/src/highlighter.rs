@@ -24,16 +24,18 @@ pub struct Highlighter {
 }
 
 impl Highlighter {
-	pub async fn oneshot<P>(
+	pub async fn oneshot<P, A, S>(
 		path: P,
 		skip: usize,
-		size: Size,
-		scope: Scope,
+		size: A,
+		scope: S,
 	) -> Result<Text<'static>, PeekError>
 	where
 		P: Into<PathBuf>,
+		A: Into<Size>,
+		S: Into<Scope>,
 	{
-		let path = path.into();
+		let (path, size, scope) = (path.into(), size.into(), scope.into());
 		tokio::task::spawn_blocking(move || Self::make(path, skip, size, scope)?.highlight()).await?
 	}
 

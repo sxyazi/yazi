@@ -12,8 +12,7 @@ impl Partitions {
 	pub(crate) fn mounts() -> io::Result<Self> {
 		fn os_str(bytes: &[libc::c_char]) -> &OsStr {
 			let bytes = unsafe { slice::from_raw_parts(bytes.as_ptr().cast(), bytes.len()) };
-			let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
-			OsStr::from_bytes(&bytes[..end])
+			OsStr::from_bytes(bytes.split_once(|&b| b == 0).map_or(bytes, |(s, _)| s))
 		}
 
 		let entries = loop {

@@ -1,6 +1,7 @@
 use anyhow::Result;
 use hashbrown::HashMap;
 use yazi_core::Ctx;
+use yazi_fs::files::Files;
 use yazi_macro::{render, succ};
 use yazi_parser::mgr::UpdateMimesForm;
 use yazi_shared::{data::Data, pool::InternStr, url::{AsUrl, UrlCov}};
@@ -34,20 +35,26 @@ impl Actor for UpdateMimes {
 			succ!();
 		}
 
-		let affected: Vec<_> = cx
+		let updated = |u| updates.contains_key(&UrlCov::new(u));
+		let affected: Files = cx
 			.current()
 			.paginate(cx.current().page)
 			.iter()
-			.filter(|&f| updates.contains_key(&UrlCov::new(&f.url)))
+			.filter(|&f| updated(f.as_url()))
 			.cloned()
 			.collect();
 
-		let repeek = cx.hovered_url().is_some_and(|u| updates.contains_key(&UrlCov::new(u)));
+		let repeek = cx.hovered_url().is_some_and(updated);
+		let respot = cx.tab().spot.url().is_some_and(updated);
 		cx.mgr.mimetype.extend(updates);
 
 		if repeek {
 			act!(mgr:peek, cx)?;
 		}
+		if respot {
+			act!(mgr:spot_do, cx)?;
+		}
+
 		cx.tasks.fetch_paged(cx.tab(), &affected, &cx.mgr.mimetype);
 		cx.tasks.preload_paged(cx.tab(), &affected, &cx.mgr.mimetype);
 

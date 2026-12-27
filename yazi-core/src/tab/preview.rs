@@ -1,5 +1,5 @@
-use yazi_fs::{FsHash64, file::File};
-use yazi_shared::{id::Id, scope::Scope, url::{AsUrl, UrlBuf}};
+use yazi_fs::file::File;
+use yazi_shared::{scope::Scope, url::{AsUrl, UrlBuf}};
 
 use super::{PreviewLock, PreviewSig};
 
@@ -8,28 +8,33 @@ pub struct Preview {
 	pub skip:        usize,
 	pub folder_lock: Option<UrlBuf>,
 
+	pub sig:   Option<PreviewSig>,
 	pub scope: Scope,
 }
 
 impl Preview {
 	pub fn new(parent: &Scope) -> Self {
-		Self { lock: None, skip: 0, folder_lock: None, scope: parent.child() }
+		Self {
+			lock:        None,
+			skip:        0,
+			folder_lock: None,
+
+			sig:   None,
+			scope: parent.child(),
+		}
 	}
 
-	pub fn same_url(&self, url: impl AsUrl) -> bool {
-		self.lock.as_ref().is_some_and(|l| l.url == url.as_url())
-	}
+	pub fn same_url(&self, url: impl AsUrl) -> bool { self.sig.is_some_and(|sig| sig.same_url(url)) }
 
 	pub fn same_folder(&self, url: impl AsUrl) -> bool {
 		self.folder_lock.as_ref().is_some_and(|u| *u == url.as_url())
 	}
 
 	pub fn same_file(&self, file: &File, mime: &str) -> bool {
-		self.same_url(file)
-			&& matches!(&self.lock, Some(l) if l.sig == PreviewSig::new(file, mime).hash_id())
+		self.sig.is_some_and(|sig| sig.same_file(file, mime))
 	}
 
-	pub(super) fn same_lock(&self, sig: Id) -> bool {
-		self.lock.as_ref().is_some_and(|l| l.sig == sig && l.skip == self.skip)
+	pub(super) fn same_job(&self, sig: PreviewSig) -> bool {
+		self.sig == Some(sig) && !self.scope.is_cancelled()
 	}
 }

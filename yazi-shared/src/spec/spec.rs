@@ -58,31 +58,23 @@ impl Spec {
 		bytes: &'a [u8],
 		skip: &mut usize,
 	) -> Result<(Domain<'a>, Option<usize>, Option<usize>)> {
-		let mut len = bytes.iter().copied().take_while(|&b| b != b'/').count();
-		let slash = bytes.get(len).is_some_and(|&b| b == b'/');
-		*skip += len + slash as usize;
+		let (param, rest) = bytes.split_once(|&b| b == b'/').unwrap_or((bytes, &[]));
+		*skip += bytes.len() - rest.len();
 
-		let (uri, urn) = Self::decode_ports(&bytes[..len], &mut len)?;
-		let domain: Cow<[u8]> = percent_decode(&bytes[..len]).into();
+		let (domain, uri, urn) = Self::decode_ports(param)?;
+		let domain: Cow<[u8]> = percent_decode(domain).into();
 
 		Ok((domain.into(), uri, urn))
 	}
 
-	fn decode_ports(bytes: &[u8], skip: &mut usize) -> Result<(Option<usize>, Option<usize>)> {
-		let Some(a_idx) = bytes.iter().rposition(|&b| b == b':') else { return Ok((None, None)) };
-		let a_len = bytes.len() - a_idx;
-		*skip -= a_len;
-		let a = if a_len == 1 { None } else { Some(str::from_utf8(&bytes[a_idx + 1..])?.parse()?) };
+	fn decode_ports(bytes: &[u8]) -> Result<(&[u8], Option<usize>, Option<usize>)> {
+		let Some((rest, a)) = bytes.rsplit_once(|&b| b == b':') else { return Ok((bytes, None, None)) };
+		let a = if a.is_empty() { None } else { Some(str::from_utf8(a)?.parse()?) };
 
-		let Some(b_idx) = bytes[..a_idx].iter().rposition(|&b| b == b':') else {
-			return Ok((a, None));
-		};
-		let b_len = bytes[..a_idx].len() - b_idx;
-		*skip -= b_len;
-		let b =
-			if b_len == 1 { None } else { Some(str::from_utf8(&bytes[b_idx + 1..a_idx])?.parse()?) };
+		let Some((domain, b)) = rest.rsplit_once(|&b| b == b':') else { return Ok((rest, a, None)) };
+		let b = if b.is_empty() { None } else { Some(str::from_utf8(b)?.parse()?) };
 
-		Ok((b, a))
+		Ok((domain, b, a))
 	}
 
 	fn decode_path<'a>(kind: PathKind, tilde: bool, bytes: &'a [u8]) -> Result<PathCow<'a>> {
@@ -96,21 +88,19 @@ impl Spec {
 		bytes: &'a [u8],
 	) -> Result<(PathCow<'a>, AuthArc)> {
 		ensure!(bytes.first() == Some(&b'@'), "Hub URL requires an `@` parent marker");
-		let end = bytes[1..]
-			.iter()
-			.position(|&b| b == b'/')
-			.map(|i| i + 1)
+		let (domains, path) = bytes[1..]
+			.split_once(|&b| b == b'/')
 			.ok_or_else(|| anyhow!("Hub URL requires a path delimiter"))?;
 
-		let path = Self::decode_path(PathKind::Os, tilde, &bytes[end + 1..])?;
+		let path = Self::decode_path(PathKind::Os, tilde, path)?;
 		let depth = path.components().auth_depth();
 		if depth == 0 {
-			ensure!(bytes[1..end].is_empty(), "Hub URL has too many parent domains");
+			ensure!(domains.is_empty(), "Hub URL has too many parent domains");
 			return Ok((path, auth));
 		}
 
 		let (mut count, mut parent) = (0, None);
-		for domain in bytes[1..end].rsplit(|&b| b == b',') {
+		for domain in domains.rsplit(|&b| b == b',') {
 			count += 1;
 			parent = Some(AuthArc::from(Auth {
 				kind: auth.kind,
@@ -132,20 +122,18 @@ impl Spec {
 		bytes: &'a [u8],
 	) -> Result<(PathCow<'a>, AuthArc)> {
 		ensure!(bytes.first() == Some(&b'@'), "View URL requires an `@` metadata marker");
-		let end = bytes[1..]
-			.iter()
-			.position(|&b| b == b'/')
-			.map(|i| i + 1)
+		let (meta, path) = bytes[1..]
+			.split_once(|&b| b == b'/')
 			.ok_or_else(|| anyhow!("View URL requires a path delimiter"))?;
 
-		let meta: Cow<[u8]> = percent_decode(&bytes[1..end]).into();
+		let meta: Cow<[u8]> = percent_decode(meta).into();
 		let data = Wire::decode(&meta)?;
 
 		let (Self { auth: source, .. }, path) = if tilde {
-			let physical: Cow<[u8]> = percent_decode(&bytes[end + 1..]).into();
+			let physical: Cow<[u8]> = percent_decode(path).into();
 			Self::parse(&physical).map(|(s, p)| (s, p.into_owned().into()))?
 		} else {
-			Self::parse(&bytes[end + 1..])?
+			Self::parse(path)?
 		};
 
 		auth.make_mut().view = View { source, data }.into();

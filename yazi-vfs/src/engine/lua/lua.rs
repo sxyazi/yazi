@@ -3,7 +3,7 @@ use std::{io::{self, ErrorKind}, sync::Arc};
 use mlua::FromLua;
 use tokio::sync::mpsc;
 use yazi_config::{VFS, vfs::ServiceLua};
-use yazi_fs::{engine::{Attrs, Capabilities, Demand, Engine, Transit}, file::File, identity::Sameness, remover, stat::Stat};
+use yazi_fs::{engine::{Attrs, Capabilities, Demand, Engine, Reroute, Transit}, file::File, identity::Sameness, remover, stat::Stat};
 use yazi_runner::{Runner, provider::{ProvideJob, ProvideOp, ProvidePeer, ProvideResult}};
 use yazi_shared::{domain::Domain, path::{DynPath, PathBufDyn}, strand::AsStrand, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 
@@ -198,7 +198,7 @@ impl<'a> Engine for Lua<'a> {
 		Ok(self.call(ProvideOp::ReadLink { url }).await.0?)
 	}
 
-	async fn reroute(&self) -> io::Result<File> {
+	async fn reroute(&self) -> io::Result<Reroute> {
 		let cap = self.capabilities().await?.reroute;
 		let mask = if self.is_absolute() { 0b10 } else { 0b01 };
 		if cap & mask == 0 {

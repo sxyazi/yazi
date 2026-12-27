@@ -6,17 +6,19 @@ function M:provide(job)
 	elseif job.op == "Reroute" then
 		local target = fs.clean_url(Url(tostring(job.url.path)))
 
-		local file, err = fs.reroute(target)
+		local route, err = fs.reroute(target)
 		if err and err.kind == "Unsupported" then
-			file, err = fs.file(target)
+			local stat, e = fs.stat(target)
+			route, err = stat and { url = target, reveal = stat.is_file }, e
 		end
 
 		if err then
-			local stat = Stat { mode = tonumber("40555", 8) }
-			return { url = Url("error://boot//" .. tostring(err)), stat = stat, lstat = stat }
+			return { url = Url("error://boot//" .. err) }
+		elseif job.url.spec.domain == "reveal" then
+			route.reveal = true
 		end
 
-		return file
+		return route
 	elseif job.op == "Revalidate" then
 		return nil
 	elseif job.op == "ReadDir" then
