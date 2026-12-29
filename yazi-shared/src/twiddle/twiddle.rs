@@ -1,6 +1,7 @@
 use std::{borrow::Cow, fmt::{self, Display, Write}};
 
 use anyhow::{Result, bail};
+use yazi_shim::bytes::BytesExt;
 
 use super::writer::TwiddleWriter;
 
@@ -42,7 +43,7 @@ impl Twiddle {
 	}
 
 	pub(crate) fn decode(value: &[u8]) -> Result<Cow<'_, [u8]>> {
-		let Some((prefix, mut rest)) = value.split_once(|&b| b == b'~') else {
+		let Some((prefix, mut rest)) = value.split_byte_once(b'~') else {
 			return Ok(value.into());
 		};
 

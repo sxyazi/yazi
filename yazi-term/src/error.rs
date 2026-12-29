@@ -1,4 +1,6 @@
-use std::{num, str, string};
+use std::num;
+
+use bstr::{FromUtf8Error, Utf8Error};
 
 pub(crate) type Result<T, E = ParseError> = std::result::Result<T, E>;
 
@@ -16,12 +18,12 @@ pub enum ParseError {
 	Incomplete,
 }
 
-impl From<str::Utf8Error> for ParseError {
-	fn from(_: str::Utf8Error) -> Self { Self::Invalid }
+impl From<Utf8Error> for ParseError {
+	fn from(_: Utf8Error) -> Self { Self::Invalid }
 }
 
-impl From<string::FromUtf8Error> for ParseError {
-	fn from(_: string::FromUtf8Error) -> Self { Self::Invalid }
+impl From<FromUtf8Error> for ParseError {
+	fn from(_: FromUtf8Error) -> Self { Self::Invalid }
 }
 
 impl From<num::ParseIntError> for ParseError {

@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use bstr::ByteSlice;
 use tokio::{fs, process::Command};
 use yazi_shared::strip_trailing_newline;
 use yazi_shim::{bytes::BytesExt, wtf8::{FromWtf8, FromWtf8Vec}};
@@ -57,12 +58,12 @@ impl Git {
 			bail!("Listing Git files failed: {}", output.status);
 		}
 
-		for ent in output.stdout.split(|&c| c == 0) {
+		for ent in output.stdout.split_str(b"\0") {
 			if !ent.starts_with(b"120000 ") {
 				continue;
 			}
 
-			let Some((_, name)) = ent.split_seq_once(b"\t") else { continue };
+			let Some((_, name)) = ent.split_byte_once(b'\t') else { continue };
 			let link =
 				path.join(Path::from_wtf8(name).context("Git path cannot be represented by the OS")?);
 

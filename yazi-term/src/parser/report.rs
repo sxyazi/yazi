@@ -1,5 +1,4 @@
-use std::str;
-
+use bstr::ByteSlice;
 use yazi_shim::CompactString;
 
 use crate::{ParseError, Result, bail, event::{Event, Report}, parser::{Parser, strip_osc_terminator}};
@@ -15,7 +14,8 @@ impl Parser {
 		Ok(Event::Report(match (first, last) {
 			// `CSI ? Ps ; ... c` (`\x1b[?...c`) - DA1 (Primary Device Attributes) response.
 			(b'?', b'c') => Report::Da1(
-				str::from_utf8(mid)?
+				mid
+					.to_str()?
 					.split(';')
 					.filter(|s| !s.is_empty())
 					.map(str::parse)
@@ -24,7 +24,8 @@ impl Parser {
 
 			// `CSI 6 ; Ph ; Pw t` (`\x1b[6;...;...t`) - XTWINOPS character-cell size report.
 			(b'6', b't') => {
-				let (h, w) = str::from_utf8(mid)?
+				let (h, w) = mid
+					.to_str()?
 					.strip_prefix(';')
 					.and_then(|s| s.split_once(';'))
 					.ok_or(ParseError::Invalid)?;
@@ -32,11 +33,11 @@ impl Parser {
 			}
 
 			// `CSI ? flags u` (`\x1b[?...u`) - keyboard enhancement flags response.
-			(b'?', b'u') => Report::CsiU(str::from_utf8(mid)?.parse()?),
+			(b'?', b'u') => Report::CsiU(mid.to_str()?.parse()?),
 
 			// `CSI ? 12 ; Ps $ y` (`\x1b[?12;...$y`) - DECRPM response for DEC mode 12.
 			(b'?', b'y') if let Some(s) = mid.strip_circumfix(b"12;", b"$") => {
-				let status: u8 = str::from_utf8(s)?.parse()?;
+				let status: u8 = s.to_str()?.parse()?;
 				Report::CursorBlink(match status {
 					1 | 3 => true,
 					2 | 4 => false,
@@ -46,7 +47,7 @@ impl Parser {
 
 			// `CSI ? 5522 ; Ps $ y` (`\x1b[?5522;...$y`) - DECRPM response for clipboard support.
 			(b'?', b'y') if let Some(s) = mid.strip_circumfix(b"5522;", b"$") => {
-				let status: u8 = str::from_utf8(s)?.parse()?;
+				let status: u8 = s.to_str()?.parse()?;
 				Report::Clipboard(matches!(status, 1..=3))
 			}
 
@@ -99,7 +100,7 @@ impl Parser {
 		// Kitty graphics response:
 		//   `APC G i=Pi,...;OK|ERROR ST` (`\x1b_Gi=...;...\x1b\\`)
 		if let Some(body) = seq.strip_prefix(b"\x1b_G") {
-			let (meta, status) = str::from_utf8(body)?.split_once(';').ok_or(ParseError::Invalid)?;
+			let (meta, status) = body.to_str()?.split_once(';').ok_or(ParseError::Invalid)?;
 			let id =
 				meta.split(',').find_map(|s| s.strip_prefix("i=")).ok_or(ParseError::Invalid)?.parse()?;
 			return Ok(Event::Report(Report::KittyGraphics { id, ok: status == "OK" }));
@@ -110,7 +111,7 @@ impl Parser {
 }
 
 fn parse_bg_rgb(body: &[u8]) -> Result<[u16; 3]> {
-	let mut it = str::from_utf8(body)?.split('/');
+	let mut it = body.to_str()?.split('/');
 	let mut rgb = [0; 3];
 
 	for value in &mut rgb {

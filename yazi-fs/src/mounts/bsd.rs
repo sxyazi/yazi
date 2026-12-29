@@ -1,5 +1,6 @@
 use std::{ffi::OsStr, io, mem::size_of, os::unix::ffi::OsStrExt, ptr, slice};
 
+use bstr::ByteSlice;
 #[cfg(not(target_os = "netbsd"))]
 use libc::{getfsstat as getstat, statfs as Stat};
 #[cfg(target_os = "netbsd")]
@@ -12,7 +13,7 @@ impl Partitions {
 	pub(crate) fn mounts() -> io::Result<Self> {
 		fn os_str(bytes: &[libc::c_char]) -> &OsStr {
 			let bytes = unsafe { slice::from_raw_parts(bytes.as_ptr().cast(), bytes.len()) };
-			OsStr::from_bytes(bytes.split_once(|&b| b == 0).map_or(bytes, |(s, _)| s))
+			OsStr::from_bytes(bytes.find_byte(0).map_or(bytes, |i| &bytes[..i]))
 		}
 
 		let entries = loop {

@@ -1,5 +1,6 @@
-use std::str::{self, FromStr};
+use std::str::FromStr;
 
+use bstr::ByteSlice;
 use yazi_shim::{CompactString, StrExt};
 
 use super::parser::Parser;
@@ -70,7 +71,7 @@ impl Parser {
 		debug_assert!(seq.starts_with(b"\x1B[")); // CSI
 		debug_assert!(seq.ends_with(b"u"));
 
-		let s = str::from_utf8(&seq[2..seq.len() - 1])?;
+		let s = seq[2..seq.len() - 1].to_str()?;
 		let mut it = s.splitn(3, ';');
 
 		// In `CSI u`, this is parsed as:
@@ -109,7 +110,7 @@ impl Parser {
 		let seq = &self.seq;
 		debug_assert!(seq.starts_with(b"\x1B[")); // CSI
 
-		let s = str::from_utf8(&seq[2..seq.len() - 1])?;
+		let s = seq[2..seq.len() - 1].to_str()?;
 		let (first, modifiers) = s.split_once(';').ok_or(ParseError::Invalid)?;
 		if !matches!(first, "" | "1") {
 			bail!();
@@ -126,7 +127,7 @@ impl Parser {
 		let seq = &self.seq;
 		debug_assert!(seq.starts_with(b"\x1B[")); // CSI
 
-		let (modifiers, kind, state) = parse_mks(str::from_utf8(&seq[2..seq.len() - 1])?)?;
+		let (modifiers, kind, state) = parse_mks(seq[2..seq.len() - 1].to_str()?)?;
 
 		Ok(Event::Key(KeyEvent {
 			code: KeyCode::from_xterm_modifier(seq[seq.len() - 1])?,
@@ -142,7 +143,7 @@ impl Parser {
 		debug_assert!(seq.starts_with(b"\x1B[")); // CSI
 		debug_assert!(seq.ends_with(b"~"));
 
-		let s = str::from_utf8(&seq[2..seq.len() - 1])?;
+		let s = seq[2..seq.len() - 1].to_str()?;
 		let (code, modifiers) = s.split_once(';').unwrap_or((s, ""));
 
 		// This CSI sequence can be a list of semicolon-separated numbers.
@@ -173,7 +174,7 @@ impl Parser {
 		debug_assert!(seq.starts_with(b"\x1B[")); // CSI
 		debug_assert!(seq.ends_with(b"M"));
 
-		let s = str::from_utf8(&seq[2..seq.len() - 1])?;
+		let s = seq[2..seq.len() - 1].to_str()?;
 		let mut it = s.split(';');
 
 		let cb = parse_next::<u8>(&mut it)?.checked_sub(32).ok_or(ParseError::Invalid)?;
@@ -216,7 +217,7 @@ impl Parser {
 			return Err(ParseError::Ignored);
 		}
 
-		let s = str::from_utf8(&seq[3..seq.len() - 1])?;
+		let s = seq[3..seq.len() - 1].to_str()?;
 		let mut it = s.split(';');
 
 		let cb = parse_next(&mut it)?;

@@ -4,7 +4,8 @@ function M:provide(job)
 	if job.op == "Capabilities" then
 		return { reroute = 3 }
 	elseif job.op == "Reroute" then
-		local target = fs.clean_url(Url(tostring(job.url.path)))
+		local path = job.url.path
+		local target = fs.clean_url(Url(path.is_absolute and "regular://" .. path or tostring(path)))
 
 		local route, err = fs.reroute(target)
 		if err and err.kind == "Unsupported" then

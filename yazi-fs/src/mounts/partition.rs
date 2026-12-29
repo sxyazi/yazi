@@ -62,6 +62,8 @@ impl Partition {
 	pub(super) fn dev_name(&self, full: bool) -> Option<&std::ffi::OsStr> {
 		use std::os::unix::ffi::OsStrExt;
 
+		use bstr::ByteSlice;
+
 		let s = std::path::Path::new(&self.src).strip_prefix("/dev/").ok()?.as_os_str();
 		if full {
 			return Some(s);
@@ -73,7 +75,7 @@ impl Partition {
 		} else if b.starts_with(b"sd") || b.starts_with(b"hd") || b.starts_with(b"vd") {
 			Some(std::ffi::OsStr::from_bytes(&b[..3]))
 		} else if b.starts_with(b"nvme") || b.starts_with(b"mmcblk") {
-			let (name, _) = b.split_once(|&b| b == b'p').unwrap_or((b, &[]));
+			let name = &b[..b.find_byte(b'p').unwrap_or(b.len())];
 			Some(std::ffi::OsStr::from_bytes(name))
 		} else {
 			None

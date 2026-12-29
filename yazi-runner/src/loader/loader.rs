@@ -30,6 +30,7 @@ impl Default for Loader {
 			("clipboard".into(), preset!("plugins/clipboard").into()),
 			("code".into(), preset!("plugins/code").into()),
 			("dds".into(), preset!("plugins/dds").into()),
+			("desktop".into(), preset!("plugins/desktop").into()),
 			("dnd".into(), preset!("plugins/dnd").into()),
 			("empty".into(), preset!("plugins/empty").into()),
 			("error".into(), preset!("plugins/error").into()),

@@ -27,6 +27,7 @@ yazi-shim    = { path = "../yazi-shim", version = "26.9.1" }
 anyhow                = { workspace = true }
 arc-swap              = { workspace = true }
 bitflags              = { workspace = true }
+bstr                  = { workspace = true }
 data-encoding         = { workspace = true }
 dirs                  = { workspace = true }
 either                = { workspace = true }

@@ -26,6 +26,7 @@ yazi-widgets = { path = "../yazi-widgets", version = "26.9.1" }
 
 # External dependencies
 anyhow      = { workspace = true }
+bstr        = { workspace = true }
 chrono      = { workspace = true }
 deadpool    = { version = "0.13.1", default-features = false, features = [ "managed", "rt_tokio_1" ] }
 either      = { workspace = true }

@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use yazi_fs::engine::{Engine, local::Local};
 use yazi_macro::outln;
+use yazi_vfs::maybe_exists;
 
 use super::Dependency;
-use crate::shared::{copy_and_seal, maybe_exists};
+use crate::shared::copy_and_seal;
 
 impl Dependency {
 	pub(super) async fn deploy(&mut self, discard: bool) -> Result<()> {

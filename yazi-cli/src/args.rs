@@ -5,7 +5,7 @@ use clap::{Parser, Subcommand};
 use clap_complete::ArgValueCandidates;
 use yazi_shared::id::Id;
 
-use crate::{cmp::Cmp, url::CommandUrl};
+use crate::{cmp::Cmp, desktop::CommandDesktop, url::CommandUrl};
 
 #[derive(Parser)]
 #[command(name = "Ya", about, long_about = None)]
@@ -38,6 +38,9 @@ pub(super) enum Command {
 	/// Manage the cache.
 	#[command(subcommand)]
 	Cache(CommandCache),
+	/// Integrate Yazi with the desktop environment.
+	#[command(subcommand)]
+	Desktop(CommandDesktop),
 	/// Print environment and configuration information.
 	Env,
 	/// Print URL fields in the requested order.

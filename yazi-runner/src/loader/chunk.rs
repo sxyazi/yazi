@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use bstr::ByteSlice;
 use mlua::chunk::{AsChunk, ChunkMode};
 use yazi_shared::natsort;
 use yazi_shim::CompactString;
@@ -19,7 +20,7 @@ impl Chunk {
 	}
 
 	fn analyze(&mut self) {
-		for line in self.bytes.split(|&b| b == b'\n') {
+		for line in self.bytes.lines() {
 			if line.trim_ascii().is_empty() {
 				continue;
 			};

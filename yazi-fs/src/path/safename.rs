@@ -1,10 +1,12 @@
 use std::borrow::Cow;
 
+use bstr::ByteSlice;
+
 #[cfg(not(windows))]
 pub fn safename(name: &[u8]) -> Option<Cow<'_, [u8]>> {
 	if matches!(name, b"" | b"." | b"..") {
 		None
-	} else if !name.iter().any(|&b| matches!(b, 0 | b'/')) {
+	} else if name.find_byteset(b"\0/").is_none() {
 		Some(Cow::Borrowed(name))
 	} else {
 		Some(Cow::Owned(name.iter().map(|&b| if matches!(b, 0 | b'/') { b'_' } else { b }).collect()))
@@ -16,7 +18,7 @@ pub fn safename(name: &[u8]) -> Option<Cow<'_, [u8]>> {
 	let mut name = Cow::Borrowed(name);
 
 	// Windows disallows trailing spaces and dots in filenames, so we trim them off.
-	let len = name.iter().rposition(|&b| b != b' ' && b != b'.').map_or(0, |i| i + 1);
+	let len = name.rfind_not_byteset(b" .").map_or(0, |i| i + 1);
 	if len != name.len() {
 		name.to_mut().truncate(len);
 	}
@@ -47,7 +49,7 @@ fn windows_invalid(b: u8) -> bool {
 fn windows_reserved(name: &[u8]) -> bool {
 	const NAMES: &[&[u8]] = &[b"CON", b"PRN", b"AUX", b"NUL", b"CONIN$", b"CONOUT$"];
 
-	let stem = name.split(|&b| b == b'.').next().unwrap_or_default().trim_ascii_end();
+	let stem = name.split_str(b".").next().unwrap().trim_ascii_end();
 
 	if NAMES.iter().any(|name| stem.eq_ignore_ascii_case(name)) {
 		true

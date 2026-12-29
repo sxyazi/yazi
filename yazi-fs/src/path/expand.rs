@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use bstr::ByteSlice;
 use yazi_shared::{loc::LocBuf, path::{Component, PathBufDyn, PathCow, PathLike}, url::{AsUrl, Url, UrlBuf, UrlCow, UrlLike}};
 use yazi_shim::{OsStrExt2, Uzers};
 
@@ -89,7 +90,9 @@ fn expand_variables(p: PathCow) -> PathCow {
 	let b = p.encoded_bytes();
 	let b = re.replace_all(b, |caps: &regex::bytes::Captures| {
 		let name = caps.get(2).or_else(|| caps.get(1)).unwrap();
-		str::from_utf8(name.as_bytes())
+		name
+			.as_bytes()
+			.to_str()
 			.ok()
 			.and_then(std::env::var_os)
 			.map_or_else(|| caps.get_match().as_bytes().to_owned(), |s| s.into_encoded_bytes())
