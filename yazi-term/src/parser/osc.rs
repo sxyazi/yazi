@@ -1,4 +1,5 @@
 use base64::{Engine, engine::general_purpose::STANDARD_PAD_INDIFFERENT};
+use bstr::{ByteSlice, ByteVec};
 use yazi_shim::bytes::BytesExt;
 
 use crate::{ParseError, Result, bail, dnd::DropState, parser::{Parser, State, strip_osc_terminator}};
@@ -9,8 +10,8 @@ impl Parser {
 		debug_assert!(self.seq.ends_with(b"\x1b\\"));
 
 		let seq = &self.seq[5..self.seq.len() - 2];
-		let (meta, payload) = seq.split_seq_once(b";").unwrap_or((seq, &[]));
-		let meta = str::from_utf8(meta)?;
+		let (meta, payload) = seq.split_byte_once(b';').unwrap_or((seq, &[]));
+		let meta = meta.to_str()?;
 
 		let State::Osc72(state) = &mut self.state else { unreachable!() };
 		state.has_more = false; // reset has_more for this new sequence
@@ -56,8 +57,8 @@ impl Parser {
 		debug_assert!(seq.starts_with(b"\x1b]5522;"));
 
 		let seq = &seq[7..];
-		let (meta, payload) = seq.split_seq_once(b";").unwrap_or((seq, &[]));
-		let meta = str::from_utf8(meta)?;
+		let (meta, payload) = seq.split_byte_once(b';').unwrap_or((seq, &[]));
+		let meta = meta.to_str()?;
 
 		let State::Osc5522(state) = &mut self.state else { unreachable!() };
 		state.status.clear(); // reset status for this new sequence
@@ -68,12 +69,12 @@ impl Parser {
 				("type", v) => state.write = v == "write",
 				("loc", v) => state.primary = v == "primary",
 				("mime", v) => {
-					let s = String::from_utf8(STANDARD_PAD_INDIFFERENT.decode(v)?)?;
+					let s = STANDARD_PAD_INDIFFERENT.decode(v)?.into_string()?;
 					if state.mimes.last() != Some(&s) {
 						state.mimes.push(s);
 					}
 				}
-				("pw", v) => state.pw = String::from_utf8(STANDARD_PAD_INDIFFERENT.decode(v)?)?,
+				("pw", v) => state.pw = STANDARD_PAD_INDIFFERENT.decode(v)?.into_string()?,
 				("status", v) => {
 					state.status = v.into();
 					state.has_more = matches!(v, "OK" | "DATA");

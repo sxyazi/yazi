@@ -1,5 +1,6 @@
 use std::{borrow::Cow, ffi::OsStr, fs::{self, File}, io::{self, BufRead, BufReader, ErrorKind}, os::unix::ffi::OsStrExt, path::{Path, PathBuf}};
 
+use bstr::ByteSlice;
 use chrono::{Local, NaiveDateTime};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode, percent_encode};
 use regex::bytes::regex;
@@ -77,8 +78,7 @@ impl TrashInfo {
 	}
 
 	fn parse_time(value: &[u8]) -> Option<Time> {
-		let date =
-			NaiveDateTime::parse_from_str(str::from_utf8(value).ok()?, "%Y-%m-%dT%H:%M:%S").ok()?;
+		let date = NaiveDateTime::parse_from_str(value.to_str().ok()?, "%Y-%m-%dT%H:%M:%S").ok()?;
 		Time::try_from(date.and_local_timezone(Local).earliest()?.timestamp()).ok()
 	}
 
@@ -133,8 +133,6 @@ impl TrashInfo {
 	}
 
 	fn trim_line(line: &mut Vec<u8>) {
-		while matches!(line.last(), Some(b'\n' | b'\r')) {
-			line.pop();
-		}
+		line.truncate(line.rfind_not_byteset(b"\r\n").map_or(0, |i| i + 1));
 	}
 }

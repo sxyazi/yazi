@@ -27,6 +27,7 @@ yazi-widgets  = { path = "../yazi-widgets", version = "26.9.1" }
 ansi-to-tui  = { workspace = true }
 anyhow       = { workspace = true }
 base64       = { workspace = true }
+bstr         = { workspace = true }
 image        = { workspace = true }
 inventory    = { workspace = true }
 moxcms       = "0.9.3"

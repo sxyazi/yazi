@@ -19,9 +19,8 @@ impl DirEntry {
 
 	pub fn attrs(&self) -> &Attrs { &self.attrs }
 
-	pub fn nlink(&self) -> Option<u64> { str::from_utf8(self.long_name_field(1)?).ok()?.parse().ok() }
-
-	fn long_name_field(&self, n: usize) -> Option<&[u8]> {
-		self.long_name.split(|b| b.is_ascii_whitespace()).filter(|s| !s.is_empty()).nth(n)
+	pub fn nlink(&self) -> Option<u64> {
+		let field = self.long_name.split(u8::is_ascii_whitespace).filter(|s| !s.is_empty()).nth(1)?;
+		str::from_utf8(field).ok()?.parse().ok()
 	}
 }

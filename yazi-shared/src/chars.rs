@@ -1,4 +1,6 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, iter};
+
+use bstr::{ByteSlice, ByteVec};
 
 pub fn strip_trailing_newline(mut s: String) -> String {
 	s.truncate(s.trim_end_matches(['\r', '\n']).len());
@@ -14,7 +16,7 @@ where
 }
 
 pub fn replace_vec_cow<'a>(v: &'a [u8], from: &[u8], to: &[u8]) -> Cow<'a, [u8]> {
-	let mut it = memchr::memmem::find_iter(v, from);
+	let mut it = v.find_iter(from);
 	let Some(mut last) = it.next() else { return Cow::Borrowed(v) };
 
 	let mut out = Vec::with_capacity(v.len());
@@ -52,23 +54,12 @@ pub fn replace_to_printable(b: &[u8], lf: bool, tab_size: u8, replacement: bool)
 fn push_printable_char(buf: &mut Vec<u8>, c: u8, lf: bool, tab_size: u8, replacement: bool) {
 	match c {
 		b'\n' if lf => buf.push(b'\n'),
-		b'\t' => {
-			buf.extend((0..tab_size).map(|_| b' '));
-		}
-		b'\0'..=b'\x1F' => {
+		b'\t' => buf.extend(iter::repeat_n(b' ', tab_size as usize)),
+		0..=0x1f | 0x7f => {
 			if replacement {
-				buf.extend_from_slice(&[0xef, 0xbf, 0xbd]);
+				buf.push_char(char::REPLACEMENT_CHARACTER);
 			} else {
-				buf.push(b'^');
-				buf.push(c + b'@');
-			}
-		}
-		0x7f => {
-			if replacement {
-				buf.extend_from_slice(&[0xef, 0xbf, 0xbd]);
-			} else {
-				buf.push(b'^');
-				buf.push(b'?');
+				buf.extend_from_slice(&[b'^', c ^ 0x40]);
 			}
 		}
 		_ => buf.push(c),

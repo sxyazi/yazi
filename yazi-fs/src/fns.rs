@@ -1,15 +1,38 @@
-use std::{ffi::OsString, fs, io::{self, ErrorKind}, path::{Path, PathBuf}};
+use std::{ffi::OsString, fs, io::{self, ErrorKind}, mem::DropGuard, path::{Path, PathBuf}};
 
 use yazi_shared::url::{Component, UrlBuf, UrlLike};
 use yazi_shim::OptionExt;
 
-#[inline]
+pub async fn lexists(path: impl AsRef<Path>) -> io::Result<bool> {
+	ok_or_not_found(tokio::fs::symlink_metadata(path).await.map(|_| true))
+}
+
 pub fn ok_or_not_found<T: Default>(result: io::Result<T>) -> io::Result<T> {
 	match result {
 		Ok(t) => Ok(t),
 		Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
 		Err(_) => result,
 	}
+}
+
+pub fn temp_dir(parent: &Path) -> io::Result<DropGuard<PathBuf, fn(PathBuf)>> {
+	let path = unique_dir(parent.join(format!(".yazi-{:016x}", rand::random::<u64>())))?;
+	Ok(DropGuard::new(path, |p| _ = fs::remove_dir_all(p)))
+}
+
+pub fn temp_file(parent: &Path) -> io::Result<DropGuard<PathBuf, fn(PathBuf)>> {
+	let mut options = fs::OpenOptions::new();
+	options.write(true);
+
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::OpenOptionsExt;
+		options.mode(0o600);
+	}
+
+	let (path, _) =
+		unique_file(parent.join(format!(".yazi-{:016x}", rand::random::<u64>())), &options)?;
+	Ok(DropGuard::new(path, |p| _ = fs::remove_file(p)))
 }
 
 pub fn unique_dir(mut path: PathBuf) -> io::Result<PathBuf> {

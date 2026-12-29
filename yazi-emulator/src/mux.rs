@@ -1,8 +1,8 @@
 use std::{fmt::{self, Display}, process::Stdio};
 
+use bstr::{ByteSlice, ByteVec};
 use tokio::{process::Command, time::{Duration, timeout}};
 use yazi_macro::error;
-use yazi_shim::bytes::BytesExt;
 
 use crate::EMULATOR;
 
@@ -41,7 +41,7 @@ impl Mux {
 				error!(
 					"Failed to configure tmux passthrough and input buffer: status {:?}, stderr: {}",
 					o.status,
-					o.stderr.display()
+					o.stderr.as_bstr()
 				);
 			}
 			Ok(Err(e)) => {
@@ -58,7 +58,7 @@ impl Mux {
 			.args(["-LwU0dju1is5", "-f/dev/null", "start", ";", "display", "-p", "#{sixel_support}"])
 			.output()
 			.ok()
-			.and_then(|o| String::from_utf8(o.stdout).ok())
+			.and_then(|o| o.stdout.into_string().ok())
 			.unwrap_or_default();
 
 		match stdout.trim() {

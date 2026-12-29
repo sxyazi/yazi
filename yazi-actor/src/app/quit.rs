@@ -50,13 +50,14 @@ impl Quit {
 		}
 
 		for output in outputs {
-			let data = if output.url {
-				files.join("\n".into())
+			let sep = output.separator();
+			let data = if output.is_url() {
+				files.join(sep)
 			} else {
-				files.iter().map(File::content_path).join("\n".into())
+				files.iter().map(File::content_path).join(sep)
 			};
 
-			fs::write(&output.path, data.encoded_bytes()).await.ok();
+			fs::write(output.path(), data.encoded_bytes()).await.ok();
 		}
 	}
 }

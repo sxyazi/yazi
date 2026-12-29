@@ -20,13 +20,13 @@ yazi-term    = { path = "../yazi-term", version = "26.9.1" }
 
 # External dependencies
 anyhow           = { workspace = true }
+bstr             = { workspace = true }
 clap             = { workspace = true }
 dyn-clone        = { workspace = true }
 foldhash         = { workspace = true }
 futures          = { workspace = true }
 hashbrown        = { workspace = true }
 inventory        = { workspace = true }
-memchr           = "2.8.4"
 mlua             = { workspace = true }
 ordered-float    = { workspace = true }
 parking_lot      = { workspace = true }

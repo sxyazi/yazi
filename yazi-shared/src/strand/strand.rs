@@ -130,26 +130,19 @@ impl<'a> Strand<'a> {
 
 	#[cfg(windows)]
 	pub fn backslash_to_slash(self) -> super::StrandCow<'a> {
+		use bstr::ByteSlice;
+
 		let bytes = self.encoded_bytes();
-
-		// Fast path to skip if there are no backslashes
-		let Some((skip, rest)) = bytes.split_once(|&b| b == b'\\') else {
+		if bytes.find_byte(b'\\').is_none() {
 			return self.into();
-		};
-
-		let mut out = vec![];
-		out.reserve_exact(bytes.len());
-		out.extend(skip);
-		out.push(b'/');
-
-		for &b in rest {
-			out.push(if b == b'\\' { b'/' } else { b });
 		}
+
+		let out = bytes.iter().map(|&b| if b == b'\\' { b'/' } else { b }).collect();
 		unsafe { StrandBuf::from_encoded_bytes(self.kind(), out) }.into()
 	}
 
 	pub(crate) fn contains(self, x: impl AsStrand) -> bool {
-		memchr::memmem::find(self.encoded_bytes(), x.as_strand().encoded_bytes()).is_some()
+		self.encoded_bytes().contains_seq(x.as_strand().encoded_bytes())
 	}
 
 	pub fn display(self) -> impl Display {
