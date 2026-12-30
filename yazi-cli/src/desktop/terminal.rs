@@ -35,6 +35,7 @@ impl Terminal {
 			Konsole => ("konsole", &["--separate", "-e"]),
 			Ghostty if cfg!(target_os = "macos") => ("open", &["-na", "Ghostty.app", "--args", "-e"]),
 			Ghostty => ("ghostty", &["--gtk-single-instance=false", "-e"]),
+			Alacritty => ("alacritty", &["-e"]),
 			WindowsTerminal => ("wt.exe", &["--window", "new", "new-tab", "--"]),
 		};
 

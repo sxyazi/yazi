@@ -20,5 +20,6 @@ pub enum DesktopTerminal {
 	GnomeTerminal,
 	Konsole,
 	Ghostty,
+	Alacritty,
 	WindowsTerminal,
 }
