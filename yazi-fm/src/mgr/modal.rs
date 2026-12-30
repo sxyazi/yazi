@@ -5,12 +5,12 @@ use yazi_macro::log_if_err;
 use crate::Renderer;
 
 pub(crate) struct Modal<'a> {
-	core: &'a mut Core,
+	core: &'a Core,
 }
 
 impl<'a> Modal<'a> {
 	#[inline]
-	pub(crate) fn new(core: &'a mut Core) -> Self { Self { core } }
+	pub(crate) fn new(core: &'a Core) -> Self { Self { core } }
 }
 
 impl Widget for Modal<'_> {

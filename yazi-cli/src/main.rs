@@ -1,4 +1,4 @@
-yazi_macro::mod_pub!(cache cmp dds env package shared url);
+yazi_macro::mod_pub!(cache cmp dds desktop env package shared url);
 
 yazi_macro::mod_flat!(args);
 
@@ -104,6 +104,8 @@ async fn run() -> anyhow::Result<()> {
 				}
 			}
 		}
+
+		Command::Desktop(cmd) => cmd.run().await?,
 
 		Command::Env => {
 			let _events = yazi_headless::init_common()?;

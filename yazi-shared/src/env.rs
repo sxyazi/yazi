@@ -7,9 +7,10 @@ pub fn in_wsl() -> bool {
 	{
 		use std::sync::LazyLock;
 
+		use bstr::ByteSlice;
+
 		static WSL: LazyLock<bool> = LazyLock::new(|| {
-			std::fs::read("/proc/sys/kernel/osrelease")
-				.is_ok_and(|b| b.windows(11).any(|w| w == b"-microsoft-"))
+			std::fs::read("/proc/sys/kernel/osrelease").is_ok_and(|b| b.contains_str(b"-microsoft-"))
 		});
 
 		*WSL

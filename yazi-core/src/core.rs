@@ -4,7 +4,7 @@ use yazi_shim::ratatui::Padable;
 use yazi_tty::sequence::SetCursorStyle;
 use yazi_tui::Raterm;
 
-use crate::{cmp::Cmp, confirm::Confirm, help::Help, input::{Input, InputGuard}, mgr::Mgr, notify::Notify, pick::Pick, tab::Tab, tasks::Tasks, which::Which};
+use crate::{cmp::Cmp, confirm::Confirm, help::Help, input::Input, mgr::Mgr, notify::Notify, pick::Pick, tab::Tab, tasks::Tasks, which::Which};
 
 pub struct Core {
 	pub mgr:     Mgr,
@@ -41,27 +41,21 @@ impl Core {
 			return Some((Position { x: x + cursor, y }, self.help.cursor_shape()?));
 		}
 
-		if let Some(guard) = self.input.lock() {
-			let Rect { x, y, .. } = match &guard {
-				InputGuard::Main(_) => self.mgr.area(self.input.position()?).padding(self.input.padding()),
-				InputGuard::Alt(_) => self.mgr.area(self.input.position()?),
-			};
-			return Some((Position { x: x + guard.cursor(), y }, guard.cursor_shape()));
-		}
-
-		None
+		let guard = self.input.lock()?;
+		let Rect { x, y, .. } = guard.area;
+		Some((Position { x: x + guard.cursor(), y }, guard.cursor_shape()))
 	}
 
 	pub fn layer(&self) -> Layer {
 		if self.which.active {
 			Layer::Which
-		} else if self.cmp.visible {
-			Layer::Cmp
 		} else if self.help.visible {
 			Layer::Help
+		} else if self.cmp.visible {
+			Layer::Cmp
 		} else if self.confirm.visible {
 			Layer::Confirm
-		} else if self.input.focus() {
+		} else if self.input.has_focus() {
 			Layer::Input
 		} else if self.pick.visible {
 			Layer::Pick

@@ -1,7 +1,7 @@
 use std::{borrow::Cow, ops::Range};
 
 use anyhow::Result;
-use ratatui_core::layout::{Rect, Size};
+use ratatui_core::layout::Rect;
 use yazi_shared::id::Ids;
 use yazi_shim::path::CROSS_SEPARATOR;
 use yazi_tty::sequence::SetCursorStyle;
@@ -11,14 +11,13 @@ use crate::{CLIPBOARD, input::{InputCallback, InputEvent, InputOpt, InputStyles}
 
 #[derive(Debug, Default)]
 pub struct Input {
-	pub(crate) size:    Size,
-	pub(crate) snaps:   InputSnaps,
-	pub history:        InputHistory,
-	pub(crate) styles:  InputStyles,
-	pub(crate) hint:    String,
-	pub(crate) obscure: bool,
-	realtime:           bool,
-	completion:         bool,
+	pub area:          Rect,
+	pub(crate) snaps:  InputSnaps,
+	pub history:       InputHistory,
+	pub(crate) styles: InputStyles,
+	pub(crate) hint:   String,
+	realtime:          bool,
+	completion:        bool,
 
 	pub cb:     Option<Box<dyn InputCallback>>,
 	pub ticket: Ids,
@@ -31,7 +30,6 @@ impl Input {
 			history: InputHistory::new(opt.history),
 			styles: opt.styles,
 			hint: opt.hint,
-			obscure: opt.obscure,
 			realtime: opt.realtime,
 			completion: opt.completion,
 
@@ -48,12 +46,10 @@ impl Input {
 	}
 
 	pub fn repos(&mut self, area: Rect) {
-		let size = area.into();
-
-		if self.size != size {
-			self.size = size;
-			self.snap_mut().resize(size.width as usize);
+		if self.area.as_size() != area.as_size() {
+			self.snap_mut().resize(area.width as usize);
 		}
+		self.area = area;
 	}
 
 	pub(super) fn handle_op(&mut self, cursor: usize, include: bool) -> bool {
@@ -92,7 +88,7 @@ impl Input {
 			return false;
 		}
 		if !matches!(old.op, InputOp::None | InputOp::Select(_)) {
-			self.snaps.tag(self.size.width as usize).then(|| self.flush_all());
+			self.snaps.tag(self.width()).then(|| self.flush_all());
 		}
 		true
 	}
@@ -122,14 +118,14 @@ impl Input {
 }
 
 impl Input {
+	pub(super) fn width(&self) -> usize { self.area.width as usize }
+
 	pub fn value(&self) -> &str { &self.snap().value }
 
 	pub(crate) fn display(&self) -> Cow<'_, str> {
-		if self.obscure {
-			"•".repeat(self.snap().window(self.size.width as usize).len()).into()
-		} else {
-			self.snap().slice(self.snap().window(self.size.width as usize)).into()
-		}
+		let snap = self.snap();
+		let win = snap.window(self.width());
+		if snap.obscure { "•".repeat(win.len()).into() } else { snap.slice(win).into() }
 	}
 
 	pub fn mode(&self) -> InputMode { self.snap().mode }
@@ -156,7 +152,7 @@ impl Input {
 		let (start, end) =
 			if start < snap.cursor { (start, snap.cursor) } else { (snap.cursor + 1, start + 1) };
 
-		let win = snap.window(self.size.width as usize);
+		let win = snap.window(self.width());
 		let Range { start, end } = start.max(win.start)..end.min(win.end);
 
 		let s = snap.width(snap.offset..start);

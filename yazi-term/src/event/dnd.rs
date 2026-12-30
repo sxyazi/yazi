@@ -1,4 +1,5 @@
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD_INDIFFERENT};
+use bstr::ByteVec;
 use mlua::{IntoLua, Lua, LuaSerdeExt, Value};
 use serde::Serialize;
 use strum::{FromRepr, IntoStaticStr};
@@ -272,7 +273,7 @@ pub enum DndOp {
 
 // --- Error payload parsing
 fn parse_error(payload: Vec<u8>) -> Option<(String, String)> {
-	let s = String::from_utf8(payload).ok()?;
+	let s = payload.into_string().ok()?;
 	Some(match s.split_once(':') {
 		Some((name, desc)) => (name.to_owned(), desc.to_owned()),
 		None if s.is_empty() => return None,

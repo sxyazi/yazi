@@ -30,7 +30,7 @@ dyn-clone       = { workspace = true }
 futures         = { workspace = true }
 inventory       = { workspace = true }
 mlua            = { workspace = true }
-parking_lot     = { workspace = true }
+parking_lot     = { workspace = true, features = [ "arc_lock" ] }
 ratatui-core    = { workspace = true }
 ratatui-widgets = { workspace = true }
 serde           = { workspace = true }

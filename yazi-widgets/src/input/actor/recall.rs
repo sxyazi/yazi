@@ -27,11 +27,9 @@ impl Input {
 	}
 
 	fn recall_to(&mut self, value: String) -> Result<Data> {
-		let mode = self.mode();
-
-		let mut snap = InputSnap::new(value, self.obscure);
-		snap.mode = mode;
-		snap.resize(self.size.width as usize);
+		let mut snap = InputSnap::new(value, self.snap().obscure);
+		snap.mode = self.mode();
+		snap.resize(self.width());
 
 		*self.snap_mut() = snap;
 		self.flush_type();

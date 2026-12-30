@@ -1,5 +1,6 @@
 use std::{ffi::OsString, fs::{File, OpenOptions}, io, mem, os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle}, path::{Component, Path}, ptr};
 
+use bstr::ByteSlice;
 use either::Either;
 use io::ErrorKind;
 use windows_sys::Win32::{Foundation::HANDLE, Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, GetFinalPathNameByHandleW, VOLUME_NAME_DOS, WIN32_FIND_DATAW}};
@@ -79,7 +80,7 @@ impl Casefold {
 			matches!(
 				c,
 				Component::Normal(n)
-					if n.as_encoded_bytes().iter().any(|&c| matches!(c, b'*' | b':' | b'?'))
+					if n.as_encoded_bytes().find_byteset(b"*:?").is_some()
 			)
 		}) {
 			return Err(ErrorKind::InvalidInput.into());

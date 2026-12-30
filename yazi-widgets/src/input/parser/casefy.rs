@@ -21,7 +21,7 @@ impl IntoLua for CasefyOpt {
 }
 
 impl CasefyOpt {
-	pub(crate) fn transform(&self, s: &str) -> String {
-		if self.upper { s.to_ascii_uppercase() } else { s.to_ascii_lowercase() }
+	pub(crate) fn transform(&self, s: &mut str) {
+		if self.upper { s.make_ascii_uppercase() } else { s.make_ascii_lowercase() }
 	}
 }

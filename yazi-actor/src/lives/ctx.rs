@@ -18,7 +18,6 @@ pub(super) struct Ctx {
 	c_yanked: Option<Value>,
 	c_input:  Option<Value>,
 	c_which:  Option<Value>,
-	c_layer:  Option<Value>,
 }
 
 impl Deref for Ctx {
@@ -38,7 +37,6 @@ impl Ctx {
 			c_yanked: None,
 			c_input:  None,
 			c_which:  None,
-			c_layer:  None,
 		})
 	}
 
@@ -76,7 +74,7 @@ impl UserData for Ctx {
 				b"yanked" => reuse!(yanked, super::Yanked::make(&me.mgr.yanked)),
 				b"input" => reuse!(input, super::Input::make(&me.input)),
 				b"which" => reuse!(which, super::Which::make(&me.which)),
-				b"layer" => reuse!(layer, Ok::<_, mlua::Error>(me.layer())),
+				b"layer" => me.layer().into_lua(lua)?,
 				_ => Value::Nil,
 			})
 		});

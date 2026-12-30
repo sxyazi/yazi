@@ -48,12 +48,12 @@ impl Widget for Root<'_> {
 			confirm::Confirm::new(self.core).render(area, buf);
 		}
 
-		if self.core.help.visible {
-			help::Help::new(self.core).render(area, buf);
-		}
-
 		if self.core.cmp.visible {
 			cmp::Cmp::new(self.core).render(area, buf);
+		}
+
+		if self.core.help.visible {
+			help::Help::new(self.core).render(area, buf);
 		}
 
 		if self.core.which.active {

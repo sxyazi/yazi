@@ -4,6 +4,7 @@ use yazi_core::{Ctx, which::WhichOpt};
 use yazi_macro::succ;
 use yazi_parser::{app::PressForm, spark::SparkKind};
 use yazi_shared::{Layer, data::Data};
+use yazi_term::event::KeyEvent;
 
 use crate::{Actor, act};
 
@@ -17,9 +18,7 @@ impl Actor for Press {
 	fn act(cx: &mut Ctx, PressForm { key }: Self::Form) -> Result<Data> {
 		use Layer::*;
 
-		if cx.help.r#type(&key)? {
-			succ!();
-		} else if cx.input.r#type(&key)? {
+		if Self::r#type(cx, &key)? {
 			succ!();
 		}
 
@@ -43,6 +42,14 @@ impl Actor for Press {
 }
 
 impl Press {
+	fn r#type(cx: &mut Ctx, key: &KeyEvent) -> Result<bool> {
+		match cx.layer() {
+			Layer::Help => cx.help.r#type(key),
+			Layer::Input | Layer::Cmp => cx.input.r#type(key),
+			_ => Ok(false),
+		}
+	}
+
 	fn matches(cx: &mut Ctx, key: Key, src: Layer, dst: Layer) -> Option<Data> {
 		let chords = KEYMAP.chords(src);
 		let chord = chords.iter().find(|c| c.on.first() == Some(&key))?;

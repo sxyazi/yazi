@@ -26,18 +26,31 @@ yazi-shim     = { path = "../yazi-shim", version = "26.9.1" }
 yazi-term     = { path = "../yazi-term", version = "26.9.1" }
 yazi-tty      = { path = "../yazi-tty", version = "26.9.1" }
 yazi-version  = { path = "../yazi-version", version = "26.9.1" }
+yazi-vfs      = { path = "../yazi-vfs", version = "26.9.1" }
 
 # External dependencies
-anyhow        = { workspace = true }
-clap          = { workspace = true }
-clap_complete = { workspace = true }
-hashbrown     = { workspace = true }
-regex         = { workspace = true }
-serde         = { workspace = true }
-serde_json    = { workspace = true }
-tokio         = { workspace = true }
-toml          = { workspace = true }
-twox-hash     = { workspace = true }
+anyhow           = { workspace = true }
+bstr             = { workspace = true }
+clap             = { workspace = true }
+clap_complete    = { workspace = true }
+hashbrown        = { workspace = true }
+percent-encoding = { workspace = true }
+regex            = { workspace = true }
+serde            = { workspace = true }
+serde_json       = { workspace = true }
+strum            = { workspace = true }
+tokio            = { workspace = true }
+toml             = { workspace = true }
+twox-hash        = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14.3", features = [ "backend", "file_chooser" ] }
+dirs  = { workspace = true }
+url   = "2.5.9"
+zbus  = { version = "6.11.0", default-features = false, features = [ "tokio" ] }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101.0"
 
 [[bin]]
 name = "ya"

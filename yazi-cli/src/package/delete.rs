@@ -1,9 +1,10 @@
 use anyhow::{Context, Result};
 use yazi_fs::{engine::{Engine, local::Local}, ok_or_not_found};
 use yazi_macro::outln;
+use yazi_vfs::maybe_exists;
 
 use super::Dependency;
-use crate::shared::{maybe_exists, remove_sealed};
+use crate::shared::remove_sealed;
 
 impl Dependency {
 	pub(super) async fn delete(&self, discard: bool) -> Result<()> {

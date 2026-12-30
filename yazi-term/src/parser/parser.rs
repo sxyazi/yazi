@@ -1,5 +1,6 @@
-use std::{collections::VecDeque, mem, num::NonZeroU8, str, time::{Duration, Instant}};
+use std::{collections::VecDeque, mem, num::NonZeroU8, time::{Duration, Instant}};
 
+use bstr::ByteSlice;
 use yazi_shim::utf8::utf8_char_width;
 
 use super::state::State;
@@ -326,7 +327,7 @@ impl Parser {
 			return self.state = State::Utf8(NonZeroU8::new(remaining.get() - 1).unwrap());
 		}
 
-		if let Ok(s) = str::from_utf8(&self.seq)
+		if let Ok(s) = self.seq.to_str()
 			&& let Some(c) = s.chars().next()
 		{
 			self.emit_key(KeyEvent::new(KeyCode::Char(c), Modifiers::for_char(c)));
@@ -347,7 +348,7 @@ impl Parser {
 		}
 
 		// seq = [ESC, …utf8_bytes…]
-		if let Ok(s) = str::from_utf8(&self.seq[1..])
+		if let Ok(s) = self.seq[1..].to_str()
 			&& let Some(c) = s.chars().next()
 		{
 			self.emit_key(KeyEvent::new(KeyCode::Char(c), Modifiers::ALT | Modifiers::for_char(c)));

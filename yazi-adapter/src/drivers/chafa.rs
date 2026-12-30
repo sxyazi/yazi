@@ -2,6 +2,7 @@ use std::{io::Write, path::PathBuf, process::Stdio};
 
 use ansi_to_tui::IntoText;
 use anyhow::{Result, anyhow, bail};
+use bstr::ByteSlice;
 use ratatui_core::layout::Rect;
 use tokio::process::Command;
 use yazi_config::THEME;
@@ -46,7 +47,7 @@ impl Chafa {
 			bail!("chafa returned no output");
 		}
 
-		let lines: Vec<_> = output.stdout.split(|&b| b == b'\n').collect();
+		let lines: Vec<_> = output.stdout.split_str(b"\n").collect();
 		let Ok(Some(first)) = lines[0].to_text().map(|mut t| t.lines.pop()) else {
 			bail!("failed to parse chafa output");
 		};

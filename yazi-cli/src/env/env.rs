@@ -1,12 +1,12 @@
-use std::{env, ffi::OsStr, fmt::Write, path::Path, process::Command};
+use std::{env, ffi::OsStr, fmt::Write, fs, path::Path, process::Command};
 
 use anyhow::Result;
+use bstr::ByteSlice;
 use regex::regex;
 use yazi_adapter::drivers::Drivers;
 use yazi_config::{YAZI, build_flavor};
 use yazi_emulator::{Brand, Emulator, Mux};
-use yazi_fs::Xdg;
-use yazi_shared::timestamp_us;
+use yazi_fs::{Xdg, temp_file};
 use yazi_shim::OptionExt;
 use yazi_term::TERM;
 
@@ -129,18 +129,18 @@ impl Env {
 		match Command::new("yazi").arg("--version").output() {
 			Ok(out) if out.status.success() => {
 				let s = if out.stdout.is_empty() { out.stderr } else { out.stdout };
-				let s = String::from_utf8_lossy(&s);
+				let s = s.to_str_lossy();
 				let s = s.trim();
 				s.trim_prefix("Yazi\n").to_owned()
 			}
-			Ok(out) => format!("{:?}, {:?}", out.status, String::from_utf8_lossy(&out.stderr)),
+			Ok(out) => format!("{:?}, {:?}", out.status, out.stderr.to_str_lossy()),
 			Err(e) => format!("{e}"),
 		}
 	}
 
 	fn config_state(name: &str) -> String {
 		let p = Xdg::config_dir().join(name);
-		match std::fs::read_to_string(&p) {
+		match fs::read_to_string(&p) {
 			Ok(s) if s.is_empty() => format!("{} (empty)", p.display()),
 			Ok(s) if s.trim().is_empty() => format!("{} (whitespaces)", p.display()),
 			Ok(s) => format!("{} ({} chars)", p.display(), s.chars().count()),
@@ -151,13 +151,13 @@ impl Env {
 	fn dep_version(name: impl AsRef<OsStr>, arg: &str) -> String {
 		match Command::new(&name).arg(arg).output() {
 			Ok(out) if out.status.success() => {
-				let line =
-					String::from_utf8_lossy(&if out.stdout.is_empty() { out.stderr } else { out.stdout })
-						.trim()
-						.lines()
-						.next()
-						.unwrap_or_default()
-						.to_owned();
+				let line = (if out.stdout.is_empty() { out.stderr } else { out.stdout })
+					.to_str_lossy()
+					.trim()
+					.lines()
+					.next()
+					.unwrap_or_default()
+					.to_owned();
 
 				regex!(r"\d+\.\d+(\.\d+-\d+|\.\d+|\b)")
 					.find(&line)
@@ -165,22 +165,24 @@ impl Env {
 					.owned()
 					.unwrap_or(line)
 			}
-			Ok(out) => format!("{:?}, {:?}", out.status, String::from_utf8_lossy(&out.stderr)),
+			Ok(out) => format!("{:?}, {:?}", out.status, out.stderr.to_str_lossy()),
 			Err(e) => format!("{e}"),
 		}
 	}
 
 	fn file1_output() -> String {
-		use std::io::Write;
+		let p = match temp_file(&env::temp_dir()) {
+			Ok(p) => p,
+			Err(e) => return e.to_string(),
+		};
 
-		let p = env::temp_dir().join(format!(".yazi-debug-{}.tmp", timestamp_us()));
-		std::fs::File::create_new(&p).map(|mut f| f.write_all(b"Hello, World!")).ok();
+		if let Err(e) = fs::write(&*p, b"Hello, World!") {
+			return e.to_string();
+		}
 
 		let program = env::var_os("YAZI_FILE_ONE").unwrap_or("file".into());
-		match Command::new(program).args(["-bL", "--mime-type", "--"]).arg(&p).output() {
-			Ok(out) => {
-				String::from_utf8_lossy(&out.stdout).trim().lines().next().unwrap_or_default().to_owned()
-			}
+		match Command::new(program).args(["-bL", "--mime-type", "--"]).arg(&*p).output() {
+			Ok(out) => out.stdout.to_str_lossy().trim().lines().next().unwrap_or_default().to_owned(),
 			Err(e) => format!("{e}"),
 		}
 	}

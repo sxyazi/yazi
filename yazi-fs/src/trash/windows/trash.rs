@@ -1,12 +1,13 @@
 use std::{env, ffi::OsStr, fs, io::{self, ErrorKind, Read}, mem::DropGuard, path::{Path, PathBuf}, time::Duration};
 
+use bstr::ByteSlice;
 use windows::{Win32::{Foundation::*, System::Com::*, UI::Shell::*}, core::PCWSTR};
 use yazi_binding::time::Time;
 use yazi_ffi::Com;
-use yazi_shim::{OsStrExt2, ToWide, bytes::BytesExt, path::OsPathExt, wtf8::FromWtf8};
+use yazi_shim::{OsStrExt2, ToWide, path::OsPathExt, wtf8::FromWtf8};
 
 use super::{super::{TrashEntries, TrashEntry, TrashId}, shell_item::ShellItem, trash_sig::TrashSig};
-use crate::{file::File, stat::Stat, unique_dir};
+use crate::{file::File, stat::Stat, temp_dir};
 
 thread_local! {
 	static COM: io::Result<Com> = Com::new();
@@ -28,11 +29,9 @@ impl Trash {
 			return Err(io::Error::new(ErrorKind::InvalidInput, "invalid trash original path"));
 		}
 
-		let tmp =
-			unique_dir(env::temp_dir().join(format!(".yazi-trash-{:016x}", rand::random::<u64>())))?;
-		let tmp = DropGuard::new(tmp, |p| _ = fs::remove_dir_all(p));
-
+		let tmp = temp_dir(&env::temp_dir())?;
 		let path = tmp.join(name);
+
 		if stat.is_dir_like() {
 			fs::create_dir(&path)?;
 		} else {
@@ -176,7 +175,7 @@ impl Trash {
 			return Err(io::Error::new(ErrorKind::InvalidInput, "invalid recycle bin item path"));
 		};
 
-		let name = name.as_encoded_bytes().replace_seq_once(b"$R", b"$I");
+		let name = name.as_encoded_bytes().replacen(b"$R", b"$I", 1);
 		Ok(entry.backing.with_file_name(OsStr::from_wtf8(&name).expect("valid WTF-8")))
 	}
 

@@ -4,9 +4,9 @@ use mlua::{AnyUserData, UserData, UserDataFields};
 use yazi_shim::mlua::UserDataFieldsExt;
 use yazi_widgets::input::InputArc;
 
-use super::{Lives, PtrCell};
+use super::Lives;
 
-pub(super) struct InputAlt(PtrCell<InputArc>);
+pub(super) struct InputAlt(InputArc);
 
 impl Deref for InputAlt {
 	type Target = InputArc;
@@ -15,8 +15,8 @@ impl Deref for InputAlt {
 }
 
 impl InputAlt {
-	pub(super) fn make(inner: &InputArc) -> mlua::Result<AnyUserData> {
-		Lives::scoped_userdata(Self(inner.into()))
+	pub(super) fn make(inner: InputArc) -> mlua::Result<AnyUserData> {
+		Lives::scoped_userdata(Self(inner))
 	}
 }
 

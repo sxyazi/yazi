@@ -9,14 +9,6 @@ pub async fn must_exists(path: impl AsRef<Path>) -> bool {
 	Local::regular(&path).lstat().await.is_ok()
 }
 
-#[inline]
-pub async fn maybe_exists(path: impl AsRef<Path>) -> bool {
-	match Local::regular(&path).lstat().await {
-		Ok(_) => true,
-		Err(e) => e.kind() != std::io::ErrorKind::NotFound,
-	}
-}
-
 pub async fn copy_and_seal(from: &Path, to: &Path) -> io::Result<()> {
 	let b = Local::regular(from).read().await?;
 	ok_or_not_found!(remove_sealed(to).await);

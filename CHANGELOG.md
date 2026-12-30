@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 - Compress files ([#4477])
 - Rclone integration ([#4383])
 - Archive extraction progress ([#4431])
+- Yazi as the default desktop file manager on Linux/macOS/Windows ([#4592])
 - Drag and drop over SSH ([#4543])
 - Autocomplete VFS URLs and package IDs ([#4464], [#4535])
 - Custom border shape ([#4439])
@@ -60,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 
 - Deprecate `fs.cha()` and `File.cha` in favor of `fs.stat()` and `File.stat` to align with OS terminology ([#4359])
 - Deprecate `fs.unique()`, `fs.create()`, `fs.remove()`, and `fs.read_dir()` V1 ([#4483])
+- Deprecate legacy `--chooser-file` values in favor of explicit prefixes ([#4581])
 - Deprecate `__pairs()` metamethod of `mgr::Yanked`, `tab::Selected`, and `@yank` DDS event ([#4494])
 - Deprecate `ui.Border:type()` in favor of `ui.Border:set()` ([#4439])
 - Deprecate the options table in `ui.truncate(text, opts)` ([#4570])
@@ -1964,3 +1966,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 [#4574]: https://github.com/sxyazi/yazi/pull/4574
 [#4576]: https://github.com/sxyazi/yazi/pull/4576
 [#4579]: https://github.com/sxyazi/yazi/pull/4579
+[#4581]: https://github.com/sxyazi/yazi/pull/4581
+[#4592]: https://github.com/sxyazi/yazi/pull/4592

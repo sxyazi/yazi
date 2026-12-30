@@ -37,14 +37,11 @@ impl Input {
 		snap.mode = InputMode::Normal;
 
 		let start = snap.idx(snap.cursor).unwrap();
-		let mut it = snap.value[start..].char_indices();
-		match (it.next(), it.next()) {
-			(None, _) => {}
-			(Some(_), None) => snap.value.replace_range(start..snap.len(), &s),
-			(Some(_), Some((len, _))) => snap.value.replace_range(start..start + len, &s),
+		if let Some(c) = snap.value[start..].chars().next() {
+			snap.value.replace_range(start..start + c.len_utf8(), &s);
 		}
 
-		self.snaps.tag(self.size.width as usize).then(|| self.flush_all());
+		self.snaps.tag(self.width()).then(|| self.flush_all());
 		succ!(render!());
 	}
 }

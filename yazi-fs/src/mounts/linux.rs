@@ -1,6 +1,7 @@
 use std::{borrow::Cow, ffi::{OsStr, OsString}, fs, os::unix::{ffi::{OsStrExt, OsStringExt}, fs::MetadataExt}};
 
 use anyhow::{Context, Result};
+use bstr::ByteSlice;
 use hashbrown::{HashMap, HashSet};
 use rustix::{io, net::{self, AddressFamily, SocketFlags, SocketType, netlink::{KOBJECT_UEVENT, SocketAddrNetlink}}};
 use tokio::{io::{Interest, unix::AsyncFd}, join, task};
@@ -51,7 +52,7 @@ impl Partitions {
 				refresh |= match result {
 					Err(_) => break,
 					Ok(Ok(len)) => {
-						len == buf.len() || buf[..len].split(|&b| b == 0).any(|s| s == b"SUBSYSTEM=block")
+						len == buf.len() || buf[..len].split_str(b"\0").any(|s| s == b"SUBSYSTEM=block")
 					}
 					Ok(Err(e)) if e.raw_os_error() == Some(libc::ENOBUFS) => true,
 					Ok(Err(e)) => return Err(e.into()),

@@ -1,6 +1,8 @@
 use core::str;
 use std::borrow::Cow;
 
+use bstr::ByteSlice;
+
 pub trait Transliterator {
 	fn transliterate(&self) -> Cow<'_, str>;
 }
@@ -19,17 +21,11 @@ impl Transliterator for &[u8] {
 		out.reserve_exact(self.len() | 15);
 		out.push_str(unsafe { str::from_utf8_unchecked(ascii) });
 
-		for chunk in self[ascii.len()..].utf8_chunks() {
-			for c in chunk.valid().chars() {
-				if let Some(s) = super::lookup(c) {
-					out.push_str(s);
-				} else {
-					out.push(c);
-				}
-			}
-
-			if !chunk.invalid().is_empty() {
-				out.push('\u{FFFD}');
+		for c in self[ascii.len()..].chars() {
+			if let Some(s) = super::lookup(c) {
+				out.push_str(s);
+			} else {
+				out.push(c);
 			}
 		}
 		Cow::Owned(out)

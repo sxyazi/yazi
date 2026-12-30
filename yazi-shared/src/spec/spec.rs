@@ -3,6 +3,7 @@ use std::{borrow::Cow, ops::Deref};
 use anyhow::{Result, anyhow, ensure};
 use percent_encoding::percent_decode;
 use serde::Deserialize;
+use yazi_shim::bytes::BytesExt;
 
 use crate::{auth::{Auth, AuthArc, AuthKind, Scheme, View}, domain::Domain, path::{PathCow, PathKind, PathLike}, spec::ParsedSpec, url::Url, wire::Wire};
 
@@ -58,7 +59,7 @@ impl Spec {
 		bytes: &'a [u8],
 		skip: &mut usize,
 	) -> Result<(Domain<'a>, Option<usize>, Option<usize>)> {
-		let (param, rest) = bytes.split_once(|&b| b == b'/').unwrap_or((bytes, &[]));
+		let (param, rest) = bytes.split_byte_once(b'/').unwrap_or((bytes, &[]));
 		*skip += bytes.len() - rest.len();
 
 		let (domain, uri, urn) = Self::decode_ports(param)?;
@@ -89,7 +90,7 @@ impl Spec {
 	) -> Result<(PathCow<'a>, AuthArc)> {
 		ensure!(bytes.first() == Some(&b'@'), "Hub URL requires an `@` parent marker");
 		let (domains, path) = bytes[1..]
-			.split_once(|&b| b == b'/')
+			.split_byte_once(b'/')
 			.ok_or_else(|| anyhow!("Hub URL requires a path delimiter"))?;
 
 		let path = Self::decode_path(PathKind::Os, tilde, path)?;
@@ -123,7 +124,7 @@ impl Spec {
 	) -> Result<(PathCow<'a>, AuthArc)> {
 		ensure!(bytes.first() == Some(&b'@'), "View URL requires an `@` metadata marker");
 		let (meta, path) = bytes[1..]
-			.split_once(|&b| b == b'/')
+			.split_byte_once(b'/')
 			.ok_or_else(|| anyhow!("View URL requires a path delimiter"))?;
 
 		let meta: Cow<[u8]> = percent_decode(meta).into();

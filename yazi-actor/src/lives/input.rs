@@ -1,10 +1,8 @@
 use std::ops::Deref;
 
 use mlua::{AnyUserData, UserData, UserDataFields};
-use yazi_shim::mlua::UserDataFieldsExt;
 
-use super::{Lives, PtrCell};
-use crate::lives::InputAlt;
+use super::{InputAlt, Lives, PtrCell};
 
 pub(super) struct Input {
 	inner: PtrCell<yazi_core::input::Input>,
@@ -24,6 +22,6 @@ impl Input {
 
 impl UserData for Input {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
-		fields.add_cached_field("alt", |_, me| me.alt.as_ref().map(InputAlt::make).transpose());
+		fields.add_field_method_get("alt", |_, me| me.alt().map(InputAlt::make).transpose());
 	}
 }

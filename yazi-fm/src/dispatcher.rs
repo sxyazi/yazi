@@ -2,8 +2,8 @@ use anyhow::Result;
 use yazi_actor::act;
 use yazi_core::Ctx;
 use yazi_macro::{emit, warn};
-use yazi_shared::event::{ActionCow, Event};
-use yazi_term::event::{ClipboardEvent, DndEvent, Event as TermEvent, KeyEvent, MouseEvent};
+use yazi_shared::{Layer, event::{ActionCow, Event}};
+use yazi_term::event::{ClipboardEvent, DndEvent, Event as TermEvent, KeyEvent, MouseEvent, Report};
 
 use crate::{Executor, app::App};
 
@@ -29,7 +29,7 @@ impl<'a> Dispatcher<'a> {
 			Event::Term(TermEvent::Report(report)) => self.dispatch_report(report),
 		};
 
-		if let Err(e) = &result {
+		if let Err(e) = result {
 			warn!("Event dispatch error: {e:?}");
 		}
 	}
@@ -81,7 +81,9 @@ impl<'a> Dispatcher<'a> {
 	}
 
 	fn dispatch_paste(&mut self, str: String) -> Result<()> {
-		if let Some(mut guard) = self.app.core.input.lock_mut() {
+		if let Layer::Input | Layer::Cmp = self.app.core.layer()
+			&& let Some(mut guard) = self.app.core.input.lock_mut()
+		{
 			guard.feed(str.into())?;
 		}
 		Ok(())
@@ -97,7 +99,7 @@ impl<'a> Dispatcher<'a> {
 		act!(app:clipboard, cx, clip).map(drop)
 	}
 
-	fn dispatch_report(&mut self, report: yazi_term::event::Report) -> Result<()> {
+	fn dispatch_report(&mut self, report: Report) -> Result<()> {
 		let cx = &mut Ctx::active(&mut self.app.core);
 		act!(app:report, cx, report).map(drop)
 	}

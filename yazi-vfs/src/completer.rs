@@ -1,6 +1,7 @@
 use std::{io, path};
 
 use anyhow::{Context, Result, bail};
+use bstr::ByteSlice;
 use either::Either;
 use yazi_config::VFS;
 use yazi_fs::{engine::{DirReader, FileHolder}, path::clean_url};
@@ -44,7 +45,7 @@ impl<'a> Completer<'a> {
 		if parsed.has_scheme() && !parsed.rest().contains(&b'/') {
 			return Ok((
 				CmpKey::Authorities(parsed.scheme),
-				self.input.replace_seq_once(b"~://", b"://").into(),
+				self.input.replacen(b"~://", b"://", 1).into(),
 			));
 		}
 
@@ -93,7 +94,7 @@ impl<'a> Completer<'a> {
 
 		let parent = key.parent()?;
 		if parent.is_regular()
-			&& self.input.split_seq_once(b"://").is_none()
+			&& !self.input.contains_seq(b"://")
 			&& let Some(prefix) = Self::plain(prefix)
 			&& let Some(name) = Self::plain(item.name.encoded_bytes())
 		{
@@ -240,7 +241,7 @@ impl<'a> Completer<'a> {
 	}
 
 	fn plain(bytes: &[u8]) -> Option<&str> {
-		str::from_utf8(bytes).ok().filter(|s| !s.bytes().any(|b| b.is_ascii_control()))
+		bytes.to_str().ok().filter(|s| !s.bytes().any(|b| b.is_ascii_control()))
 	}
 }
 

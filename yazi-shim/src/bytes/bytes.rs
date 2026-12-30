@@ -1,20 +1,25 @@
 use std::fmt::{self, Display};
 
 pub trait BytesExt {
+	fn contains_seq(&self, needle: &[u8]) -> bool;
+
 	fn display(&self) -> impl Display;
 
 	fn kebab_cased(&self) -> bool;
 
 	fn non_empty(&self) -> Option<&[u8]>;
 
-	fn replace_seq_once(&self, from: &[u8], to: &[u8]) -> Vec<u8>;
-
 	fn snake_cased(&self) -> bool;
+
+	fn split_byte_once(&self, byte: u8) -> Option<(&[u8], &[u8])>;
 
 	fn split_seq_once(&self, sep: &[u8]) -> Option<(&[u8], &[u8])>;
 }
 
 impl BytesExt for [u8] {
+	#[inline]
+	fn contains_seq(&self, needle: &[u8]) -> bool { memchr::memmem::find(self, needle).is_some() }
+
 	fn display(&self) -> impl Display {
 		fmt::from_fn(|f| {
 			for chunk in self.utf8_chunks() {
@@ -33,14 +38,17 @@ impl BytesExt for [u8] {
 
 	fn non_empty(&self) -> Option<&[u8]> { (!self.is_empty()).then_some(self) }
 
-	fn replace_seq_once(&self, from: &[u8], to: &[u8]) -> Vec<u8> {
-		self.split_seq_once(from).map_or_else(|| self.to_vec(), |(a, b)| [a, to, b].concat())
-	}
-
 	fn snake_cased(&self) -> bool {
 		self.iter().all(|&b| matches!(b, b'0'..=b'9' | b'a'..=b'z' | b'_'))
 	}
 
+	#[inline]
+	fn split_byte_once(&self, byte: u8) -> Option<(&[u8], &[u8])> {
+		let i = memchr::memchr(byte, self)?;
+		Some((&self[..i], &self[i + 1..]))
+	}
+
+	#[inline]
 	fn split_seq_once(&self, sep: &[u8]) -> Option<(&[u8], &[u8])> {
 		let idx = memchr::memmem::find(self, sep)?;
 		let (a, b) = self.split_at(idx);

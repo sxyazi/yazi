@@ -1,18 +1,20 @@
-use std::{ops::Deref, sync::Arc};
+use std::{cell::RefCell, ops::Deref, sync::Arc};
 
 use mlua::{AnyUserData, IntoLua, Lua, MetaMethod, Table, UserData, UserDataMethods, Value};
-use parking_lot::Mutex;
-use ratatui_core::widgets::Widget;
+use parking_lot::{ArcMutexGuard, Mutex, RawMutex};
+use ratatui_core::{buffer::Buffer, layout::Rect, widgets::Widget};
 use yazi_binding::{elements::{Area, Spatial}, impl_area_method};
 
 use crate::input::{Input, InputEvent, InputOpt, InputStyles};
 
-#[derive(Clone, Debug, Default)]
+thread_local! {
+	static FOCUSED: RefCell<Option<InputArc>> = const { RefCell::new(None) };
+}
+
+#[derive(Clone, Debug)]
 pub struct InputArc {
 	area:  Area,
 	inner: Arc<Mutex<Input>>,
-
-	pub focus: bool,
 }
 
 impl Deref for InputArc {
@@ -35,11 +37,19 @@ impl InputArc {
 		input.set_metatable(Some(lua.create_table_from([(MetaMethod::Call.name(), new)])?))?;
 		input.into_lua(lua)
 	}
+
+	pub fn has_focus() -> bool { FOCUSED.with_borrow(Option::is_some) }
+
+	pub fn focused() -> Option<Self> { FOCUSED.with_borrow(Clone::clone) }
+
+	pub fn lock_focused() -> Option<ArcMutexGuard<RawMutex, Input>> {
+		FOCUSED.with_borrow(|current| current.as_deref().map(Mutex::lock_arc))
+	}
 }
 
 impl From<Input> for InputArc {
 	fn from(input: Input) -> Self {
-		Self { inner: Arc::new(Mutex::new(input)), ..Default::default() }
+		Self { area: Default::default(), inner: Arc::new(Mutex::new(input)) }
 	}
 }
 
@@ -58,11 +68,8 @@ impl Spatial for InputArc {
 }
 
 impl Widget for &InputArc {
-	fn render(self, rect: ratatui_core::layout::Rect, buf: &mut ratatui_core::buffer::Buffer)
-	where
-		Self: Sized,
-	{
-		let mut guard = self.inner.lock();
+	fn render(self, rect: Rect, buf: &mut Buffer) {
+		let mut guard = self.lock();
 		guard.repos(rect);
 		guard.render(rect, buf)
 	}
@@ -72,9 +79,16 @@ impl UserData for InputArc {
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
 		impl_area_method!(methods);
 
-		methods.add_function("focus", |lua, (ud, focus): (AnyUserData, bool)| {
-			ud.borrow_mut::<Self>()?.focus = focus;
-			ud.into_lua(lua)
+		methods.add_function("focus", |_, (ud, focus): (AnyUserData, bool)| {
+			let input = ud.borrow::<Self>()?;
+			FOCUSED.with_borrow_mut(|current| {
+				if focus {
+					*current = Some(input.clone());
+				} else {
+					current.take_if(|a| Arc::ptr_eq(a, &input));
+				}
+			});
+			Ok(ud)
 		});
 	}
 }

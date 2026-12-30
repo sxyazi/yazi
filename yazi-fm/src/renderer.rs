@@ -2,33 +2,21 @@ use mlua::{ObjectLike, Table};
 use ratatui_core::{buffer::Buffer, layout::Rect};
 use yazi_core::Core;
 use yazi_plugin::LUA;
-use yazi_widgets::{Renderable, Renderables};
+use yazi_widgets::Renderables;
 
 pub(super) struct Renderer<'a> {
-	core:        &'a mut Core,
-	component:   &'a str,
-	constructor: &'a str,
-	redrawer:    &'a str,
-	focusless:   bool,
+	core:      &'a Core,
+	component: &'a str,
+	redrawer:  &'a str,
 }
 
 impl<'a> Renderer<'a> {
-	pub(super) fn new(core: &'a mut Core, component: &'a str) -> Self {
-		Self { core, component, constructor: "new", redrawer: "redraw", focusless: false }
-	}
-
-	pub(super) fn with_constructor(mut self, constructor: &'a str) -> Self {
-		self.constructor = constructor;
-		self
+	pub(super) fn new(core: &'a Core, component: &'a str) -> Self {
+		Self { core, component, redrawer: "redraw" }
 	}
 
 	pub(super) fn with_redrawer(mut self, redrawer: &'a str) -> Self {
 		self.redrawer = redrawer;
-		self
-	}
-
-	pub(super) fn with_focusless(mut self, focusless: bool) -> Self {
-		self.focusless = focusless;
 		self
 	}
 
@@ -38,24 +26,11 @@ impl<'a> Renderer<'a> {
 		let value = LUA
 			.globals()
 			.raw_get::<Table>(self.component)?
-			.call_method::<Table>(self.constructor, area)?
+			.call_method::<Table>("new", area)?
 			.call_method(self.redrawer, ())?;
 
-		if !self.focusless {
-			self.core.input.alt = None;
-		}
+		Renderables::reduce(value, |element| element.render_with(buf, |p| self.core.mgr.area(p)));
 
-		Renderables::reduce(value, |element| {
-			if let Renderable::Input(input) = &element
-				&& !self.focusless
-				&& input.focus
-			{
-				self.core.input.alt = Some(input.clone());
-			}
-
-			element.render_with(buf, |p| self.core.mgr.area(p));
-		});
-
-		Ok::<_, mlua::Error>(())
+		Ok(())
 	}
 }

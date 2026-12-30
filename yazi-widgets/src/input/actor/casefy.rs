@@ -17,12 +17,11 @@ impl Input {
 		let Range { start, end } = snap.idx(range.start)..snap.idx(range.end);
 
 		let (start, end) = (start.unwrap(), end.unwrap());
-		let casefied = opt.transform(&snap.value[start..end]);
+		opt.transform(&mut snap.value[start..end]);
 
-		snap.value.replace_range(start..end, &casefied);
 		snap.op = InputOp::None;
 		snap.cursor = range.start;
-		self.snaps.tag(self.size.width as usize).then(|| self.flush_all());
+		self.snaps.tag(self.width()).then(|| self.flush_all());
 
 		act!(r#move, self)?;
 		succ!(render!());
