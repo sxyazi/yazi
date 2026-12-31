@@ -6,6 +6,8 @@ use yazi_shared::event::{ActionCow, FromAction};
 pub struct CloseForm {
 	#[serde(default)]
 	pub submit: bool,
+	#[serde(alias = "0")]
+	pub index:  Option<usize>,
 }
 
 impl<C> FromAction<C> for CloseForm {
@@ -13,7 +15,7 @@ impl<C> FromAction<C> for CloseForm {
 }
 
 impl From<bool> for CloseForm {
-	fn from(submit: bool) -> Self { Self { submit } }
+	fn from(submit: bool) -> Self { Self { submit, index: None } }
 }
 
 impl FromLua for CloseForm {

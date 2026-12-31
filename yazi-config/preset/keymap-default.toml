@@ -228,6 +228,16 @@ keymap = [
 	{ on = "<Up>",   run = "arrow prev", desc = "Previous option" },
 	{ on = "<Down>", run = "arrow next", desc = "Next option" },
 
+	{ on = "1", run = "close 0 --submit", desc = "Select first option" },
+	{ on = "2", run = "close 1 --submit", desc = "Select second option" },
+	{ on = "3", run = "close 2 --submit", desc = "Select third option" },
+	{ on = "4", run = "close 3 --submit", desc = "Select fourth option" },
+	{ on = "5", run = "close 4 --submit", desc = "Select fifth option" },
+	{ on = "6", run = "close 5 --submit", desc = "Select sixth option" },
+	{ on = "7", run = "close 6 --submit", desc = "Select seventh option" },
+	{ on = "8", run = "close 7 --submit", desc = "Select eighth option" },
+	{ on = "9", run = "close 8 --submit", desc = "Select ninth option" },
+
 	# Help
 	{ on = "~",    run = "help", desc = "Open help" },
 	{ on = "<F1>", run = "help", desc = "Open help" },

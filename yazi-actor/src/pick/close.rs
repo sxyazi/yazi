@@ -15,8 +15,12 @@ impl Actor for Close {
 
 	fn act(cx: &mut Ctx, form: Self::Form) -> Result<Data> {
 		let pick = &mut cx.pick;
+		if form.index.is_some_and(|i| i >= pick.items.len()) {
+			succ!();
+		}
+
 		if let Some(cb) = pick.callback.take() {
-			_ = cb.send(if form.submit { Some(pick.cursor) } else { None });
+			_ = cb.send(form.submit.then_some(form.index.unwrap_or(pick.cursor)));
 		}
 
 		pick.cursor = 0;

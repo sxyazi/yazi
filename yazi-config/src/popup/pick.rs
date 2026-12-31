@@ -7,9 +7,10 @@ use crate::popup::PickCfg;
 #[derive(Deserialize, DeserializeOver, DeserializeOver2)]
 pub struct Pick {
 	// open
-	open_title:  String,
-	open_origin: Origin,
-	open_offset: Offset,
+	open_title:       String,
+	open_origin:      Origin,
+	open_offset:      Offset,
+	pub line_numbers: bool,
 }
 
 impl Pick {
