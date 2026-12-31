@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use mlua::{AnyUserData, LuaSerdeExt, UserData, UserDataFields};
 use yazi_scheduler::Progress;
-use yazi_shim::mlua::{SER_OPT, UserDataFieldsExt};
+use yazi_shim::mlua::{CacheableFields, SER_OPT};
 
 use super::{Lives, PtrCell};
 
@@ -24,6 +24,8 @@ impl TaskSnap {
 
 impl UserData for TaskSnap {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("title", |lua, me| lua.create_string(&me.title));
 		fields.add_cached_field("prog", |lua, me| lua.to_value_with(&me.prog, SER_OPT));
 

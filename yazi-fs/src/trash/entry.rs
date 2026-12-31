@@ -2,11 +2,11 @@
 use std::ffi::OsString;
 use std::{ffi::OsStr, fs, io, ops::Deref, path::{Path, PathBuf}};
 
-use mlua::{AnyUserData, ExternalResult, FromLua, Lua, UserData, UserDataFields, UserDataMethods, Value};
+use mlua::{AnyUserData, ExternalResult, FromLua, IntoLua, Lua, UserData, UserDataFields, UserDataMethods, Value};
 use tokio::task::spawn_blocking;
 use yazi_binding::time::Time;
-use yazi_shared::{path::{PathBufDyn, PathOpt}, url::UrlBuf};
-use yazi_shim::{fs::Error, mlua::UserDataFieldsExt};
+use yazi_shared::{path::{PathBufDyn, PathOpt}, strand::AsStrand, url::UrlBuf};
+use yazi_shim::{fs::Error, mlua::CacheableFields};
 
 use super::{TrashId, TrashStat};
 use crate::{file::{File, FileExtra}, stat::{Stat, StatType}};
@@ -111,14 +111,14 @@ impl FromLua for TrashEntry {
 
 impl UserData for TrashEntry {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
-		fields.add_cached_field("key", |lua, me| lua.create_string(me.key().as_encoded_bytes()));
-		fields.add_cached_field("top", |lua, me| {
-			lua.create_string(me.top().as_os_str().as_encoded_bytes())
-		});
+		let mut fields = CacheableFields::new(fields);
+
+		fields.add_cached_field("key", |lua, me| me.key().as_strand().into_lua(lua));
+		fields.add_cached_field("top", |lua, me| me.top().as_strand().into_lua(lua));
 		fields.add_cached_field("rel", |_, me| Ok(PathBufDyn::from(me.rel())));
-		fields.add_cached_field("name", |lua, me| lua.create_string(me.name().as_encoded_bytes()));
+		fields.add_cached_field("name", |lua, me| me.name().as_strand().into_lua(lua));
 		fields.add_cached_field("original", |_, me| Ok(me.original.to_dyn_path()));
-		fields.add_cached_field("backing", |_, me| Ok(PathBufDyn::Os(me.backing.clone())));
+		fields.add_cached_field("backing", |_, me| Ok(PathBufDyn::from(&me.backing)));
 	}
 
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {

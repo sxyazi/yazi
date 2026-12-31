@@ -7,7 +7,7 @@ use yazi_codegen::FromLuaOwned;
 use yazi_fs::{engine::{Attrs, Random}, file::File};
 use yazi_macro::impl_data_any;
 use yazi_shared::{id::Id, url::{AsUrl, Url, UrlBuf, UrlLike}};
-use yazi_shim::{fs::Error, mlua::UserDataFieldsExt};
+use yazi_shim::{fs::Error, mlua::CacheableFields};
 
 use super::FileCursor;
 use crate::VfsFile;
@@ -215,6 +215,8 @@ impl AsyncWrite for RwFile {
 
 impl UserData for RwFile {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("url", |_, me| Ok(me.to_url()));
 		fields.add_field_method_get("random", |_, me| Ok(me.random()));
 	}

@@ -1,7 +1,7 @@
 use std::mem;
 
 use mlua::{UserData, UserDataFields};
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use super::Status;
 
@@ -15,6 +15,8 @@ impl Output {
 
 impl UserData for Output {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("status", |_, me| Ok(Status::new(me.inner.status)));
 		fields.add_cached_field_mut("stdout", |lua, me| {
 			lua.create_external_string(mem::take(&mut me.inner.stdout))

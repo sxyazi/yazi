@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use mlua::{AnyUserData, UserData, UserDataFields};
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 use yazi_widgets::input::InputArc;
 
 use super::Lives;
@@ -22,6 +22,8 @@ impl InputAlt {
 
 impl UserData for InputAlt {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("value", |lua, me| lua.create_string(me.lock().value()));
 	}
 }

@@ -20,7 +20,8 @@ yazi-term   = { path = "../yazi-term", version = "26.9.1" }
 yazi-tty    = { path = "../yazi-tty", version = "26.9.1" }
 
 # External dependencies
-anyhow   = { workspace = true }
-arc-swap = { workspace = true }
-bstr     = { workspace = true }
-tokio    = { workspace = true }
+anyhow      = { workspace = true }
+arc-swap    = { workspace = true }
+bstr        = { workspace = true }
+parking_lot = { workspace = true }
+tokio       = { workspace = true }

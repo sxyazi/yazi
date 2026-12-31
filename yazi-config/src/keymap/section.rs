@@ -4,7 +4,7 @@ use hashbrown::HashSet;
 use mlua::{UserData, UserDataFields};
 use serde::Deserialize;
 use yazi_codegen::DeserializeOver2;
-use yazi_shim::{mlua::UserDataFieldsExt, toml::DeserializeOverHook};
+use yazi_shim::{mlua::CacheableFields, toml::DeserializeOverHook};
 
 use super::{Chord, Chords, Key};
 use crate::{keymap::ChordArc, mix};
@@ -48,6 +48,8 @@ impl DeserializeOverHook for KeymapSection {
 
 impl UserData for &'static KeymapSection {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("rules", |_, me| Ok(&me.keymap));
 	}
 }

@@ -1,7 +1,7 @@
 use std::{borrow::Cow, cmp::Ordering, ffi::{OsStr, OsString}, fmt::{self, Display}, hash::{Hash, Hasher}};
 
 use anyhow::Result;
-use yazi_shim::{OptionExt, bytes::BytesExt, wtf8::FromWtf8};
+use yazi_shim::{Ownable, bytes::BytesExt, wtf8::FromWtf8};
 
 use crate::strand::{AsStrand, StrandBuf, StrandCow, StrandError, StrandKind};
 
@@ -91,8 +91,10 @@ impl Hash for Strand<'_> {
 	fn hash<H: Hasher>(&self, state: &mut H) { self.encoded_bytes().hash(state); }
 }
 
-impl<'p> OptionExt<StrandBuf> for Option<Strand<'p>> {
-	fn owned(self) -> Option<StrandBuf> { self.map(Strand::to_owned) }
+impl Ownable for Strand<'_> {
+	type Owned = StrandBuf;
+
+	fn own(self) -> Self::Owned { self.to_owned() }
 }
 
 impl<'a> Strand<'a> {

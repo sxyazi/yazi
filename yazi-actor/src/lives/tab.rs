@@ -1,8 +1,8 @@
-use std::{borrow::Cow, ops::Deref};
+use std::ops::Deref;
 
-use mlua::{AnyUserData, UserData, UserDataFields, UserDataMethods};
+use mlua::{AnyUserData, IntoLua, UserData, UserDataFields, UserDataMethods};
 use yazi_shared::url::UrlRef;
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use super::{Finder, Folder, Mode, Preference, Preview, PtrCell, Selected, TabCache};
 
@@ -26,11 +26,10 @@ impl Tab {
 
 impl UserData for Tab {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("id", |_, me| Ok(me.id));
-		fields.add_cached_field("name", |lua, me| match me.name() {
-			Cow::Borrowed(s) => lua.create_string(s),
-			Cow::Owned(s) => lua.create_external_string(s),
-		});
+		fields.add_cached_field("name", |lua, me| me.name().into_lua(lua));
 
 		fields.add_static_field("mode", |_, me| Mode::make(&me.mode));
 		fields.add_static_field("pref", |_, me| Preference::make(&me.pref));

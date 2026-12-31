@@ -1,6 +1,7 @@
 use std::{fmt, time::Duration};
 
 use anyhow::{Result, bail};
+use parking_lot::Mutex;
 use tokio::{sync::Notify, time::{self, Instant, timeout_at}};
 use yazi_macro::{error, writef};
 use yazi_shared::id::{Id, Ids};
@@ -17,6 +18,7 @@ pub struct Probe {
 	pub id:   SyncCell<Id>,
 	deadline: SyncCell<Option<Instant>>,
 	notifier: Notify,
+	shm:      Mutex<RequestKgpShm>,
 }
 
 impl fmt::Debug for Probe {
@@ -38,6 +40,8 @@ impl Probe {
 		self.deadline.set(None);
 		self.notifier.notify_waiters();
 	}
+
+	pub(super) fn cleanup(&self) { *self.shm.lock() = Default::default(); }
 
 	pub fn pending(&self) -> Option<Instant> { self.deadline.get().filter(|&d| d > Instant::now()) }
 
@@ -103,16 +107,19 @@ impl Emulator {
 
 	pub(super) fn request(&self) -> Result<()> {
 		let mux = self.mux.get().is_some();
+		let shm = RequestKgpShm::new();
+
 		writef!(
 			TTY.writer(),
 			"{SaveCursor}{RequestColorScheme}{RequestBgColor}{RequestCursorBlink}{RequestCursorStyle}{}{}{}{RequestCellPixelSize}{ProbeClipboard}{RequestCsiU}{}{}{RestoreCursor}",
 			TmuxPassthrough(RequestXtVersion, mux),
 			TmuxPassthrough(RequestKgp, mux),
-			TmuxPassthrough(RequestKgpShm::new(), mux),
+			TmuxPassthrough(&shm, mux),
 			TmuxPassthrough(RequestDA1, mux),
 			EraseLine::BeforeCursor
 		)?;
 
+		*self.probe.shm.lock() = shm;
 		Ok(())
 	}
 }

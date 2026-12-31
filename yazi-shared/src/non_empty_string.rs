@@ -1,7 +1,7 @@
 use std::{borrow::Borrow, ffi::{OsStr, OsString}, fmt::{Debug, Display, Formatter}, ops::Deref};
 
 use serde::{Deserialize, Deserializer, Serialize};
-use yazi_shim::CompactString;
+use yazi_shim::{CompactString, OptionExt};
 
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
@@ -9,7 +9,7 @@ pub struct NonEmptyString(CompactString);
 
 impl NonEmptyString {
 	#[inline]
-	fn new(value: CompactString) -> Option<Self> { Some(Self(value)).filter(|s| !s.is_empty()) }
+	fn new(value: CompactString) -> Option<Self> { Some(value).non_empty().map(Self) }
 }
 
 impl Deref for NonEmptyString {

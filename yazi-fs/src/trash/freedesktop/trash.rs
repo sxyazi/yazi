@@ -4,7 +4,7 @@ use percent_encoding::percent_encode;
 use trash::os_limited;
 use yazi_binding::time::Time;
 use yazi_macro::ok_or_not_found;
-use yazi_shim::{OsStrExt2, Twox128, Uzers, path::OsPathExt};
+use yazi_shim::{OptionExt, OsStrExt2, Twox128, Uzers, path::OsPathExt};
 
 use super::{super::{TrashEntries, TrashEntry, TrashId, TrashStat}, trash_info::{ENCODE, TrashInfo}};
 use crate::{file::File, mounts::Partitions, stat::{Stat, StatSig}, unique_file};
@@ -27,9 +27,7 @@ impl Trash {
 		let original = parent.canonicalize_partial()?.join(original_name);
 		let home = [("XDG_DATA_HOME", "Trash"), ("HOME", ".local/share/Trash")]
 			.into_iter()
-			.find_map(|(key, suffix)| {
-				env::var_os(key).filter(|s| !s.is_empty()).map(|p| PathBuf::from(p).join(suffix))
-			})
+			.find_map(|(key, suffix)| env::var_os(key).non_empty().map(|p| PathBuf::from(p).join(suffix)))
 			.ok_or_else(|| io::Error::other("cannot determine trash directory"))?;
 
 		self.create_on_volume(&home, name, stat, &original)

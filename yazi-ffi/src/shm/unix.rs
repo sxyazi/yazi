@@ -1,13 +1,14 @@
-use std::{io::{self, ErrorKind}, ptr};
+use std::{fs::File, io::{self, ErrorKind, Write}, ptr};
 
-use rustix::{fs::{self, Mode}, mm::{self, MapFlags, ProtFlags}, shm::{self, OFlags}};
+use rustix::{fs::{Mode, ftruncate}, mm::{self, MapFlags, ProtFlags}, shm::{self, OFlags}};
 
 use super::NamedSharedMemory;
 
 impl Drop for NamedSharedMemory {
 	fn drop(&mut self) {
-		// The peer unlinks the object after reading it.
-		unsafe { mm::munmap(self.ptr, self.len) }.ok();
+		if !self.name.is_empty() {
+			_ = shm::unlink(&self.name);
+		}
 	}
 }
 
@@ -21,25 +22,28 @@ impl NamedSharedMemory {
 		let fd =
 			shm::open(&name, OFlags::CREATE | OFlags::EXCL | OFlags::RDWR, Mode::RUSR | Mode::WUSR)?;
 
-		// Resize the shared memory object to the size of our data.
-		fs::ftruncate(&fd, data.len() as u64).inspect_err(|_| _ = shm::unlink(&name))?;
+		// Resize the shared memory object to the desired size
+		let shm = Self { name };
+		ftruncate(&fd, data.len() as u64)?;
 
-		// Map the shared memory object into our address space.
-		let ptr = unsafe {
-			mm::mmap(
-				ptr::null_mut(),
-				data.len(),
-				ProtFlags::READ | ProtFlags::WRITE,
-				MapFlags::SHARED,
-				&fd,
-				0,
-			)
+		// Write the data to the shared memory object
+		if cfg!(any(
+			target_os = "linux",
+			target_os = "freebsd",
+			target_os = "openbsd",
+			target_os = "netbsd",
+			target_os = "illumos"
+		)) {
+			File::from(fd).write_all(data)?;
+		} else {
+			let ptr = unsafe {
+				mm::mmap(ptr::null_mut(), data.len(), ProtFlags::WRITE, MapFlags::SHARED, &fd, 0)
+			}?;
+
+			unsafe { ptr::copy_nonoverlapping(data.as_ptr(), ptr.cast(), data.len()) };
+			unsafe { mm::munmap(ptr, data.len()) }?;
 		}
-		.inspect_err(|_| _ = shm::unlink(&name))?;
 
-		// Copy the data into the shared memory.
-		unsafe { ptr::copy_nonoverlapping(data.as_ptr(), ptr.cast(), data.len()) };
-
-		Ok(Self { name, _fd: fd, ptr, len: data.len() })
+		Ok(shm)
 	}
 }

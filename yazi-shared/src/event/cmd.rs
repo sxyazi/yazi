@@ -4,7 +4,7 @@ use anyhow::{Result, bail};
 use hashbrown::HashMap;
 use mlua::{UserData, UserDataFields};
 use serde_with::DeserializeFromStr;
-use yazi_shim::{CompactString, mlua::UserDataFieldsExt};
+use yazi_shim::{CompactString, OptionExt, mlua::CacheableFields};
 
 use crate::{data::{Data, DataKey}, sendable::Sendable};
 
@@ -21,7 +21,7 @@ impl FromStr for Cmd {
 		let (words, last) = crate::shell::unix::split(s, true)?;
 		let mut it = words.into_iter();
 
-		let Some(name) = it.next().filter(|s| !s.is_empty()) else {
+		let Some(name) = it.next().non_empty() else {
 			bail!("command name cannot be empty");
 		};
 
@@ -36,15 +36,15 @@ impl Cmd {
 	where
 		I: IntoIterator<Item = String>,
 	{
-		let mut i = 0i64;
+		let mut i = 0usize;
 		words
 			.into_iter()
 			.map(|s| (s, true))
-			.chain(last.into_iter().map(|s| (s, false)))
+			.chain(last.map(|s| (s, false)))
 			.map(|(word, normal)| {
-				let Some(arg) = word.strip_prefix("--").filter(|&s| normal && !s.is_empty()) else {
+				let Some(arg) = word.strip_prefix("--").filter(|s| normal && !s.is_empty()) else {
 					i += 1;
-					return (DataKey::Integer(i - 1), word.into());
+					return ((i - 1).into(), word.into());
 				};
 
 				let (key, val) =
@@ -58,6 +58,8 @@ impl Cmd {
 
 impl UserData for Cmd {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field_mut("name", |_, me| Ok(mem::take(&mut me.name)));
 
 		fields.add_cached_field_mut("args", |lua, me| {

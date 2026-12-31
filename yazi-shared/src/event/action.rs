@@ -3,7 +3,7 @@ use std::{fmt::{self, Display}, ops::{Deref, DerefMut}, str::FromStr};
 use anyhow::{Result, bail};
 use mlua::{FromLua, Lua, UserData, UserDataFields, Value};
 use serde_with::DeserializeFromStr;
-use yazi_shim::{CompactString, mlua::UserDataFieldsExt};
+use yazi_shim::{CompactString, mlua::CacheableFields};
 
 use crate::{Layer, Source, data::{Data, DataAny, DataKey}, event::{Cmd, Replier}, scope::Scope};
 
@@ -41,21 +41,7 @@ impl Action {
 		Self::new(name, Source::Relay, Layer::Null).unwrap_or(Self::null())
 	}
 
-	pub fn new_relay_args<N, D, I>(name: N, args: I) -> Self
-	where
-		N: Into<CompactString>,
-		D: Into<Data>,
-		I: IntoIterator<Item = D>,
-	{
-		let mut action = Self::new(name, Source::Relay, Layer::Null).unwrap_or(Self::null());
-		action.args =
-			args.into_iter().enumerate().map(|(i, a)| (DataKey::Integer(i as i64), a.into())).collect();
-		action
-	}
-
 	fn null() -> Self { Self { cmd: Cmd::null(), ..Self::default() } }
-
-	fn len(&self) -> usize { self.args.len() }
 
 	// --- With
 	pub fn with(mut self, name: impl Into<DataKey>, value: impl Into<Data>) -> Self {
@@ -89,9 +75,7 @@ impl Action {
 		I: IntoIterator,
 		I::Item: Into<Data>,
 	{
-		for (i, v) in values.into_iter().enumerate() {
-			self.args.insert(DataKey::Integer(i as i64), v.into());
-		}
+		self.args.extend(values.into_iter().enumerate().map(|(i, v)| (i.into(), v.into())));
 		self
 	}
 
@@ -156,7 +140,7 @@ impl Action {
 	where
 		T: TryFrom<&'a Data>,
 	{
-		(0..self.len()).map_while(|i| self.get::<&Data>(i).ok()?.try_into().ok())
+		(0..self.args.len()).map_while(|i| self.args.get(&DataKey::from(i))?.try_into().ok())
 	}
 
 	// --- Take
@@ -192,7 +176,7 @@ impl Action {
 	where
 		T: TryFrom<Data>,
 	{
-		(0..self.len()).map_while(|i| self.take::<Data>(i).ok()?.try_into().ok())
+		(0..self.args.len()).map_while(|i| self.args.remove(&DataKey::from(i))?.try_into().ok())
 	}
 
 	pub(crate) fn take_any<T: 'static>(&mut self, name: impl Into<DataKey>) -> Option<T> {
@@ -204,7 +188,7 @@ impl Action {
 	}
 
 	pub(crate) fn take_any_iter<T: 'static>(&mut self) -> impl Iterator<Item = T> {
-		(0..self.len()).filter_map(|i| self.args.remove(&DataKey::from(i))?.into_any())
+		(0..self.args.len()).filter_map(|i| self.args.remove(&DataKey::from(i))?.into_any())
 	}
 
 	pub(crate) fn take_replier(&mut self) -> Option<Replier> {
@@ -218,8 +202,7 @@ impl Display for Action {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		write!(f, "{}", self.name)?;
 
-		for i in 0..self.args.len() {
-			let Ok(s) = self.get::<&str>(i) else { break };
+		for s in self.seq::<&str>() {
 			write!(f, " {s}")?;
 		}
 
@@ -274,6 +257,8 @@ impl FromLua for Action {
 
 impl UserData for Action {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("cmd", |_, me| Ok(me.cmd.clone()));
 	}
 }

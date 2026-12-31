@@ -1,13 +1,8 @@
-use std::{io::{self, ErrorKind}, ptr};
+use std::{io::{self, ErrorKind}, os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle}, ptr};
 
-use windows::{Win32::Foundation::HANDLE, core::Owned};
-use windows_sys::Win32::{Foundation::INVALID_HANDLE_VALUE, System::Memory::{CreateFileMappingW, FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, PAGE_READWRITE, UnmapViewOfFile}};
+use windows_sys::Win32::{Foundation::INVALID_HANDLE_VALUE, System::Memory::{CreateFileMappingW, FILE_MAP_WRITE, MapViewOfFile, PAGE_READWRITE, UnmapViewOfFile}};
 
 use super::NamedSharedMemory;
-
-impl Drop for NamedSharedMemory {
-	fn drop(&mut self) { unsafe { UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.ptr }) }; }
-}
 
 impl NamedSharedMemory {
 	pub fn new(data: &[u8]) -> io::Result<Self> {
@@ -33,13 +28,16 @@ impl NamedSharedMemory {
 			return Err(io::Error::last_os_error());
 		}
 
-		let handle = unsafe { Owned::new(HANDLE(handle)) };
-		let view = unsafe { MapViewOfFile(handle.0, FILE_MAP_WRITE, 0, 0, data.len()) };
+		let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+		let view = unsafe { MapViewOfFile(handle.as_raw_handle(), FILE_MAP_WRITE, 0, 0, data.len()) };
 		if view.Value.is_null() {
 			return Err(io::Error::last_os_error());
 		}
 
-		unsafe { ptr::copy_nonoverlapping(data.as_ptr(), view.Value.cast(), data.len()) };
-		Ok(Self { name, ptr: view.Value, _handle: handle })
+		unsafe {
+			ptr::copy_nonoverlapping(data.as_ptr(), view.Value.cast(), data.len());
+			UnmapViewOfFile(view);
+		}
+		Ok(Self { name, _handle: handle })
 	}
 }

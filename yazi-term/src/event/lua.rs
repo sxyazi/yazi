@@ -1,13 +1,15 @@
 use std::mem;
 
 use mlua::{IntoLua, Lua, LuaSerdeExt, UserData, UserDataFields, Value};
-use yazi_shim::{mlua::{SER_OPT, UserDataFieldsExt}, strum::IntoStr};
+use yazi_shim::{mlua::{CacheableFields, SER_OPT}, strum::IntoStr};
 
-use crate::event::{ClipboardEvent, DndDropArrive, DndEvent, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{ClipboardEvent, DndDropArrive, DndEvent, KeyEvent, MouseButton, MouseEvent};
 
 // --- ClipboardEvent
 impl UserData for ClipboardEvent {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("type", |_, me| Ok(me.into_str()));
 		fields.add_field_method_get("write", |_, me| Ok(me.is_write()));
 		fields.add_field_method_get("primary", |_, me| Ok(me.primary()));
@@ -19,6 +21,8 @@ impl UserData for ClipboardEvent {
 // --- DndEvent
 impl UserData for DndEvent {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("type", |_, me| Ok(me.into_str()));
 
 		fields.add_field_method_get("op", |_, me| Ok(me.op().map(IntoStr::into_str)));
@@ -36,18 +40,14 @@ impl UserData for DndEvent {
 		fields.add_field_method_get("kind", |_, me| Ok(me.kind()));
 
 		fields.add_cached_field("mimes", |lua, me| {
-			if let Some(mimes) = me.mimes() {
-				lua.create_sequence_from(mimes.iter())?.into_lua(lua)
-			} else {
-				Ok(Value::Nil)
-			}
+			me.mimes().map(|mimes| lua.create_sequence_from(mimes.iter())).transpose()
 		});
 
 		fields.add_cached_field_mut("data", |lua, me| match me {
 			Self::DropArrive(DndDropArrive { data, .. }) => {
-				lua.create_external_string(mem::take(data))?.into_lua(lua)
+				lua.create_external_string(mem::take(data)).map(Some)
 			}
-			_ => Ok(Value::Nil),
+			_ => Ok(None),
 		});
 
 		fields.add_cached_field("error", |lua, me| match me {
@@ -62,30 +62,17 @@ impl UserData for DndEvent {
 // --- MouseEvent
 impl UserData for MouseEvent {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field("type", "legacy");
 		fields.add_field_method_get("x", |_, me| Ok(me.column));
 		fields.add_field_method_get("y", |_, me| Ok(me.row));
 		fields.add_cached_field("modifiers", |_, me| Ok(me.modifiers));
-		fields.add_field_method_get("is_left", |_, me| {
-			use MouseEventKind as K;
-			Ok(matches!(me.kind, K::Down(b) | K::Up(b) | K::Drag(b) if b == MouseButton::Left))
-		});
-		fields.add_field_method_get("is_middle", |_, me| {
-			use MouseEventKind as K;
-			Ok(matches!(me.kind, K::Down(b) | K::Up(b) | K::Drag(b) if b == MouseButton::Middle))
-		});
-		fields.add_field_method_get("is_right", |_, me| {
-			use MouseEventKind as K;
-			Ok(matches!(me.kind, K::Down(b) | K::Up(b) | K::Drag(b) if b == MouseButton::Right))
-		});
-		fields.add_field_method_get("is_back", |_, me| {
-			use MouseEventKind as K;
-			Ok(matches!(me.kind, K::Down(b) | K::Up(b) | K::Drag(b) if b == MouseButton::Back))
-		});
-		fields.add_field_method_get("is_forward", |_, me| {
-			use MouseEventKind as K;
-			Ok(matches!(me.kind, K::Down(b) | K::Up(b) | K::Drag(b) if b == MouseButton::Forward))
-		});
+		fields.add_field_method_get("is_left", |_, me| Ok(me.kind.is_button(MouseButton::Left)));
+		fields.add_field_method_get("is_middle", |_, me| Ok(me.kind.is_button(MouseButton::Middle)));
+		fields.add_field_method_get("is_right", |_, me| Ok(me.kind.is_button(MouseButton::Right)));
+		fields.add_field_method_get("is_back", |_, me| Ok(me.kind.is_button(MouseButton::Back)));
+		fields.add_field_method_get("is_forward", |_, me| Ok(me.kind.is_button(MouseButton::Forward)));
 	}
 }
 

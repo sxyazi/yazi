@@ -11,7 +11,7 @@ pub(super) fn kgp_id() -> u32 {
 // --- KgpPayload
 pub(super) struct KgpPayload {
 	bytes: Vec<u8>,
-	_shm:  Option<NamedSharedMemory>,
+	shm:   Option<NamedSharedMemory>,
 }
 
 impl Deref for KgpPayload {
@@ -21,15 +21,21 @@ impl Deref for KgpPayload {
 }
 
 impl KgpPayload {
-	pub(super) fn new(cap: usize) -> Self { Self { bytes: Vec::with_capacity(cap), _shm: None } }
+	pub(super) fn new(cap: usize) -> Self { Self { bytes: Vec::with_capacity(cap), shm: None } }
 
 	pub(super) fn with(cap: usize, shm: NamedSharedMemory) -> Self {
-		Self { bytes: Vec::with_capacity(cap), _shm: Some(shm) }
+		Self { bytes: Vec::with_capacity(cap), shm: Some(shm) }
 	}
 
 	pub(super) fn name(&self) -> String {
-		let Some(shm) = &self._shm else { return String::new() };
-		general_purpose::STANDARD.encode(&shm.name)
+		let Some(shm) = &self.shm else { return String::new() };
+		general_purpose::STANDARD.encode(shm.name())
+	}
+
+	pub(super) fn disarm(self) {
+		if let Some(shm) = self.shm {
+			shm.disarm();
+		}
 	}
 }
 

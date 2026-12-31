@@ -1,7 +1,29 @@
-pub trait OptionExt<T: ?Sized + ToOwned> {
-	fn owned(self) -> Option<T::Owned>;
+use std::ffi::OsStr;
+
+use crate::Ownable;
+
+pub trait OptionExt<T> {
+	fn owned(self) -> Option<T::Owned>
+	where
+		T: Ownable;
+
+	fn non_empty(self) -> Option<T>
+	where
+		T: AsRef<OsStr>;
 }
 
-impl<T: ?Sized + ToOwned> OptionExt<T> for Option<&T> {
-	fn owned(self) -> Option<T::Owned> { self.map(ToOwned::to_owned) }
+impl<T> OptionExt<T> for Option<T> {
+	fn owned(self) -> Option<T::Owned>
+	where
+		T: Ownable,
+	{
+		self.map(Ownable::own)
+	}
+
+	fn non_empty(self) -> Option<T>
+	where
+		T: AsRef<OsStr>,
+	{
+		self.filter(|s| !s.as_ref().is_empty())
+	}
 }

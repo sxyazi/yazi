@@ -1,5 +1,5 @@
 use mlua::{AnyUserData, BorrowedBytes, ExternalError, ExternalResult, IntoLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, UserDataRef, Value};
-use yazi_shim::{OptionExt, log::LOG_LEVEL, mlua::UserDataFieldsExt};
+use yazi_shim::{log::LOG_LEVEL, mlua::CacheableFields};
 
 use crate::{path::{PathBufDyn, PathDyn, PathLike, StripPrefixError}, strand::AsStrand};
 
@@ -63,16 +63,12 @@ impl IntoLua for PathDyn<'_> {
 
 impl UserData for PathBufDyn {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
-		fields.add_cached_field("ext", |lua, me| {
-			me.ext().map(|s| lua.create_string(s.encoded_bytes())).transpose()
-		});
-		fields.add_cached_field("name", |lua, me| {
-			me.name().map(|s| lua.create_string(s.encoded_bytes())).transpose()
-		});
-		fields.add_cached_field("parent", |_, me| Ok(me.parent().owned()));
-		fields.add_cached_field("stem", |lua, me| {
-			me.stem().map(|s| lua.create_string(s.encoded_bytes())).transpose()
-		});
+		let mut fields = CacheableFields::new(fields);
+
+		fields.add_cached_field("ext", |lua, me| me.ext().into_lua(lua));
+		fields.add_cached_field("name", |lua, me| me.name().into_lua(lua));
+		fields.add_cached_field("parent", |lua, me| me.parent().into_lua(lua));
+		fields.add_cached_field("stem", |lua, me| me.stem().into_lua(lua));
 
 		fields.add_field_method_get("is_absolute", |_, me| Ok(me.is_absolute()));
 		fields.add_field_method_get("has_root", |_, me| Ok(me.has_root()));
@@ -99,8 +95,7 @@ impl UserData for PathBufDyn {
 		});
 		methods.add_meta_method(MetaMethod::Len, |_, me, ()| Ok(me.len()));
 		methods.add_meta_method(MetaMethod::Eq, |_, me, other: PathRef| Ok(*me == *other));
-		methods
-			.add_meta_method(MetaMethod::ToString, |lua, me, ()| lua.create_string(me.encoded_bytes()));
+		methods.add_meta_method(MetaMethod::ToString, |lua, me, ()| me.as_strand().into_lua(lua));
 
 		if !LOG_LEVEL.get().is_none() {
 			methods.add_meta_function(MetaMethod::ToDebugString, |_, ud: AnyUserData| {

@@ -55,6 +55,7 @@ impl Emulator {
 			return;
 		}
 
+		self.probe.cleanup();
 		TERM.source.wake().ok();
 		TERM.restorer.restore(&TTY);
 	}

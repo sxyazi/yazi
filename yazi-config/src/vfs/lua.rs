@@ -6,7 +6,7 @@ use serde::Deserialize;
 use tokio::sync::OnceCell;
 use yazi_fs::engine::Capabilities;
 use yazi_shared::{auth::AuthArc, data::{Data, DataKey}, event::Cmd, sendable::Sendable};
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct ServiceLua {
@@ -27,6 +27,8 @@ impl Deref for ServiceLua {
 
 impl UserData for ServiceLua {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("opts", |lua, me| Sendable::args_to_table_ref(lua, &me.opts));
 	}
 }

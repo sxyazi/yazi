@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use mlua::{AnyUserData, UserData, UserDataFields};
-use yazi_shim::{mlua::UserDataFieldsExt, strum::IntoStr};
+use yazi_shim::{mlua::CacheableFields, strum::IntoStr};
 
 use super::{Lives, PtrCell};
 
@@ -23,6 +23,8 @@ impl Preference {
 
 impl UserData for Preference {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		// Display
 		fields.add_cached_field("name", |lua, me| lua.create_string(&me.name));
 		fields.add_cached_field("linemode", |lua, me| lua.create_string(&*me.linemode));

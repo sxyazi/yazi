@@ -2,7 +2,7 @@ use std::{borrow::Cow, ffi::OsStr, path};
 
 use anyhow::Result;
 use hashbrown::Equivalent;
-use yazi_shim::OptionExt;
+use yazi_shim::Ownable;
 
 use super::StartsWithError;
 use crate::{path::{Components, Display, DynPath, EndsWithError, JoinError, PathBufDyn, PathCow, PathDynError, PathKind, StripPrefixError, StripSuffixError}, strand::{AsStrand, Strand, StrandError}};
@@ -56,8 +56,10 @@ impl Equivalent<PathBufDyn> for PathDyn<'_> {
 	fn equivalent(&self, key: &PathBufDyn) -> bool { *self == key.dyn_path() }
 }
 
-impl<'p> OptionExt<PathBufDyn> for Option<PathDyn<'p>> {
-	fn owned(self) -> Option<PathBufDyn> { self.map(PathDyn::to_owned) }
+impl Ownable for PathDyn<'_> {
+	type Owned = PathBufDyn;
+
+	fn own(self) -> Self::Owned { self.to_owned() }
 }
 
 impl<'p> PathDyn<'p> {

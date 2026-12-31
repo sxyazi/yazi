@@ -1,6 +1,6 @@
 use std::{io::Write, path::PathBuf};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use base64::{display::Base64Display, encoded_len, engine::general_purpose::STANDARD};
 use image::DynamicImage;
 use ratatui_core::layout::Rect;
@@ -28,21 +28,26 @@ impl KgpOld {
 		Emulator::move_lock((area.x, area.y), |w| {
 			w.write_all(&b1)?;
 			w.write_all(&b2)?;
-			Ok(area)
-		})
+			Ok(())
+		})?;
+
+		b1.disarm();
+		Ok(area)
 	}
 
 	pub(super) fn image_erase(area: Rect) -> Result<()> {
+		let id = kgp_id();
 		let mut w = TTY.lockout();
+
 		let Some(shown) = ADAPTOR.shown_area() else {
-			writef!(w, "{START}_Gq=2,a=d,d=I,i={}{ESCAPE}\\{CLOSE}", kgp_id())?;
+			writef!(w, "{START}_Gq=2,a=d,d=I,i={id}{ESCAPE}\\{CLOSE}")?;
 			return Ok(());
 		};
 
 		for y in area.top()..area.bottom() {
 			for x in area.left()..area.right() {
 				let p = (y - shown.y) as u32 * shown.width as u32 + (x - shown.x) as u32 + 1;
-				write!(w, "{START}_Gq=2,a=d,d=i,i={},p={p}{ESCAPE}\\{CLOSE}", kgp_id())?;
+				write!(w, "{START}_Gq=2,a=d,d=i,i={id},p={p}{ESCAPE}\\{CLOSE}")?;
 			}
 		}
 		w.flush()?;
@@ -51,14 +56,15 @@ impl KgpOld {
 
 	async fn encode(img: DynamicImage, size: (u32, u32)) -> Result<KgpPayload> {
 		fn output(raw: &[u8], format: u8, size: (u32, u32)) -> Result<KgpPayload> {
-			output_shm(raw, format, size).or_else(|_| output_b64(raw, format, size))
+			if EMULATOR.kgp_shm.get()
+				&& let Ok(pl) = output_shm(raw, format, size)
+			{
+				return Ok(pl);
+			}
+			output_b64(raw, format, size)
 		}
 
 		fn output_shm(raw: &[u8], format: u8, (w, h): (u32, u32)) -> Result<KgpPayload> {
-			if !EMULATOR.kgp_shm.get() {
-				bail!("Shared memory is not supported by the terminal")
-			}
-
 			let mut pl = KgpPayload::with(200, NamedSharedMemory::new(raw)?);
 			write!(
 				pl,
@@ -72,14 +78,14 @@ impl KgpOld {
 		}
 
 		fn output_b64(raw: &[u8], format: u8, (w, h): (u32, u32)) -> Result<KgpPayload> {
-			let mut it = raw.chunks(3072).peekable();
+			let mut it = raw.chunks(3072);
 			let mut pl = KgpPayload::new(encoded_len(raw.len(), true).unwrap_or(0) + it.len() * 50);
 			if let Some(first) = it.next() {
 				write!(
 					pl,
 					"{START}_Gq=2,a=t,i={},f={format},s={w},v={h},m={};{}{ESCAPE}\\{CLOSE}",
 					kgp_id(),
-					it.peek().is_some() as u8,
+					(it.len() != 0) as u8,
 					Base64Display::new(first, &STANDARD),
 				)?;
 			}
@@ -88,7 +94,7 @@ impl KgpOld {
 				write!(
 					pl,
 					"{START}_Gm={};{}{ESCAPE}\\{CLOSE}",
-					it.peek().is_some() as u8,
+					(it.len() != 0) as u8,
 					Base64Display::new(chunk, &STANDARD),
 				)?;
 			}
@@ -97,7 +103,6 @@ impl KgpOld {
 		}
 
 		tokio::task::spawn_blocking(move || match img {
-			DynamicImage::ImageRgb8(v) => output(v.as_raw(), 24, size),
 			DynamicImage::ImageRgba8(v) => output(v.as_raw(), 32, size),
 			v => output(v.into_rgb8().as_raw(), 24, size),
 		})
@@ -105,22 +110,22 @@ impl KgpOld {
 	}
 
 	fn place(area: Rect, (w, h): (u32, u32)) -> Result<Vec<u8>> {
-		let mut buf = Vec::with_capacity(area.width as usize * area.height as usize * 100);
+		let id = kgp_id();
 		let (cols, rows) = (area.width as u32, area.height as u32);
 
-		for y in 0..area.height as u32 {
+		let mut buf = Vec::with_capacity(area.width as usize * area.height as usize * 100);
+		for y in 0..rows {
 			let top = h * y / rows;
 			let bottom = (h * (y + 1) / rows).max(top + 1);
-			for x in 0..area.width as u32 {
+			for x in 0..cols {
 				let left = w * x / cols;
 				let right = (w * (x + 1) / cols).max(left + 1);
 
 				let p = y * cols + x + 1;
 				write!(
 					buf,
-					"{}{START}_Gq=2,a=p,i={},p={p},x={left},y={top},w={},h={},c=1,r=1,C=1{ESCAPE}\\{CLOSE}",
+					"{}{START}_Gq=2,a=p,i={id},p={p},x={left},y={top},w={},h={},c=1,r=1,C=1{ESCAPE}\\{CLOSE}",
 					MoveTo(area.x + x as u16, area.y + y as u16),
-					kgp_id(),
 					right - left,
 					bottom - top,
 				)?;
