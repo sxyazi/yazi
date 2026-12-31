@@ -5,7 +5,7 @@ use hashbrown::HashMap;
 use serde::{Deserialize, Deserializer};
 use yazi_codegen::Overlay;
 use yazi_shared::{NonEmptyString, strand::AsStrand};
-use yazi_shim::{CompactString, StrExt, arc_swap::IntoPointee};
+use yazi_shim::{CompactString, OptionExt, arc_swap::IntoPointee};
 
 use crate::Icon;
 
@@ -27,7 +27,7 @@ impl IconNames {
 	where
 		S: AsStrand,
 	{
-		let name = name.as_strand().to_str().ok()?.non_empty()?;
+		let name = name.as_strand().to_str().ok().non_empty()?;
 		let inner = self.0.load();
 
 		inner.get(name).or_else(|| inner.get(&CompactString::new(name).into_ascii_lowercase())).cloned()

@@ -2,7 +2,7 @@ use std::{ops::{Deref, DerefMut}, sync::Arc};
 
 use mlua::{FromLua, Lua, LuaSerdeExt, UserData, UserDataFields, Value};
 use serde::Deserialize;
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use crate::{Mixable, Selectable, open::OpenRule};
 
@@ -35,9 +35,11 @@ impl FromLua for OpenRuleArc {
 
 impl UserData for OpenRuleArc {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("id", |_, me| Ok(me.id));
 		fields.add_cached_field("url", |_, me| Ok(me.url_pat().cloned()));
 		fields.add_cached_field("mime", |_, me| Ok(me.mime_pat().cloned()));
-		fields.add_cached_field("use", |lua, me| lua.create_sequence_from(me.r#use.iter()));
+		fields.add_cached_field("use", |lua, me| lua.create_sequence_from(&me.r#use));
 	}
 }

@@ -6,7 +6,7 @@ use mlua::{IntoLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, 
 use serde_with::DeserializeFromStr;
 use strum::EnumIs;
 use yazi_shared::{KebabCasedKey, auth::Auth, url::AsUrl};
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use crate::Mixable;
 
@@ -108,6 +108,8 @@ impl Mixable for Pattern {
 
 impl UserData for Pattern {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("scheme", |lua, me| me.scheme.into_lua(lua));
 	}
 

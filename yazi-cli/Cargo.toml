@@ -49,6 +49,12 @@ dirs  = { workspace = true }
 url   = "2.5.9"
 zbus  = { version = "6.11.0", default-features = false, features = [ "tokio" ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2           = "0.6.2"
+objc2            = { workspace = true }
+objc2-app-kit    = { version = "0.3.2", default-features = false, features = [ "std", "NSWorkspace" ] }
+objc2-foundation = { workspace = true, features = [ "NSDictionary", "NSError", "NSURL", "NSUserDefaults" ] }
+
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.101.0"
 

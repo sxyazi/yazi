@@ -1,5 +1,5 @@
 use mlua::{AnyUserData, BorrowedBytes, ExternalError, FromLua, IntoLua, Lua, MetaMethod, Table, UserData, UserDataFields, UserDataMethods, UserDataRef, UserDataRegistry, Value};
-use yazi_shim::{log::LOG_LEVEL, mlua::UserDataFieldsExt};
+use yazi_shim::{OptionExt, log::LOG_LEVEL, mlua::CacheableFields};
 
 use crate::{auth::{AuthArc, Scheme, View}, domain::Domain, path::{PathBufDyn, StripPrefixError}, spec::Spec, strand::{StrandLike, ToStrand}, url::{AsUrl, UrlBuf, UrlBufInventory, UrlCow, UrlLike}};
 
@@ -121,23 +121,17 @@ impl FromLua for UrlBuf {
 
 impl UserData for UrlBuf {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
-		fields.add_cached_field("path", |_, me| Ok(me.loc().to_owned()));
-		fields.add_cached_field("name", |lua, me| {
-			me.name().map(|s| lua.create_string(s.encoded_bytes())).transpose()
-		});
-		fields.add_cached_field("stem", |lua, me| {
-			me.stem().map(|s| lua.create_string(s.encoded_bytes())).transpose()
-		});
-		fields.add_cached_field("ext", |lua, me| {
-			me.ext().map(|s| lua.create_string(s.encoded_bytes())).transpose()
-		});
-		fields.add_cached_field("key", |_, me| Ok(me.key().to_owned()));
-		fields.add_cached_field("base", |_, me| {
-			Ok(Some(me.base()).filter(|u| !u.loc().is_empty()).map(Self::from))
-		});
-		fields.add_cached_field("parent", |_, me| Ok(me.parent().map(Self::from)));
-		fields.add_cached_field("physical", |_, me| Ok(Self::from(me.physical())));
-		fields.add_cached_field("trail", |_, me| Ok(Self::from(me.trail())));
+		let mut fields = CacheableFields::new(fields);
+
+		fields.add_cached_field("path", |lua, me| me.loc().into_lua(lua));
+		fields.add_cached_field("name", |lua, me| me.name().into_lua(lua));
+		fields.add_cached_field("stem", |lua, me| me.stem().into_lua(lua));
+		fields.add_cached_field("ext", |lua, me| me.ext().into_lua(lua));
+		fields.add_cached_field("key", |lua, me| me.key().into_lua(lua));
+		fields.add_cached_field("base", |_, me| Ok(me.has_base().then(|| me.base().to_owned())));
+		fields.add_cached_field("parent", |_, me| Ok(me.parent().owned()));
+		fields.add_cached_field("physical", |_, me| Ok(me.physical().to_owned()));
+		fields.add_cached_field("trail", |_, me| Ok(me.trail().to_owned()));
 
 		fields.add_cached_field("spec", |_, me| Ok(me.spec()));
 
@@ -175,7 +169,7 @@ impl UserData for UrlBuf {
 		Self::add_fields(registry);
 		Self::add_methods(registry);
 
-		for inv in inventory::iter::<UrlBufInventory>() {
+		for inv in inventory::iter::<UrlBufInventory> {
 			(inv.register)(registry);
 		}
 	}

@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use clap_complete::ArgValueCandidates;
 use yazi_shared::id::Id;
+use yazi_shim::OptionExt;
 
 use crate::{cmp::Cmp, desktop::CommandDesktop, url::CommandUrl};
 
@@ -136,7 +137,7 @@ pub(super) struct CommandPub {
 impl CommandPub {
 	#[allow(dead_code)]
 	pub(super) fn receiver() -> Result<Id> {
-		if let Some(s) = std::env::var("YAZI_PID").ok().filter(|s| !s.is_empty()) {
+		if let Some(s) = std::env::var("YAZI_PID").ok().non_empty() {
 			Ok(s.parse()?)
 		} else {
 			bail!("No `YAZI_ID` environment variable found.")

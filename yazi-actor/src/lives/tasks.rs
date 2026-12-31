@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use mlua::{AnyUserData, LuaSerdeExt, UserData, UserDataFields};
-use yazi_shim::mlua::{SER_OPT, UserDataFieldsExt};
+use yazi_shim::mlua::{CacheableFields, SER_OPT};
 
 use super::{Lives, PtrCell};
 use crate::lives::{Behavior, TaskSnap};
@@ -24,6 +24,8 @@ impl Tasks {
 
 impl UserData for Tasks {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("cursor", |_, me| Ok(me.cursor));
 
 		fields.add_static_field("behavior", |_, me| Behavior::make(&me.scheduler.behavior));

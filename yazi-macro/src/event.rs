@@ -17,10 +17,7 @@ macro_rules! relay {
 		yazi_shared::event::Action::new_relay(concat!(stringify!($layer), ":", stringify!($name)))
 	};
 	($layer:ident : $name:ident, $args:expr) => {
-		yazi_shared::event::Action::new_relay_args(
-			concat!(stringify!($layer), ":", stringify!($name)),
-			$args,
-		)
+$crate::relay!($layer:$name).with_seq($args)
 	};
 }
 

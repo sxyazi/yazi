@@ -1,10 +1,10 @@
 use std::{fmt, ops::{Deref, DerefMut}, ptr, sync::Arc};
 
-use mlua::{FromLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
+use mlua::{FromLua, IntoLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
 use serde::Deserialize;
 use yazi_macro::impl_data_any;
 use yazi_shared::{Layer, event::ActionCow};
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use crate::{Mixable, keymap::{Chord, Chords}};
 
@@ -106,11 +106,13 @@ impl FromLua for ChordArc {
 
 impl UserData for ChordArc {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("id", |_, me| Ok(me.id));
 
-		fields.add_cached_field("on", |lua, me| lua.create_sequence_from(me.on.iter().copied()));
+		fields.add_cached_field("on", |lua, me| me.on.as_slice().into_lua(lua));
 
-		fields.add_cached_field("run", |_, me| Ok(me.run.clone()));
+		fields.add_cached_field("run", |lua, me| me.run.as_slice().into_lua(lua));
 
 		fields.add_cached_field("desc", |lua, me| lua.create_string(&me.desc));
 	}

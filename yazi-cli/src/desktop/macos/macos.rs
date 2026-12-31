@@ -1,4 +1,4 @@
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use anyhow::{Result, ensure};
 use tokio::task;
@@ -53,13 +53,13 @@ impl CommandDesktop {
 	}
 }
 
-pub(super) fn run_command(cmd: &mut Command) -> Result<Vec<u8>> {
-	let out = cmd.output()?;
+pub(super) fn run_command(cmd: &mut Command) -> Result<()> {
+	let out = cmd.stdout(Stdio::null()).output()?;
 	ensure!(
 		out.status.success(),
 		"{:?}: {}",
 		cmd.get_program(),
 		String::from_utf8_lossy(&out.stderr)
 	);
-	Ok(out.stdout)
+	Ok(())
 }

@@ -3,7 +3,7 @@ use std::{ops::{Deref, DerefMut}, sync::Arc};
 use mlua::{FromLua, Lua, LuaSerdeExt, UserData, UserDataFields, Value};
 use serde::Deserialize;
 use yazi_shared::event::Cmd;
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use crate::{Mixable, Selectable, plugin::Spotter};
 
@@ -40,6 +40,8 @@ impl FromLua for SpotterArc {
 
 impl UserData for SpotterArc {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("id", |_, me| Ok(me.id));
 
 		fields.add_cached_field("run", |_, me| Ok(Cmd::clone(me)));

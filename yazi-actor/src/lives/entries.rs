@@ -1,7 +1,7 @@
 use std::ops::{Deref, Range};
 
 use mlua::{AnyUserData, MetaMethod, UserData, UserDataFields, UserDataMethods};
-use yazi_shim::mlua::UserDataFieldsExt;
+use yazi_shim::mlua::CacheableFields;
 
 use super::{File, Filter, Lives, PtrCell, Tab};
 
@@ -29,6 +29,8 @@ impl Entries {
 
 impl UserData for Entries {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_static_field("filter", |_, me| me.filter().map(Filter::make).transpose());
 	}
 

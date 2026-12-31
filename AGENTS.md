@@ -25,6 +25,7 @@
 - Prefer `lua.create_table_from()` over repeated `raw_set()` calls when all table entries are known up front.
 - Keep short `impl Trait` parameters inline when no `where` clause is needed. When a bound is long or makes the parameter list wrap, use named generic parameters and prefer putting all bounds in the `where` clause.
 - Let Rust infer types whenever the context is sufficient; when an annotation is needed, put it on the binding (`let value: Type = ...`) instead of turbofishing the expression.
+- Avoid unnecessary parentheses. When chaining methods on a borrowed value, prefer an existing `as_*()` accessor over `(&value)` or `(&*value)` when behavior and cost are equivalent. For example, use `s.name.as_str().into_lua(lua)` instead of `(&s.name).into_lua(lua)`.
 - Prefer methods provided by `UrlLike`, `PathLike`, or `StrandLike` directly on the original value (for example, `buf.parent()` over `buf.as_url().parent()`), rather than converting it first with `as_url()`, `dyn_path()`, or `to_strand()`.
 - Prefer `&*value` for dereferencing over `AsRef` when both are suitable.
 - Implement `Deref` for wrapper types to expose their natural underlying type and simplify access to its methods and traits; implement `DerefMut` only when mutable access is needed. Other types may also implement `Deref` to a representative underlying type when it simplifies the API naturally. Avoid unnatural coercions or exposing access that violates the type’s invariants.

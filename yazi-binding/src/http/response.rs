@@ -6,7 +6,8 @@ use hyper::{Response, body::{Body, Bytes, Frame, Incoming}};
 use mlua::{BString, IntoLuaMulti, MetaMethod, UserData, UserDataFields, UserDataMethods, UserDataRegistry, Value};
 use tokio::io::{AsyncReadExt, AsyncWrite};
 use tokio_util::io::StreamReader;
-use yazi_shim::{fs::Error, mlua::UserDataFieldsExt};
+use yazi_shared::strand::Strand;
+use yazi_shim::{fs::Error, mlua::CacheableFields};
 
 use super::HttpInventory;
 
@@ -73,12 +74,14 @@ impl UserData for HttpResponse {
 	}
 
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_method_get("status", |_, me| Ok(me.status().as_u16()));
 		fields.add_cached_field("url", |lua, me| lua.create_string(&me.url));
 		fields.add_field_method_get("len", |_, me| Ok(me.len));
 		fields.add_cached_field("headers", |lua, me| {
 			lua.create_table_from(
-				me.headers().iter().map(|(name, value)| (name.as_str(), BString::from(value.as_bytes()))),
+				me.headers().iter().map(|(name, value)| (name.as_str(), Strand::Bytes(value.as_bytes()))),
 			)
 		});
 	}

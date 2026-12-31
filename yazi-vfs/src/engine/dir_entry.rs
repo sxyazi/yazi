@@ -1,9 +1,9 @@
 use std::io;
 
-use mlua::{UserData, UserDataFields, UserDataMethods};
+use mlua::{IntoLua, UserData, UserDataFields, UserDataMethods};
 use yazi_fs::{engine::FileHolder, file::File, stat::{Stat, StatType}};
-use yazi_shared::{path::PathBufDyn, strand::{StrandCow, StrandLike}, url::UrlBuf};
-use yazi_shim::{fs::Error, mlua::UserDataFieldsExt};
+use yazi_shared::{path::PathBufDyn, strand::{AsStrand, StrandCow}, url::UrlBuf};
+use yazi_shim::{fs::Error, mlua::CacheableFields};
 
 pub enum DirEntry {
 	Local(yazi_fs::engine::local::DirEntry),
@@ -63,7 +63,9 @@ impl FileHolder for DirEntry {
 
 impl UserData for DirEntry {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
-		fields.add_cached_field("name", |lua, me| lua.create_string(me.name().encoded_bytes()));
+		let mut fields = CacheableFields::new(fields);
+
+		fields.add_cached_field("name", |lua, me| me.name().as_strand().into_lua(lua));
 		fields.add_cached_field("url", |_, me| Ok(me.url()));
 	}
 

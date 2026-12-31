@@ -6,7 +6,7 @@ use strum::IntoStaticStr;
 use yazi_codegen::FromLuaOwned;
 use yazi_macro::{impl_data_any, relay};
 use yazi_shared::{id::{Id, Ids}, path::PathBufDyn, url::{AsUrl, Url, UrlBuf, UrlLike, UrlMapExt}};
-use yazi_shim::{mlua::UserDataFieldsExt, strum::IntoStr};
+use yazi_shim::{mlua::CacheableFields, strum::IntoStr};
 
 use crate::{file::File, files::Files};
 
@@ -112,6 +112,8 @@ impl FilesOp {
 
 impl UserData for FilesOp {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_field_function_get("tab", |_, ud| ud.named_user_value::<Option<Id>>("tab"));
 		fields.add_field_method_get("kind", |_, me| Ok(me.into_str()));
 		fields.add_cached_field_mut("url", |_, me| {
@@ -133,19 +135,17 @@ impl UserData for FilesOp {
 				_ => None,
 			})
 		});
-		fields.add_cached_field_mut("entries", |lua, me| {
-			Ok(match me {
-				Self::Full(_, entries) | Self::Part(_, entries, _) | Self::Create(_, entries) => {
-					Some(lua.create_sequence_from(mem::take(entries))?)
-				}
-				Self::Update(_, entries) | Self::Upsert(_, entries) => {
-					Some(lua.create_table_from(mem::take(entries))?)
-				}
-				Self::Delete(_, keys) => Some(lua.create_sequence_from(mem::take(keys))?),
-				Self::Size(_, sizes) => Some(lua.create_table_from(mem::take(sizes))?),
-				Self::Rank(_, ranks) => Some(lua.create_table_from(mem::take(ranks))?),
-				_ => None,
-			})
+		fields.add_cached_field_mut("entries", |lua, me| match me {
+			Self::Full(_, entries) | Self::Part(_, entries, _) | Self::Create(_, entries) => {
+				lua.create_sequence_from(mem::take(entries)).map(Some)
+			}
+			Self::Update(_, entries) | Self::Upsert(_, entries) => {
+				lua.create_table_from(mem::take(entries)).map(Some)
+			}
+			Self::Delete(_, keys) => lua.create_sequence_from(mem::take(keys)).map(Some),
+			Self::Size(_, sizes) => lua.create_table_from(mem::take(sizes)).map(Some),
+			Self::Rank(_, ranks) => lua.create_table_from(mem::take(ranks)).map(Some),
+			_ => Ok(None),
 		});
 	}
 }

@@ -1,6 +1,6 @@
 use std::{io::Write, path::PathBuf};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use base64::{display::Base64Display, encoded_len, engine::general_purpose::STANDARD};
 use image::DynamicImage;
 use ratatui_core::{layout::Rect, style::Color};
@@ -327,8 +327,11 @@ impl Kgp {
 		Emulator::move_lock((area.x, area.y), |w| {
 			w.write_all(&b1)?;
 			w.write_all(&b2)?;
-			Ok(area)
-		})
+			Ok(())
+		})?;
+
+		b1.disarm();
+		Ok(area)
 	}
 
 	pub(super) fn image_erase(area: Rect) -> Result<()> {
@@ -350,14 +353,15 @@ impl Kgp {
 
 	async fn encode(img: DynamicImage) -> Result<KgpPayload> {
 		fn output(raw: &[u8], format: u8, size: (u32, u32)) -> Result<KgpPayload> {
-			output_shm(raw, format, size).or_else(|_| output_b64(raw, format, size))
+			if EMULATOR.kgp_shm.get()
+				&& let Ok(pl) = output_shm(raw, format, size)
+			{
+				return Ok(pl);
+			}
+			output_b64(raw, format, size)
 		}
 
 		fn output_shm(raw: &[u8], format: u8, (w, h): (u32, u32)) -> Result<KgpPayload> {
-			if !EMULATOR.kgp_shm.get() {
-				bail!("Shared memory is not supported by the terminal")
-			}
-
 			let mut pl = KgpPayload::with(200, NamedSharedMemory::new(raw)?);
 			write!(
 				pl,
@@ -371,14 +375,14 @@ impl Kgp {
 		}
 
 		fn output_b64(raw: &[u8], format: u8, (w, h): (u32, u32)) -> Result<KgpPayload> {
-			let mut it = raw.chunks(3072).peekable();
+			let mut it = raw.chunks(3072);
 			let mut pl = KgpPayload::new(encoded_len(raw.len(), true).unwrap_or(0) + it.len() * 50);
 			if let Some(first) = it.next() {
 				write!(
 					pl,
 					"{START}_Gq=2,a=T,C=1,U=1,f={format},s={w},v={h},i={},m={};{}{ESCAPE}\\{CLOSE}",
 					kgp_id(),
-					it.peek().is_some() as u8,
+					(it.len() != 0) as u8,
 					Base64Display::new(first, &STANDARD),
 				)?;
 			}
@@ -387,7 +391,7 @@ impl Kgp {
 				write!(
 					pl,
 					"{START}_Gm={};{}{ESCAPE}\\{CLOSE}",
-					it.peek().is_some() as u8,
+					(it.len() != 0) as u8,
 					Base64Display::new(chunk, &STANDARD),
 				)?;
 			}
@@ -397,7 +401,6 @@ impl Kgp {
 
 		let size = (img.width(), img.height());
 		tokio::task::spawn_blocking(move || match img {
-			DynamicImage::ImageRgb8(v) => output(v.as_raw(), 24, size),
 			DynamicImage::ImageRgba8(v) => output(v.as_raw(), 32, size),
 			v => output(v.into_rgb8().as_raw(), 24, size),
 		})
@@ -407,9 +410,8 @@ impl Kgp {
 	fn place(area: &Rect) -> Result<Vec<u8>> {
 		let mut buf = Vec::with_capacity(area.width as usize * area.height as usize * 3 + 500);
 
-		let id = kgp_id();
-		let (r, g, b) = ((id >> 16) & 0xff, (id >> 8) & 0xff, id & 0xff);
-		write!(buf, "{}", SetFg(Color::Rgb(r as u8, g as u8, b as u8)))?;
+		let [_, r, g, b] = kgp_id().to_be_bytes();
+		write!(buf, "{}", SetFg(Color::Rgb(r, g, b)))?;
 
 		if let Some(c) = THEME.app.overall.get().bg {
 			write!(buf, "{}", SetBg(c))?;
@@ -417,10 +419,11 @@ impl Kgp {
 
 		for y in 0..area.height {
 			write!(buf, "{}", MoveTo(area.x, area.y + y))?;
+
+			let row = DIACRITICS.get(y as usize).unwrap_or(&DIACRITICS[0]);
 			for x in 0..area.width {
-				write!(buf, "\u{10EEEE}")?;
-				write!(buf, "{}", *DIACRITICS.get(y as usize).unwrap_or(&DIACRITICS[0]))?;
-				write!(buf, "{}", *DIACRITICS.get(x as usize).unwrap_or(&DIACRITICS[0]))?;
+				let col = DIACRITICS.get(x as usize).unwrap_or(&DIACRITICS[0]);
+				write!(buf, "\u{10EEEE}{row}{col}")?;
 			}
 		}
 

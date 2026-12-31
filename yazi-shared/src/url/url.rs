@@ -3,7 +3,7 @@ use std::{borrow::Cow, ffi::OsStr, path::Path};
 use anyhow::Result;
 use hashbrown::Equivalent;
 use serde::Serialize;
-use yazi_shim::OptionExt;
+use yazi_shim::Ownable;
 
 use crate::{auth::{AuthArc, AuthKind}, loc::{Loc, LocBuf}, path::{DynPath, DynPathRef, EndsWithError, JoinError, PathBufDyn, PathDyn, PathDynError, PathLike, StartsWithError, StripPrefixError}, spec::{Encode as EncodeSpec, ParsedSpec, Spec}, strand::{AsStrand, Strand}, url::{AsUrl, Components, UrlBuf, UrlCow}};
 
@@ -21,8 +21,10 @@ impl Equivalent<UrlBuf> for Url<'_> {
 	fn equivalent(&self, key: &UrlBuf) -> bool { self == key }
 }
 
-impl OptionExt<UrlBuf> for Option<Url<'_>> {
-	fn owned(self) -> Option<UrlBuf> { self.map(Url::to_owned) }
+impl Ownable for Url<'_> {
+	type Owned = UrlBuf;
+
+	fn own(self) -> Self::Owned { self.to_owned() }
 }
 
 impl Serialize for Url<'_> {

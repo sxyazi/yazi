@@ -3,7 +3,7 @@ use std::sync::Arc;
 use mlua::{BorrowedBytes, FromLua, IntoLua, Lua, LuaSerdeExt, LuaString, MetaMethod, Table, UserData, UserDataFields, UserDataMethods, Value};
 use serde::Deserialize;
 use yazi_shared::{auth::{AuthArc, AuthKind, Scheme}, path::DynPath, sendable::Sendable};
-use yazi_shim::{mlua::UserDataFieldsExt, strum::IntoStr};
+use yazi_shim::{mlua::CacheableFields, strum::IntoStr};
 
 use super::{ServiceLua, ServiceSftp};
 
@@ -102,14 +102,16 @@ impl FromLua for Service {
 
 impl UserData for Service {
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
+		let mut fields = CacheableFields::new(fields);
+
 		fields.add_cached_field("kind", |_, me| Ok(me.kind().into_str()));
 	}
 
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
 		methods.add_meta_method(MetaMethod::Index, |lua, me, key: BorrowedBytes| match me {
 			Self::Sftp(s) => match &*key {
-				b"host" => lua.create_string(&s.host)?.into_lua(lua),
-				b"user" => lua.create_string(&s.user)?.into_lua(lua),
+				b"host" => s.host.as_str().into_lua(lua),
+				b"user" => s.user.as_str().into_lua(lua),
 				b"port" => s.port.into_lua(lua),
 				b"password" => s.password.as_deref().into_lua(lua),
 				b"key_file" => s.key_file.dyn_path().into_lua(lua),
@@ -120,7 +122,7 @@ impl UserData for Service {
 				_ => Ok(Value::Nil),
 			},
 			Self::Mount(s) | Self::Hub(s) | Self::Scope(s) | Self::View(s) => match &*key {
-				b"name" => lua.create_string(&*s.name)?.into_lua(lua),
+				b"name" => s.name.as_str().into_lua(lua),
 				b"args" => Sendable::args_to_table_ref(lua, &s.args)?.into_lua(lua),
 				b"opts" => Sendable::args_to_table_ref(lua, &s.opts)?.into_lua(lua),
 				_ => Ok(Value::Nil),

@@ -48,6 +48,7 @@ impl Display for RequestKgp {
 }
 
 /// Query Kitty graphics protocol capabilities through shared memory.
+#[derive(Default)]
 pub struct RequestKgpShm {
 	shm: Option<NamedSharedMemory>,
 }
@@ -62,7 +63,7 @@ impl Display for RequestKgpShm {
 			write!(
 				f,
 				"\x1b_Gi=916472805,s=1,v=1,a=q,t=s,f=24,S=3;{}\x1b\\",
-				Base64Display::new(&shm.name, &STANDARD),
+				Base64Display::new(shm.name(), &STANDARD),
 			)?;
 		}
 

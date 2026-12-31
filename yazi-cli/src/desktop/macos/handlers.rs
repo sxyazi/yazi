@@ -1,8 +1,13 @@
-use std::{fs, path::{Path, PathBuf}, process::Command, sync::LazyLock};
+use std::{fs, path::{Path, PathBuf}, process::Command, sync::{LazyLock, mpsc}, time::Duration};
 
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
+use block2::RcBlock;
+use objc2::{msg_send, rc::{Retained, autoreleasepool}, runtime::{AnyClass, AnyObject, NSObjectProtocol}, sel};
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{NSError, NSGlobalDomain, NSString, NSURL, NSUserDefaults, ns_string};
 use serde::{Deserialize, Serialize};
 use yazi_fs::{Xdg, ok_or_not_found};
+use yazi_shim::OptionExt;
 
 use super::{ViewerBundle, macos::{BUNDLE_ID, run_command}};
 
@@ -23,7 +28,32 @@ impl Handlers {
 		&OURS
 	}
 
-	pub(super) fn current() -> Result<Self> { Ok(serde_json::from_slice(&Self::viewer(None)?)?) }
+	pub(super) fn current() -> Result<Self> {
+		autoreleasepool(|_| {
+			let workspace = NSWorkspace::sharedWorkspace();
+			ensure!(
+				workspace.respondsToSelector(sel!(URLForApplicationToOpenContentType:)),
+				"Desktop integration requires macOS 12 or newer"
+			);
+
+			let kind = Self::folder_type()?;
+			let folder: Option<Retained<NSURL>> =
+				unsafe { msg_send![&workspace, URLForApplicationToOpenContentType: &*kind] };
+
+			let viewer = NSUserDefaults::standardUserDefaults()
+				.persistentDomainForName(unsafe { NSGlobalDomain })
+				.and_then(|prefs| prefs.objectForKey(ns_string!("NSFileViewer")))
+				.map(|value| value.downcast::<NSString>().ok().context("Invalid NSFileViewer preference"))
+				.transpose()?
+				.map(|value| value.to_string())
+				.non_empty();
+
+			Ok(Self {
+				viewer,
+				folder: folder.and_then(|url| url.path()).map(|path| path.to_string().into()),
+			})
+		})
+	}
 
 	pub(super) fn previous() -> Result<Self> {
 		let bytes = ok_or_not_found(fs::read(STATE.as_path()))?;
@@ -55,7 +85,7 @@ impl Handlers {
 		}
 
 		if self.folder == from.folder && self.folder != to.folder {
-			Self::viewer(Some(to.folder.as_deref().unwrap_or(Path::new(""))))?;
+			Self::set_folder(to.folder.as_deref())?;
 		}
 		Ok(())
 	}
@@ -69,11 +99,36 @@ impl Handlers {
 		Ok(ok_or_not_found(fs::remove_file(STATE.as_path()))?)
 	}
 
-	fn viewer(folder: Option<&Path>) -> Result<Vec<u8>> {
-		run_command(
-			Command::new("/usr/bin/osascript")
-				.args(["-l", "JavaScript", "-e", include_str!("viewer.js")])
-				.args(folder),
-		)
+	fn folder_type() -> Result<Retained<AnyObject>> {
+		let class =
+			AnyClass::get(c"UTType").context("Desktop integration requires macOS 12 or newer")?;
+		let kind: Option<_> =
+			unsafe { msg_send![class, typeWithIdentifier: ns_string!("public.folder")] };
+		kind.context("Cannot find the folder content type")
+	}
+
+	fn set_folder(folder: Option<&Path>) -> Result<()> {
+		autoreleasepool(|_| {
+			let workspace = NSWorkspace::sharedWorkspace();
+			let kind = Self::folder_type()?;
+			let app = match folder.non_empty() {
+				Some(path) => NSURL::from_directory_path(path).context("Invalid application path")?,
+				None => workspace
+					.URLForApplicationWithBundleIdentifier(ns_string!("com.apple.finder"))
+					.context("Cannot find Finder")?,
+			};
+
+			let (tx, rx) = mpsc::channel();
+			let callback = RcBlock::new(move |error: Option<&NSError>| {
+				let _ = tx.send(autoreleasepool(|_| error.map_or(Ok(()), |e| Err(e.to_string()))));
+			});
+			let () = unsafe {
+				msg_send![&workspace, setDefaultApplicationAtURL: &*app, toOpenContentType: &*kind, completionHandler: &*callback]
+			};
+
+			rx.recv_timeout(Duration::from_secs(60))
+				.context("Timed out changing the folder handler")?
+				.map_err(anyhow::Error::msg)
+		})
 	}
 }

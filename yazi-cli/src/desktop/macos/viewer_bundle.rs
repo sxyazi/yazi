@@ -1,6 +1,7 @@
 use std::{env, fs, os::unix::fs::symlink, path::PathBuf, process::Command, sync::LazyLock};
 
 use anyhow::Result;
+use serde_json::json;
 use yazi_fs::{Xdg, ok_or_not_found};
 
 use super::macos::{BUNDLE_ID, run_command};
@@ -42,6 +43,7 @@ impl ViewerBundle {
 		"LSItemContentTypes": ["public.folder", "public.item"],
 		"LSHandlerRank": "Alternate"
 	}]"#;
+		let environment = json!({"YAZI_DESKTOP_PATH": env::var("PATH")?}).to_string();
 
 		run_command(
 			Command::new("/usr/bin/plutil")
@@ -53,14 +55,16 @@ impl ViewerBundle {
 				.args(["-replace", "CFBundleDocumentTypes", "-json", types])
 				.arg(&plist),
 		)?;
-
-		Ok(())
+		run_command(
+			Command::new("/usr/bin/plutil")
+				.args(["-insert", "LSEnvironment", "-json", &environment])
+				.arg(&plist),
+		)
 	}
 
 	fn register() -> Result<()> {
 		let path = Self::path();
 		run_command(Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(path))?;
-		run_command(Command::new("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister").arg("-f").arg(path))?;
-		Ok(())
+		run_command(Command::new("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister").arg("-f").arg(path))
 	}
 }

@@ -1,24 +1,16 @@
 use std::io;
 
 pub struct NamedSharedMemory {
-	pub name:           Vec<u8>,
-	#[cfg(any(unix, windows))]
-	pub(super) ptr:     *mut std::ffi::c_void,
-	#[cfg(unix)]
-	pub(super) len:     usize,
-	#[cfg(unix)]
-	pub(super) _fd:     std::os::fd::OwnedFd,
+	pub(super) name:    Vec<u8>,
 	#[cfg(windows)]
-	pub(super) _handle: windows::core::Owned<windows::Win32::Foundation::HANDLE>,
+	pub(super) _handle: std::os::windows::io::OwnedHandle,
 }
 
-// SAFETY: This value only uses the pointer to clean up the mapping in `Drop`;
-// it never reads or writes through it, so moving the value to another thread is
-// safe.
-#[cfg(any(unix, windows))]
-unsafe impl Send for NamedSharedMemory {}
-
 impl NamedSharedMemory {
+	pub fn name(&self) -> &[u8] { &self.name }
+
+	pub fn disarm(mut self) { self.name.clear(); }
+
 	#[cfg(any(unix, windows))]
 	pub(super) fn random_name(prefix: &[u8]) -> io::Result<Vec<u8>> {
 		use data_encoding::BASE32_NOPAD;

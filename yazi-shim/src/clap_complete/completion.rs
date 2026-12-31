@@ -5,7 +5,7 @@ use clap::{Command, builder::StyledStr};
 use clap_complete::{CompletionCandidate, engine};
 
 use super::Shell;
-use crate::StrExt;
+use crate::OptionExt;
 
 pub struct Completion;
 
@@ -64,7 +64,7 @@ impl Completion {
 
 	fn format_help(help: &StyledStr) -> Option<String> {
 		let help = help.to_string();
-		let line = help.lines().next()?.non_empty()?;
+		let line = help.lines().next().non_empty()?;
 		Some(line.replace(char::is_control, " "))
 	}
 }

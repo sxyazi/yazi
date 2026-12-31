@@ -22,6 +22,10 @@ pub enum MouseEventKind {
 }
 
 impl MouseEventKind {
+	pub(crate) fn is_button(self, button: MouseButton) -> bool {
+		matches!(self, Self::Down(b) | Self::Up(b) | Self::Drag(b) if b == button)
+	}
+
 	/// Cb is the byte of a mouse input that contains the button being used, the
 	/// key modifiers being held and whether the mouse is dragging or not.
 	///
@@ -34,7 +38,7 @@ impl MouseEventKind {
 	/// - button number (bits 6–7)
 	pub(crate) fn from_cb(cb: u8) -> Result<(Self, Modifiers)> {
 		let button = (cb & 0b0000_0011) | ((cb & 0b1100_0000) >> 4);
-		let dragging = cb & 0b0010_0000 == 0b0010_0000;
+		let dragging = cb & 0b0010_0000 != 0;
 
 		let kind = match (button, dragging) {
 			(0, false) => Self::Down(MouseButton::Left),
@@ -54,16 +58,10 @@ impl MouseEventKind {
 			_ => bail!(),
 		};
 
-		let mut modifiers = Modifiers::empty();
-		if cb & 0b0000_0100 == 0b0000_0100 {
-			modifiers |= Modifiers::SHIFT;
-		}
-		if cb & 0b0000_1000 == 0b0000_1000 {
-			modifiers |= Modifiers::ALT;
-		}
-		if cb & 0b0001_0000 == 0b0001_0000 {
-			modifiers |= Modifiers::CTRL;
-		}
+		// Cb stores SHIFT, ALT, and CTRL in bits 2–4, in that order.
+		// Modifiers defines SHIFT = 0b001, ALT = 0b010, and CTRL = 0b100,
+		// so shifting Cb right by two bits aligns them.
+		let modifiers = Modifiers::from_bits_truncate((cb >> 2) & 0b111);
 
 		Ok((kind, modifiers))
 	}
