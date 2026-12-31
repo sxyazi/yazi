@@ -47,7 +47,7 @@ twox-hash        = { workspace = true }
 ashpd = { version = "0.14.3", features = [ "backend", "file_chooser" ] }
 dirs  = { workspace = true }
 url   = "2.5.9"
-zbus  = { version = "6.11.0", default-features = false, features = [ "tokio" ] }
+zbus  = { version = "6.11.1", default-features = false, features = [ "tokio" ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2           = "0.6.2"
